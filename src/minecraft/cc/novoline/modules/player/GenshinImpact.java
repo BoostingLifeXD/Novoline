@@ -26,6 +26,7 @@ public final class GenshinImpact extends AbstractModule {
 
     }
     public void onDisable() {
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "原神?关闭! Disabled GenshinImpact", NotificationType.ERROR);
     }
 }

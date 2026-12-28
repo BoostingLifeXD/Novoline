@@ -26,6 +26,7 @@ public final class DingZhen extends AbstractModule {
 
     }
     public void onDisable() {
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "假烟?跑路! Disabled 电子烟v5", NotificationType.ERROR);
     }
 }

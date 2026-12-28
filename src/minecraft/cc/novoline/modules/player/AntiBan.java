@@ -44,6 +44,7 @@ public final class AntiBan extends AbstractModule {
         }
     }
     public void onDisable() {
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "Disabled AntiBan", NotificationType.ERROR);
     }
 }

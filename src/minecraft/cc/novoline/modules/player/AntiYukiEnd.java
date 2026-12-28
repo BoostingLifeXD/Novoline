@@ -26,6 +26,7 @@ public final class AntiYukiEnd extends AbstractModule {
 
     }
     public void onDisable() {
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "操你妈. Disabled AntiYukiEnd", NotificationType.ERROR);
     }
 }

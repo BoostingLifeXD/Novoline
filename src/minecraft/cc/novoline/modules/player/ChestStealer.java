@@ -86,10 +86,15 @@ public final class ChestStealer extends AbstractModule {
 
     @Override
     public void onDisable() {
+        resetWorldState();
+        novoline.getNotificationManager().pop("Disabled ChestStealer.", NotificationType.ERROR);
+    }
+
+    private void resetWorldState() {
         resetStealState();
+        chestIds.clear();
         timer.reset();
         timerAura.reset();
-        novoline.getNotificationManager().pop("Disabled ChestStealer.", NotificationType.ERROR);
     }
 
     private void resetStealState() {
@@ -103,7 +108,7 @@ public final class ChestStealer extends AbstractModule {
     @EventTarget
     public void onPacket(PacketEvent event) {
         if (mc.player == null || mc.world == null) {
-            resetStealState();
+            resetWorldState();
             return;
         }
 
@@ -158,6 +163,11 @@ public final class ChestStealer extends AbstractModule {
                 }
             }
         }
+    }
+
+    @EventTarget
+    public void onLoadWorld(LoadWorldEvent event) {
+        resetWorldState();
     }
 
     private List<TileEntityChest> tileEntityChestList() {

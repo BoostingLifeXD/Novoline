@@ -25,6 +25,7 @@ public final class FullDisabler extends AbstractModule {
 
     }
     public void onDisable() {
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "Disabled FullDisabler", NotificationType.ERROR);
     }
 }

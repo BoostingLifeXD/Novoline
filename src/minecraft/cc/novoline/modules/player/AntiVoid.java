@@ -93,5 +93,6 @@ public final class AntiVoid extends AbstractModule {
     public void onDisable() {
         packets.clear();
         hasGroundPosition = false;
+        pullTimer.reset();
     }
 }

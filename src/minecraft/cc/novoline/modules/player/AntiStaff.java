@@ -26,6 +26,7 @@ public final class AntiStaff extends AbstractModule {
 
     }
     public void onDisable() {
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "Disabled AntiStaff", NotificationType.ERROR);
     }
 }

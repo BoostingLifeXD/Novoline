@@ -141,6 +141,9 @@ public final class BedBreaker extends AbstractModule {
     public void onDisable() {
         restoreSlot();
         resetBreaking();
+        savedSlot = -1;
+        waitingForStart = false;
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "Disabled BedBreaker.", NotificationType.ERROR);
     }
 

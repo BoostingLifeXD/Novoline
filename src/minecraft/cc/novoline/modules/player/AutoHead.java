@@ -50,7 +50,8 @@ public class AutoHead extends AbstractModule {
 
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
-        if (mc.player != null && mc.world != null && event.getState().equals(MotionUpdateEvent.State.POST)) {
+        if (mc.player != null && mc.world != null && mc.playerController != null
+                && event.getState().equals(MotionUpdateEvent.State.POST)) {
             if (!ServerUtils.serverIs(Servers.LOBBY) && !ServerUtils.serverIs(Servers.PRE) && shouldUse(headSlot())) {
                 ItemStack stack = mc.player.inventory.getStackInSlot(headSlot());
 
