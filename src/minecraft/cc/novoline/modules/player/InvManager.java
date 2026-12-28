@@ -28,6 +28,8 @@ import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
+import java.util.List;
+
 import static cc.novoline.gui.screen.setting.SettingType.*;
 import static cc.novoline.modules.configurations.property.object.PropertyFactory.*;
 import static net.minecraft.util.EnumChatFormatting.*;
@@ -116,68 +118,76 @@ public final class InvManager extends AbstractModule {
         return stack.getItem() instanceof ItemAppleGold;
     }
 
+    private int hotbarSlot(IntProperty property) {
+        final Integer value = property.get();
+        return value == null ? 0 : Math.max(1, Math.min(9, value)) - 1;
+    }
+
     @EventTarget
     public void onPreUpdate(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            if (!(mc.currentScreen instanceof GuiInventory) && open_inv.get() || ServerUtils.serverIs(Servers.PRE) || ServerUtils.serverIs(Servers.LOBBY)
-                    || isEnabled(AutoArmor.class) && getModule(AutoArmor.class).isWorking() || getModule(ChestStealer.class).isStealing()) {
-                return;
-            }
+        if (event.getState() != MotionUpdateEvent.State.PRE || mc.player == null || mc.world == null
+                || mc.playerController == null) {
+            return;
+        }
 
-            if (mc.currentScreen == null || mc.currentScreen instanceof GuiInventory || mc.currentScreen instanceof GuiChat) {
-                final int swordSlot = this.swordSlot.get() - 1, pickAxeSlot = this.pickAxeSlot.get() - 1,
-                        bowSlot = this.bowSlot.get() - 1, shovelSlot = this.shovelSlot.get() - 1,
-                        axeSlot = this.axeSlot.get() - 1, headSlot = this.headSlot.get() - 1, gappleSlot = this.gappleSlot.get() - 1;
+        if (!(mc.currentScreen instanceof GuiInventory) && open_inv.get() || ServerUtils.serverIs(Servers.PRE) || ServerUtils.serverIs(Servers.LOBBY)
+                || isEnabled(AutoArmor.class) && getModule(AutoArmor.class).isWorking() || getModule(ChestStealer.class).isStealing()) {
+            return;
+        }
 
-                boolean pickAxe = items.contains("PickAxe"), shovel = items.contains("Shovel"),
-                        axe = items.contains("Axe"), sword = items.contains("Sword"),
-                        bow = items.contains("Bow"), head = items.contains("Head"), gapple = items.contains("Golden Apple");
+        if (mc.currentScreen == null || mc.currentScreen instanceof GuiInventory || mc.currentScreen instanceof GuiChat) {
+            final int swordSlot = hotbarSlot(this.swordSlot), pickAxeSlot = hotbarSlot(this.pickAxeSlot),
+                    bowSlot = hotbarSlot(this.bowSlot), shovelSlot = hotbarSlot(this.shovelSlot),
+                    axeSlot = hotbarSlot(this.axeSlot), headSlot = hotbarSlot(this.headSlot), gappleSlot = hotbarSlot(this.gappleSlot);
 
-                int tickDelay = delay.get() * 50;
+            boolean pickAxe = items.contains("PickAxe"), shovel = items.contains("Shovel"),
+                    axe = items.contains("Axe"), sword = items.contains("Sword"),
+                    bow = items.contains("Bow"), head = items.contains("Head"), gapple = items.contains("Golden Apple");
 
-                for (int slotIndex = 9; slotIndex < 45; slotIndex++) {
-                    ItemStack stack = mc.player.getSlotFromPlayerContainer(slotIndex).getStack();
-                    if (stack != null) {
-                        if (timer.check(tickDelay)) {
-                            if (isBestSword(stack) && sword && shouldSwap(swordSlot)[0]) {
-                                mc.player.swap(slotIndex, swordSlot);
-                                timer.reset();
-                            } else if (isBestPickaxe(stack) && pickAxe && shouldSwap(pickAxeSlot)[2]) {
-                                mc.player.swap(slotIndex, pickAxeSlot);
-                                timer.reset();
-                            } else if (isBestAxe(stack) && axe && shouldSwap(axeSlot)[1]) {
-                                mc.player.swap(slotIndex, axeSlot);
-                                timer.reset();
-                            } else if (isBestBow(stack) && bow && shouldSwap(bowSlot)[5] && !stack.getDisplayName().toLowerCase().contains("kit selector")) {
-                                mc.player.swap(slotIndex, bowSlot);
-                                timer.reset();
-                            } else if (isHead(stack) && head && shouldSwap(headSlot)[4]) {
-                                mc.player.swap(slotIndex, headSlot);
-                                timer.reset();
-                            } else if (isBestShovel(stack) && shovel && shouldSwap(shovelSlot)[3]) {
-                                mc.player.swap(slotIndex, shovelSlot);
-                                timer.reset();
-                            } else if (isGoldenApple(stack) && gapple && shouldSwap(gappleSlot)[6]) {
-                                mc.player.swap(slotIndex, gappleSlot);
-                                timer.reset();
-                            }
+            int tickDelay = delay.get() * 50;
+
+            for (int slotIndex = 9; slotIndex < 45; slotIndex++) {
+                ItemStack stack = mc.player.getSlotFromPlayerContainer(slotIndex).getStack();
+                if (stack != null) {
+                    if (timer.check(tickDelay)) {
+                        if (isBestSword(stack) && sword && shouldSwap(swordSlot)[0]) {
+                            mc.player.swap(slotIndex, swordSlot);
+                            timer.reset();
+                        } else if (isBestPickaxe(stack) && pickAxe && shouldSwap(pickAxeSlot)[2]) {
+                            mc.player.swap(slotIndex, pickAxeSlot);
+                            timer.reset();
+                        } else if (isBestAxe(stack) && axe && shouldSwap(axeSlot)[1]) {
+                            mc.player.swap(slotIndex, axeSlot);
+                            timer.reset();
+                        } else if (isBestBow(stack) && bow && shouldSwap(bowSlot)[5] && !stack.getDisplayName().toLowerCase().contains("kit selector")) {
+                            mc.player.swap(slotIndex, bowSlot);
+                            timer.reset();
+                        } else if (isHead(stack) && head && shouldSwap(headSlot)[4]) {
+                            mc.player.swap(slotIndex, headSlot);
+                            timer.reset();
+                        } else if (isBestShovel(stack) && shovel && shouldSwap(shovelSlot)[3]) {
+                            mc.player.swap(slotIndex, shovelSlot);
+                            timer.reset();
+                        } else if (isGoldenApple(stack) && gapple && shouldSwap(gappleSlot)[6]) {
+                            mc.player.swap(slotIndex, gappleSlot);
+                            timer.reset();
                         }
                     }
                 }
+            }
 
-                for (int slotIndex = 9; slotIndex < 45; slotIndex++) {
-                    if (!mc.player.getSlotFromPlayerContainer(slotIndex).getHasStack()) {
-                        continue;
-                    }
+            for (int slotIndex = 9; slotIndex < 45; slotIndex++) {
+                if (!mc.player.getSlotFromPlayerContainer(slotIndex).getHasStack()) {
+                    continue;
+                }
 
-                    ItemStack stack = mc.player.getSlotFromPlayerContainer(slotIndex).getStack();
+                ItemStack stack = mc.player.getSlotFromPlayerContainer(slotIndex).getStack();
 
-                    if (stack != null) {
-                        if (shouldDrop(stack) && inventoryCleaner.get()) {
-                            if (timer.delay(tickDelay)) {
-                                mc.player.drop(slotIndex);
-                                timer.reset();
-                            }
+                if (stack != null) {
+                    if (shouldDrop(stack) && inventoryCleaner.get()) {
+                        if (timer.delay(tickDelay)) {
+                            mc.player.drop(slotIndex);
+                            timer.reset();
                         }
                     }
                 }
@@ -186,14 +196,15 @@ public final class InvManager extends AbstractModule {
     }
 
     private boolean[] shouldSwap(int slot) {
+        final int containerSlot = 36 + Math.max(0, Math.min(8, slot));
         return new boolean[]{
-                !mc.player.getSlotFromPlayerContainer(slot + 36).getHasStack() || !isBestSword(mc.player.getSlotFromPlayerContainer(slot + 36).getStack()),
-                !mc.player.getSlotFromPlayerContainer(slot + 36).getHasStack() || !isBestAxe(mc.player.getSlotFromPlayerContainer(slot + 36).getStack()),
-                !mc.player.getSlotFromPlayerContainer(slot + 36).getHasStack() || !isBestPickaxe(mc.player.getSlotFromPlayerContainer(slot + 36).getStack()),
-                !mc.player.getSlotFromPlayerContainer(slot + 36).getHasStack() || !isBestShovel(mc.player.getSlotFromPlayerContainer(slot + 36).getStack()),
-                !mc.player.getSlotFromPlayerContainer(slot + 36).getHasStack() || !isHead(mc.player.getSlotFromPlayerContainer(slot + 36).getStack()),
-                !mc.player.getSlotFromPlayerContainer(slot + 36).getHasStack() || !isBestBow(mc.player.getSlotFromPlayerContainer(slot + 36).getStack()),
-                !mc.player.getSlotFromPlayerContainer(slot + 36).getHasStack() || !isGoldenApple(mc.player.getSlotFromPlayerContainer(slot + 36).getStack())};
+                !mc.player.getSlotFromPlayerContainer(containerSlot).getHasStack() || !isBestSword(mc.player.getSlotFromPlayerContainer(containerSlot).getStack()),
+                !mc.player.getSlotFromPlayerContainer(containerSlot).getHasStack() || !isBestAxe(mc.player.getSlotFromPlayerContainer(containerSlot).getStack()),
+                !mc.player.getSlotFromPlayerContainer(containerSlot).getHasStack() || !isBestPickaxe(mc.player.getSlotFromPlayerContainer(containerSlot).getStack()),
+                !mc.player.getSlotFromPlayerContainer(containerSlot).getHasStack() || !isBestShovel(mc.player.getSlotFromPlayerContainer(containerSlot).getStack()),
+                !mc.player.getSlotFromPlayerContainer(containerSlot).getHasStack() || !isHead(mc.player.getSlotFromPlayerContainer(containerSlot).getStack()),
+                !mc.player.getSlotFromPlayerContainer(containerSlot).getHasStack() || !isBestBow(mc.player.getSlotFromPlayerContainer(containerSlot).getStack()),
+                !mc.player.getSlotFromPlayerContainer(containerSlot).getHasStack() || !isGoldenApple(mc.player.getSlotFromPlayerContainer(containerSlot).getStack())};
     }
 
     public boolean isWorking() {
@@ -329,7 +340,7 @@ public final class InvManager extends AbstractModule {
         for (int i = 0; i < 45; i++) {
             if (mc.player.getSlotFromPlayerContainer(i).getHasStack()) {
                 final ItemStack stack = mc.player.getSlotFromPlayerContainer(i).getStack();
-                if (stack.getItem() instanceof ItemSkull && isBestShovel(stack)) count += stack.stackSize;
+                if (isHead(stack)) count += stack.stackSize;
             }
         }
 
@@ -399,9 +410,9 @@ public final class InvManager extends AbstractModule {
                 axe = items.contains("Axe"), sword = items.contains("Sword"),
                 bow = items.contains("Bow"), head = items.contains("Head");
 
-        final int swordSlot = this.swordSlot.get() - 1, pickAxeSlot = this.pickAxeSlot.get() - 1,
-                bowSlot = this.bowSlot.get() - 1, shovelSlot = this.shovelSlot.get() - 1,
-                axeSlot = this.axeSlot.get() - 1, headSlot = this.headSlot.get() - 1;
+        final int swordSlot = hotbarSlot(this.swordSlot), pickAxeSlot = hotbarSlot(this.pickAxeSlot),
+                bowSlot = hotbarSlot(this.bowSlot), shovelSlot = hotbarSlot(this.shovelSlot),
+                axeSlot = hotbarSlot(this.axeSlot), headSlot = hotbarSlot(this.headSlot);
 
         if ((isBestShovel(stack) && getShovelsCounter() < 2 || stack.getItem() instanceof ItemSpade && stack == mc.player.inventory.getStackInSlot(shovelSlot)) && shovel ||
                 (isBestBow(stack) && getBowsCounter() < 2 || stack.getItem() instanceof ItemBow && stack == mc.player.inventory.getStackInSlot(bowSlot)) && bow ||
@@ -573,11 +584,27 @@ public final class InvManager extends AbstractModule {
     }
 
     public boolean isBadPotionEffect(ItemStack stack, ItemPotion pot) {
-        for (final PotionEffect effect : pot.getEffects(stack)) {
-            final int potionID = effect.getPotionID();
-            final Potion potion = Potion.potionTypes[effect.getPotionID()];
+        if (stack == null || pot == null) {
+            return false;
+        }
 
-            if (potion.isBadEffect()) {
+        final List<PotionEffect> effects = pot.getEffects(stack);
+        if (effects == null) {
+            return false;
+        }
+
+        for (final PotionEffect effect : effects) {
+            if (effect == null) {
+                continue;
+            }
+
+            final int potionID = effect.getPotionID();
+            if (potionID < 0 || potionID >= Potion.potionTypes.length) {
+                continue;
+            }
+
+            final Potion potion = Potion.potionTypes[potionID];
+            if (potion != null && potion.isBadEffect()) {
                 return true;
             }
         }
