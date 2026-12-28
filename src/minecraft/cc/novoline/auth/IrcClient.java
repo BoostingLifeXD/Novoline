@@ -13,6 +13,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * IRC channel shared by all clients: {@code .irc <text>} sends a message to the
@@ -25,6 +28,8 @@ public final class IrcClient {
 
     private static final String SEND_PATH = "/irc/send";
     private static final String POLL_PATH = "/irc/poll";
+    private static final String MUTE_PATH = "/irc/mute";
+    private static final Set<String> MUTED_USERS = ConcurrentHashMap.newKeySet();
 
     private static final int TIMEOUT_MS = 5000;
 
@@ -43,25 +48,90 @@ public final class IrcClient {
 
     /** Entry point from EntityPlayerSP: handles {@code .irc <text>}. */
     public static boolean handleCommand(String message) {
-        if (message == null) {
+        final IrcAdminCommands.Command command = IrcAdminCommands.parse(message);
+
+        if (command == null) {
             return false;
         }
 
-        final String trimmed = message.trim();
-
-        if (!(trimmed.toLowerCase().startsWith(".irc ") || trimmed.equalsIgnoreCase(".irc"))) {
-            return false;
+        switch (command.getType()) {
+            case MESSAGE:
+                if (command.getText().isEmpty()) {
+                    print(IrcAdminCommands.usageMessage());
+                } else {
+                    send(command.getText());
+                }
+                break;
+            case CLEAR: {
+                final Minecraft mc = Minecraft.getInstance();
+                if (mc.ingameGUI != null && mc.ingameGUI.getChatGUI() != null) {
+                    mc.ingameGUI.getChatGUI().clearChatMessages();
+                }
+                break;
+            }
+            case MUTE:
+            case UNMUTE:
+                if (!IrcAdminCommands.canExecute(command.getType(), UserAuth.getLastRole())) {
+                    print(IrcAdminCommands.permissionDeniedMessage());
+                } else {
+                    setMuted(command.getType(), command.getTarget());
+                }
+                break;
+            case HELP:
+                print(IrcAdminCommands.helpMessage());
+                break;
+            case INVALID:
+                print(IrcAdminCommands.usageMessage());
+                break;
+            default:
+                return false;
         }
 
-        final String text = trimmed.length() > 4 ? trimmed.substring(5).trim() : "";
-
-        if (text.isEmpty()) {
-            print("§8[§bIRC§8] §7Usage: .irc <message>");
-            return true;
-        }
-
-        send(text);
         return true;
+    }
+
+    /** Updates the server mute state and this client's message filter. */
+    private static void setMuted(final IrcAdminCommands.Type type, final String target) {
+        final boolean muted = type == IrcAdminCommands.Type.MUTE;
+        final String username = cc.novoline.Novoline.getLocalUsername();
+
+        final Thread thread = new Thread(() -> {
+            try {
+                final String url = BASE_URL + MUTE_PATH
+                        + "?username=" + enc(username)
+                        + "&target=" + enc(target)
+                        + "&muted=" + muted;
+
+                final HttpURLConnection connection = open(url);
+                final int responseCode;
+                try {
+                    responseCode = connection.getResponseCode();
+                } finally {
+                    connection.disconnect();
+                }
+
+                final Minecraft mc = Minecraft.getInstance();
+                if (responseCode >= 200 && responseCode < 300) {
+                    mc.addScheduledTask(() -> {
+                        final String normalizedTarget = normalizeUsername(target);
+                        if (muted) {
+                            MUTED_USERS.add(normalizedTarget);
+                        } else {
+                            MUTED_USERS.remove(normalizedTarget);
+                        }
+                        print(IrcAdminCommands.confirmation(type, target));
+                    });
+                } else {
+                    mc.addScheduledTask(() -> print(IrcAdminCommands.requestFailed(type, target)));
+                }
+            } catch (Exception ignored) {
+                Minecraft.getInstance().addScheduledTask(
+                        () -> print(IrcAdminCommands.requestFailed(type, target)));
+            }
+        }, "novoline-irc-mute");
+
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /** Sends {@code text} to the channel in the background. */
@@ -155,6 +225,10 @@ public final class IrcClient {
                     final String role = object.has("role") && !object.get("role").isJsonNull()
                             ? object.get("role").getAsString() : UserRole.DEFAULT;
 
+                    if (isMuted(username)) {
+                        continue;
+                    }
+
                     // Only the client username is shown (no Minecraft name), coloured
                     // by its user group.
                     lines.add("§8[§bIRC§8] " + UserRole.colored(username, role) + "§7: §f" + text);
@@ -187,6 +261,14 @@ public final class IrcClient {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    private static boolean isMuted(String username) {
+        return username != null && MUTED_USERS.contains(normalizeUsername(username));
+    }
+
+    private static String normalizeUsername(String username) {
+        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
     }
 
     private static HttpURLConnection open(String url) throws Exception {
