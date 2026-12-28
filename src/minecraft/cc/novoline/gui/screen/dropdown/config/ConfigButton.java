@@ -37,10 +37,11 @@ public class ConfigButton extends Config {
             }
         }
 
+        int debugFps = Math.max(1, Minecraft.getInstance().getDebugFPS());
         if(isHovered(mouseX,mouseY) && fraction < 1){
-            fraction+=0.0025 * (2000 / Minecraft.getInstance().getDebugFPS());
+            fraction+=0.0025 * (2000 / debugFps);
         }else if(fraction > 0){
-            fraction-=0.0025 * (2000 / Minecraft.getInstance().getDebugFPS());
+            fraction-=0.0025 * (2000 / debugFps);
         }
         fraction = MathHelper.clamp_float(fraction,0,1);
 

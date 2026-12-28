@@ -46,11 +46,12 @@ public class Config {
 			}
 		}
 
+		int debugFps = Math.max(1, Minecraft.getInstance().getDebugFPS());
 		if(isSelected && fraction < 1){
-			fraction+=0.0025 * (2000 / Minecraft.getInstance().getDebugFPS());
+			fraction+=0.0025 * (2000 / debugFps);
 		}
 		if(!isSelected && fraction > 0){
-			fraction-=0.0025 * (2000 / Minecraft.getInstance().getDebugFPS());
+			fraction-=0.0025 * (2000 / debugFps);
 		}
 		fraction = MathHelper.clamp_float(fraction,0,1);
 
