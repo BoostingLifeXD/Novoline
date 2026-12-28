@@ -2,8 +2,10 @@ package cc.novoline.modules.configurations.property.object;
 
 import cc.novoline.modules.binds.KeyboardKeybind;
 import cc.novoline.modules.binds.MouseKeybind;
+import cc.novoline.modules.configurations.property.AbstractImmutableProperty;
 import cc.novoline.modules.configurations.property.Property;
 import cc.novoline.modules.configurations.property.exception.NumberLimitsException;
+import cc.novoline.modules.configurations.property.exception.PropertyException;
 import cc.novoline.modules.configurations.property.exception.UnacceptableValueException;
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,6 +16,8 @@ public final class PropertyObjectTest {
 
     public static void main(String[] args) {
         checkBooleans();
+        checkImmutableProperties();
+        checkExceptionGuards();
         checkNumbers();
         checkBounds();
         checkColors();
@@ -38,6 +42,26 @@ public final class PropertyObjectTest {
         expect(UnsupportedOperationException.class, no::setTrue);
         expect(UnsupportedOperationException.class, () -> yes.setFromConfig(null));
         if (!yes.get() || no.get()) throw new AssertionError("Modified a constant");
+    }
+
+    private static void checkImmutableProperties() {
+        ImmutableTestProperty property = new ImmutableTestProperty("fixed");
+        if (!"fixed".equals(property.get())) throw new AssertionError("Immutable value was not initialized");
+        expect(UnsupportedOperationException.class, () -> property.set("changed"));
+        expect(UnsupportedOperationException.class, () -> property.setFromConfig("changed"));
+
+        ImmutableTestProperty empty = new ImmutableTestProperty();
+        if (empty.get() != null) throw new AssertionError("Null immutable value was not preserved");
+        expect(UnsupportedOperationException.class, () -> empty.set("changed"));
+    }
+
+    private static void checkExceptionGuards() {
+        expect(NullPointerException.class, () -> new PropertyException((Property<?>) null));
+        expect(NullPointerException.class, () -> new PropertyException("message", (Property<?>) null));
+        expect(NullPointerException.class,
+                () -> new PropertyException("message", new RuntimeException(), (Property<?>) null));
+        expect(NullPointerException.class,
+                () -> new PropertyException(new RuntimeException(), (Property<?>) null));
     }
 
     private static void checkNumbers() {
@@ -164,5 +188,16 @@ public final class PropertyObjectTest {
             throw e;
         }
         throw new AssertionError("Expected " + type.getSimpleName());
+    }
+
+    private static final class ImmutableTestProperty extends AbstractImmutableProperty<String> {
+
+        private ImmutableTestProperty(String value) {
+            super(value);
+        }
+
+        private ImmutableTestProperty() {
+            super();
+        }
     }
 }
