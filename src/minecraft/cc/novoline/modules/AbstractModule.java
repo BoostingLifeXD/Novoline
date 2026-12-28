@@ -105,6 +105,11 @@ public abstract class AbstractModule {
                              @NotNull EnumModuleType type,
                              @Nullable String description,
                              @Nullable String path) {
+        Checks.notNull(moduleManager, "module manager");
+        Checks.notNull(name, "module name");
+        Checks.notNull(displayName, "display name");
+        Checks.notNull(type, "module type");
+
         this.moduleManager = moduleManager;
         this.novoline = moduleManager.getNovoline();
         this.mc = novoline.getMinecraft();
@@ -112,6 +117,7 @@ public abstract class AbstractModule {
         this.type = type;
         this.description = description;
         this.displayName = displayName;
+        bind.set(KeyboardKeybind.of(keyBind));
         Manager.put(new Setting("MODULE_BIND", "Bind", SettingType.BINDABLE, this, bind));
 
         if (path != null) {
@@ -360,17 +366,12 @@ public abstract class AbstractModule {
     }
 
     public synchronized boolean toggle() {
-        if (enabled.get()) {
-            setEnabled(false);
-            return false;
-        } else {
-            setEnabled(true);
-            return true;
-        }
+        setEnabled(!enabled.get());
+        return enabled.get();
     }
 
     public void setSuffix(String suffix) {
-        if (suffix == null || !suffix.isEmpty()) {
+        if (suffix != null && !suffix.isEmpty()) {
             switch (getModule(HUD.class).getSuffixType().get().toLowerCase()) {
                 case "simple":
                     this.suffix = "\u00A77 " + suffix;
@@ -415,21 +416,59 @@ public abstract class AbstractModule {
         }
 
         enabled.set(true);
-        register(this);
-        onEnable();
+        boolean callbackStarted = false;
 
-        if (this != novoline.getModuleManager().getModule(ClickGUI.class)) {
-            List<AbstractModule> modules = novoline.getModuleManager().getAbstractModules();
+        try {
+            register(this);
+            callbackStarted = true;
+            onEnable();
 
-            synchronized (modules) {
-                if (!modules.contains(this)) {
-                    modules.add(this);
+            if (!enabled.get()) {
+                return;
+            }
+
+            if (this != novoline.getModuleManager().getModule(ClickGUI.class)) {
+                List<AbstractModule> modules = novoline.getModuleManager().getAbstractModules();
+
+                synchronized (modules) {
+                    if (!modules.contains(this)) {
+                        modules.add(this);
+                    }
                 }
             }
-        }
 
-        offsetY = novoline.getModuleManager().getModule(HUD.class).getHeight(this) - 1;
-        offsetX = 0;
+            offsetY = novoline.getModuleManager().getModule(HUD.class).getHeight(this) - 1;
+            offsetX = 0;
+        } catch (RuntimeException | Error exception) {
+            boolean wasEnabled = enabled.get();
+            enabled.set(false);
+
+            try {
+                unregister(this);
+            } catch (RuntimeException | Error cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            try {
+                List<AbstractModule> modules = novoline.getModuleManager().getAbstractModules();
+
+                synchronized (modules) {
+                    modules.remove(this);
+                }
+            } catch (RuntimeException | Error cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            if (callbackStarted && wasEnabled) {
+                try {
+                    onDisable();
+                } catch (RuntimeException | Error cleanupException) {
+                    exception.addSuppressed(cleanupException);
+                }
+            }
+
+            throw exception;
+        }
     }
 
     public final synchronized void disable() {
@@ -500,14 +539,16 @@ public abstract class AbstractModule {
     }
 
     public void setDisplayName(@NotNull String displayName) {
+        Checks.notNull(displayName, "display name");
         this.displayName = displayName;
     }
 
-    public void setKeyBind(ModuleKeybind keyBind) {
+    public void setKeyBind(@NotNull ModuleKeybind keyBind) {
+        Checks.notNull(keyBind, "key bind");
         bind.set(keyBind);
     }
 
-    public void setDisplayNameProperty(String displayNameProperty) {
+    public void setDisplayNameProperty(@Nullable String displayNameProperty) {
         this.displayNameProperty.set(displayNameProperty);
     }
 
