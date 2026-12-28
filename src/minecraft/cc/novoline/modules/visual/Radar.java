@@ -87,9 +87,9 @@ public final class Radar extends AbstractModule {
                 double distance = Math.sqrt(x * x + z * z) / scale.get();
 
                 int color = new Color(255,255,255).getRGB();
-                if (novoline.playerManager.hasType(entity.getName(), TARGET)) {
+                if (novoline.getPlayerManager().hasType(entity.getName(), TARGET)) {
                     color = new Color(255, 59, 59, 255).getRGB();
-                } else if (novoline.playerManager.hasType(entity.getName(), TARGET)) {
+                } else if (novoline.getPlayerManager().hasType(entity.getName(), TARGET)) {
                     color = new Color(169, 255, 43, 255).getRGB();
                 } else if (PlayerUtils.inTeam(entity, mc.player)) {
                     color = new Color(0, 231, 255, 255).getRGB();

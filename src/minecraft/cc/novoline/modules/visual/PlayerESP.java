@@ -329,9 +329,9 @@ public final class PlayerESP extends AbstractModule {
                             if (onlyTargets.get()) {
                                 color = WHITE.getRGB();
                             } else {
-                                if (novoline.playerManager.hasType(entity.getName().toLowerCase(), PlayerManager.EnumPlayerType.FRIEND)) {
+                                if (novoline.getPlayerManager().hasType(entity.getName().toLowerCase(), PlayerManager.EnumPlayerType.FRIEND)) {
                                     color = FRIEND.getRGB();
-                                } else if (novoline.playerManager.hasType(entity.getName().toLowerCase(), PlayerManager.EnumPlayerType.TARGET)) {
+                                } else if (novoline.getPlayerManager().hasType(entity.getName().toLowerCase(), PlayerManager.EnumPlayerType.TARGET)) {
                                     color = TARGET.getRGB();
                                 } else if (PlayerUtils.inTeam(mc.player, entity) && getModule(KillAura.class).getFilters().get().contains("Teams")) {
                                     color = TEAM.getRGB();
@@ -339,9 +339,9 @@ public final class PlayerESP extends AbstractModule {
                             }
                         } else {
                             color = nameColor.getAwtColor().getRGB();
-                            if (novoline.playerManager.hasType(entity.getName().toLowerCase(), PlayerManager.EnumPlayerType.FRIEND)) {
+                            if (novoline.getPlayerManager().hasType(entity.getName().toLowerCase(), PlayerManager.EnumPlayerType.FRIEND)) {
                                 color = friendColor.getAwtColor().getRGB();
-                            } else if (novoline.playerManager.hasType(entity.getName().toLowerCase(), PlayerManager.EnumPlayerType.TARGET)) {
+                            } else if (novoline.getPlayerManager().hasType(entity.getName().toLowerCase(), PlayerManager.EnumPlayerType.TARGET)) {
                                 color = targetColor.getAwtColor().getRGB();
                             }
                         }

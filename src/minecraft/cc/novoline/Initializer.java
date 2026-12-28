@@ -8,7 +8,6 @@ import cc.novoline.gui.screen.login.GuiLogin;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.ModuleManager.ModuleCreator;
-import cc.novoline.modules.PlayerManager;
 import cc.novoline.modules.combat.*;
 import cc.novoline.modules.configurations.ConfigManager;
 import cc.novoline.modules.exceptions.OutdatedConfigException;
@@ -17,8 +16,6 @@ import cc.novoline.modules.misc.*;
 import cc.novoline.modules.move.*;
 import cc.novoline.modules.player.*;
 import cc.novoline.modules.visual.*;
-import cc.novoline.utils.notifications.NotificationManager;
-import cc.novoline.utils.tasks.TaskManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -226,10 +223,7 @@ public class Initializer {
                     register("fb_fly", FBFly::new);
                 }
 
-
-                Novoline.getInstance().playerManager = new PlayerManager(Novoline.getInstance(), "players.novo");
-                Novoline.getInstance().taskManager = new TaskManager();
-                Novoline.getInstance().notificationManager = new NotificationManager();
+                Novoline.getInstance().onModulesRegistered();
             } catch (Throwable t) {
                 throw new RuntimeException("An error occurred while loading managers", t);
             }

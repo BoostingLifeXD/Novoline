@@ -14,9 +14,7 @@ import com.thealtening.api.response.Account;
 import com.thealtening.api.retriever.AsynchronousDataRetriever;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
-//import net.skidunion.irc.IRCClient;
-//import net.skidunion.irc.entities.UserEntity;
-//import net.skidunion.security.Protection;
+import net.minecraft.util.Session;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -25,7 +23,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.concurrent.CompletableFuture;
@@ -40,39 +37,25 @@ public final class Novoline {
     private final boolean AD = false;
 
 
-    private static Novoline INSTANCE;
+    private static volatile Novoline INSTANCE;
 
-    private final Minecraft mc = Minecraft.getInstance();
+    private final Minecraft mc;
     private final Path dataFolder;
 
     public String version = "@VERSION@";
 
-    /* managers */ // todo public fields
-    private final NovoCommandHandler novoCommandHandler = new NovoCommandHandler(this);
+    // Keep managers behind getters because startup assigns them in stages.
+    private final NovoCommandHandler novoCommandHandler;
+    private final AsynchronousDataRetriever dataRetriever;
+    private final FontManager fontManager;
     private ModuleManager moduleManager;
-    public TaskManager taskManager;
-    public PlayerManager playerManager;
-    private final AsynchronousDataRetriever dataRetriever = new AsynchronousDataRetriever(null);
-    public NotificationManager notificationManager;
-    public FontManager fontManager = SimpleFontManager.create();
+    private TaskManager taskManager;
+    private PlayerManager playerManager;
+    private NotificationManager notificationManager;
 
-    /** Stable user identifier shown in the HUD, derived from the local user and host. */
-    //public static final String UserID = computeUserId();
+    /** User identifier shown in the HUD, updated after login. */
     public static String UserID = "3381";
     private static final Logger LOGGER = LogManager.getLogger();
-
-    private static String computeUserId() {
-        String seed = (System.getProperty("user.name", "user") + "@" + getHostName()).toLowerCase();
-        return String.format("%08X", seed.hashCode()).substring(0, 8) + "-" + Integer.toHexString(seed.length()).toUpperCase();
-    }
-
-    private static String getHostName() {
-        try {
-            return java.net.InetAddress.getLocalHost().getHostName();
-        } catch (Exception ignored) {
-            return "localhost";
-        }
-    }
 
     /**
      * 当前登录的客户端用户名，登录成功后由 {@link #setLoggedInUser} 设置。
@@ -122,6 +105,12 @@ public final class Novoline {
         return username == null ? "" : buildUsernameTag(username, LOCAL_ROLE);
     }
 
+    private static boolean isLocalPlayer(@NotNull String mcName) {
+        final Minecraft client = Minecraft.getInstance();
+        final Session session = client == null ? null : client.getSession();
+        return session != null && mcName.equals(session.getUsername());
+    }
+
     /**
      * @return the client username shown after {@code mcName}: our own session name
      *         maps to the logged-in username, other players come from the roster.
@@ -131,9 +120,7 @@ public final class Novoline {
             return null;
         }
 
-        final String ownName = Minecraft.getInstance().getSession().getUsername();
-
-        if (ownName != null && ownName.equals(mcName)) {
+        if (isLocalPlayer(mcName)) {
             return LOCAL_USERNAME;
         }
 
@@ -146,9 +133,7 @@ public final class Novoline {
             return null;
         }
 
-        final String ownName = Minecraft.getInstance().getSession().getUsername();
-
-        if (ownName != null && ownName.equals(mcName)) {
+        if (isLocalPlayer(mcName)) {
             return LOCAL_ROLE;
         }
 
@@ -175,42 +160,48 @@ public final class Novoline {
     public AltRepositoryGUI altRepositoryGUI;
     public cc.novoline.gui.screen.click.ModernGUI modernGUI;
 
-//    public IRCClient irc;
-//    private Protection protection;
-
     /* misc */
     private ServerData lastConnectedServer;
 
     /* constructors */
-    public Novoline() {
-        if (INSTANCE != null) {
-            throw new IllegalStateException("Cannot instantiate " + getClass().getCanonicalName() + " twice");
+    private Novoline() {
+        mc = Minecraft.getInstance();
+        if (mc == null || mc.mcDataDir == null) {
+            throw new IllegalStateException("Minecraft must initialize its data directory before starting Novoline");
         }
+
+        dataFolder = mc.mcDataDir.toPath().toAbsolutePath().resolve("Novoline");
+        novoCommandHandler = new NovoCommandHandler(this);
+        dataRetriever = new AsynchronousDataRetriever(null);
+        fontManager = SimpleFontManager.create();
     }
+
     /* methods */
     public void onStart() {
+    }
+
+    void onModulesRegistered() {
+        playerManager = new PlayerManager(this, "players.novo");
+        taskManager = new TaskManager();
+        notificationManager = new NotificationManager();
     }
 
     public void onLoaded() {
     }
 
     public void onDisable() {
+        if (moduleManager == null) {
+            return;
+        }
+
         try {
-            getModuleManager().getConfigManager().save("default");
+            moduleManager.getConfigManager().save("default");
         } catch (IOException e) {
             getLogger().warn("An I/O error occurred while " + e.getMessage() + "!", e);
         } catch (ObjectMappingException e) {
             getLogger().warn("An I/O error occurred while serializing config!", e);
         }
     }
-
-    {
-        this.dataFolder = Paths.get(mc.mcDataDir.getAbsolutePath()).resolve("Novoline");
-    }
-
-//    public IRCClient getIRC() {
-//        return irc;
-//    }
 
     public NovoCommandHandler getNovoCommandHandler() {
         return novoCommandHandler;
@@ -249,12 +240,12 @@ public final class Novoline {
     }
 
     public String getVersion() {
-        String version = /*this.version.toCharArray()[0] != '@' ? this.version :*/ new SimpleDateFormat("270101").format(new Date());
+        String version = new SimpleDateFormat("270101").format(new Date());
         return version + (BETA ? "-BETA" : "") + (HOTFIX ? "-H" : "")+(Special ? "-SL" : "") +(AD ? "-the BEST alts shop | minecraft.net |" : "")  ;
     }
 
     public Path getDataFolder() {
-        return dataFolder/*Paths.get(this.mc.mcDataDir.getAbsolutePath() + "\\Novoline")*/;
+        return dataFolder;
     }
 
     public String getPathString() {
@@ -292,7 +283,7 @@ public final class Novoline {
     }
 
     public boolean isAnythingNull() {
-        return moduleManager == null || playerManager == null || notificationManager == null;
+        return moduleManager == null || playerManager == null || taskManager == null || notificationManager == null;
     }
 
     public NotificationManager getNotificationManager() {
@@ -312,8 +303,15 @@ public final class Novoline {
     }
 
     public static Novoline getInstance() {
+        final Novoline instance = INSTANCE;
+        return instance != null ? instance : initializeInstance();
+    }
+
+    private static synchronized Novoline initializeInstance() {
         try {
-            if (INSTANCE == null) INSTANCE = new Novoline();
+            if (INSTANCE == null) {
+                INSTANCE = new Novoline();
+            }
             return INSTANCE;
         } catch (Throwable t) {
             LOGGER.warn(t);
@@ -324,19 +322,6 @@ public final class Novoline {
     public void setModuleManager(ModuleManager moduleManager) {
         this.moduleManager = moduleManager;
     }
-
-//    public Protection getProtection() {
-//        return protection;
-//    }
-
-//    public void setProtection(Protection protection) {
-//        this.protection = protection;
-//    }
-    //endregion
-
-//    public UserEntity getIRCUser(String name) {
-//        return irc.getUserManager().findByNickname(name);
-//    }
 
     public int viaVersion() {
         return 404;
