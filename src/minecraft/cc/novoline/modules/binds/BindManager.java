@@ -6,6 +6,7 @@ import cc.novoline.modules.ModuleArrayMap;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.holder.ModuleHolder;
 import cc.novoline.modules.serializers.KeybindSerializer;
+import cc.novoline.utils.java.Checks;
 import cc.novoline.utils.notifications.NotificationType;
 import com.google.common.reflect.TypeToken;
 import java.io.IOException;
@@ -33,6 +34,7 @@ public final class BindManager {
 
 	/* constructors */
 	public BindManager(@NotNull ModuleManager moduleManager) {
+		Checks.notNull(moduleManager, "module manager");
 		this.moduleManager = moduleManager;
 	}
 
@@ -47,8 +49,8 @@ public final class BindManager {
 		}
 	}
 
-	private @Nullable ModuleKeybind findKeybind(Map<String, ModuleKeybind> binds, @Nullable String moduleName) {
-		if(moduleName == null) return null;
+	private @Nullable ModuleKeybind findKeybind(Map<@Nullable String, @Nullable ModuleKeybind> binds, @Nullable String moduleName) {
+		if(binds == null || moduleName == null) return null;
 
 		ModuleKeybind exactKeybind = binds.get(moduleName);
 		if(exactKeybind != null) return exactKeybind;

@@ -5,9 +5,12 @@ import cc.novoline.modules.binds.ModuleKeybind;
 import cc.novoline.modules.binds.MouseKeybind;
 import com.google.common.reflect.TypeToken;
 import ninja.leaping.configurate.ConfigurationNode;
+import ninja.leaping.configurate.Types;
 import ninja.leaping.configurate.objectmapping.serialize.TypeSerializer;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
+
+import java.util.Locale;
 
 /**
  * @author xDelsy
@@ -17,10 +20,8 @@ public final class KeybindSerializer implements TypeSerializer<ModuleKeybind> {
     @Override
     public void serialize(@NonNull TypeToken<?> typeToken, @Nullable ModuleKeybind obj,
                           @NonNull ConfigurationNode node) {
-        if (obj == null) {
+        if (obj == null || obj instanceof KeyboardKeybind && obj.getKey() == 0) {
             node.setValue(null);
-            return;
-        } else if (obj.getKey() == 0) {
             return;
         }
 
@@ -49,16 +50,21 @@ public final class KeybindSerializer implements TypeSerializer<ModuleKeybind> {
         final String type = node.getNode("type").getString();
         if (type == null) return null;
 
-        final int key = node.getNode("key").getInt();
+        final Integer key = node.getNode("key").getValue(Types::asInt, null);
+        if (key == null) return null;
 
-        switch (type.toLowerCase()) { // @off
-            case "keyboard":
-                return KeyboardKeybind.of(key);
-            case "mouse":
-                return MouseKeybind.of(key);
-            default:
-                return null;
-        } // @on
+        try {
+            switch (type.trim().toLowerCase(Locale.ROOT)) { // @off
+                case "keyboard":
+                    return KeyboardKeybind.of(key);
+                case "mouse":
+                    return MouseKeybind.of(key);
+                default:
+                    return null;
+            } // @on
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
     }
 
 }

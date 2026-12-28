@@ -15,6 +15,7 @@ public final class MouseKeybind implements ModuleKeybind {
 
     /* constructors */
     private MouseKeybind(int key) {
+        checkKey(key);
         this.key = key;
     }
 
@@ -41,7 +42,14 @@ public final class MouseKeybind implements ModuleKeybind {
 
     //region Lombok
     public void setKey(int key) {
+        checkKey(key);
         this.key = key;
+    }
+
+    private static void checkKey(int key) {
+        if (key < 0 || key > MAX_MOUSE_BUTTON) {
+            throw new IllegalArgumentException("Mouse button must be between 0 and " + MAX_MOUSE_BUTTON + ": " + key);
+        }
     }
 
     public long getLastTime() {
