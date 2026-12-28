@@ -45,7 +45,21 @@ public final class PlayerManager {
 
         synchronized (players) {
             for (Map.Entry<Object, ? extends ConfigurationNode> entry : entries) {
-                String name = String.valueOf(entry.getKey()).toLowerCase(Locale.ROOT);
+                Object configuredName = entry.getKey();
+
+                if (configuredName == null) {
+                    logger.warn("Ignoring player entry with null name");
+                    continue;
+                }
+
+                String name = String.valueOf(configuredName);
+
+                if (Helpers.isBlank(name)) {
+                    logger.warn("Ignoring player entry with blank name");
+                    continue;
+                }
+
+                name = name.toLowerCase(Locale.ROOT);
                 int ordinal = entry.getValue().getInt(-1);
 
                 if (ordinal < 0 || ordinal >= types.length) {
@@ -77,6 +91,8 @@ public final class PlayerManager {
     }
 
     public boolean hasType(@Nullable String name, @NotNull EnumPlayerType type) {
+        Checks.notNull(type, "type");
+
         if (Helpers.isBlank(name)) {
             return false;
         }

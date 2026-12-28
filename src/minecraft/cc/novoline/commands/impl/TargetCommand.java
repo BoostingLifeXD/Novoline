@@ -15,6 +15,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import static cc.novoline.modules.PlayerManager.EnumPlayerType.FRIEND;
@@ -47,7 +48,7 @@ public final class TargetCommand extends NovoCommand {
         if (args.length == 1) {
             final String arg = args[0];
 
-            switch (arg.toLowerCase()) {
+            switch (arg.toLowerCase(Locale.ROOT)) {
                 case "list":
                 case "l":
                     final List<String> friends = this.novoline.getPlayerManager().whoHas(TARGET);
@@ -67,6 +68,7 @@ public final class TargetCommand extends NovoCommand {
 
                 case "clear":
                     if (this.novoline.getPlayerManager().removeType(TARGET, e -> true)) {
+                        saveTargets();
                         notify("Target list was cleared");
                     } else {
                         notify("Target list is empty");
@@ -90,9 +92,11 @@ public final class TargetCommand extends NovoCommand {
                 final String action = args[0], // @off
                         name = args[1]; // @on
 
-                switch (action.toLowerCase()) {
+                switch (action.toLowerCase(Locale.ROOT)) {
                     case "clear": {
-                        this.novoline.getPlayerManager().removeType(TARGET, e -> true);
+                        if (this.novoline.getPlayerManager().removeType(TARGET, e -> true)) {
+                            saveTargets();
+                        }
                         break;
                     }
 
@@ -120,7 +124,7 @@ public final class TargetCommand extends NovoCommand {
 
     public void add(String name) {
         Checks.notBlank(name, "name");
-        final String lowercase = name.toLowerCase();
+        final String lowercase = name.toLowerCase(Locale.ROOT);
 
         final PlayerManager manager = this.novoline.getPlayerManager();
         final PlayerManager.EnumPlayerType type = manager.getType(lowercase);
@@ -141,13 +145,7 @@ public final class TargetCommand extends NovoCommand {
 
         if (wasSet) {
             notify("Added " + name + " to targets!");
-
-            try {
-                manager.getConfig().save();
-            } catch (IOException e) {
-                notifyError("Can't save to file");
-                manager.getLogger().warn("An error occurred while saving targets list", e);
-            }
+            saveTargets();
         } else {
             notifyError("Cannot add " + name + " to targets!");
         }
@@ -155,7 +153,7 @@ public final class TargetCommand extends NovoCommand {
 
     public void remove(String name) {
         Checks.notBlank(name, "name");
-        final String lowercase = name.toLowerCase();
+        final String lowercase = name.toLowerCase(Locale.ROOT);
 
         final PlayerManager manager = this.novoline.getPlayerManager();
 
@@ -168,15 +166,20 @@ public final class TargetCommand extends NovoCommand {
 
         if (contained) {
             notify("Removed " + name + " from targets!");
-
-            try {
-                manager.getConfig().save();
-            } catch (IOException e) {
-                notifyError("Can't save to file");
-                manager.getLogger().warn("An error occurred while saving targets list", e);
-            }
+            saveTargets();
         } else {
             notifyError("Cannot remove " + name + " from targets!");
+        }
+    }
+
+    private void saveTargets() {
+        final PlayerManager manager = this.novoline.getPlayerManager();
+
+        try {
+            manager.getConfig().save();
+        } catch (IOException e) {
+            notifyError("Can't save to file");
+            manager.getLogger().warn("An error occurred while saving targets list", e);
         }
     }
 
