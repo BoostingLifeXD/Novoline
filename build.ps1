@@ -1,3 +1,7 @@
+param(
+    [switch]$CheckOnly
+)
+
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
@@ -8,6 +12,10 @@ $classesRoot = Join-Path $outputRoot 'novoline'
 $sourceListPath = Join-Path $outputRoot 'novoline-sources.args'
 $jarPath = Join-Path $outputRoot 'Novoline.jar'
 $packImagePath = Join-Path $repoRoot 'resources\pack.png'
+$checkRoot = Join-Path $repoRoot 'out\check'
+$checkClassesRoot = Join-Path $checkRoot 'classes'
+$checkSourceListPath = Join-Path $checkRoot 'sources.args'
+$compileErrorsPath = Join-Path $repoRoot 'out\compile-errors.txt'
 
 if (-not (Test-Path -LiteralPath $sourceRoot -PathType Container)) {
     throw "Source directory not found: $sourceRoot"
@@ -15,13 +23,6 @@ if (-not (Test-Path -LiteralPath $sourceRoot -PathType Container)) {
 if (-not (Test-Path -LiteralPath $libsRoot -PathType Container)) {
     throw "Dependency directory not found: $libsRoot. Populate libs before building."
 }
-if (-not (Test-Path -LiteralPath $packImagePath -PathType Leaf)) {
-    throw "Pack image not found: $packImagePath"
-}
-if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot 'assets') -PathType Container)) {
-    throw "Asset directory not found: $(Join-Path $sourceRoot 'assets')"
-}
-
 $sourceFiles = @(Get-ChildItem -LiteralPath $sourceRoot -Filter '*.java' -File -Recurse | Sort-Object -Property FullName)
 if ($sourceFiles.Count -eq 0) {
     throw "No Java source files found under $sourceRoot"
@@ -30,6 +31,95 @@ if ($sourceFiles.Count -eq 0) {
 $allJars = @(Get-ChildItem -LiteralPath $libsRoot -Filter '*.jar' -File -Recurse | Sort-Object -Property FullName)
 if ($allJars.Count -eq 0) {
     throw "No dependency jars found under $libsRoot"
+}
+
+if ($CheckOnly) {
+    $null = New-Item -ItemType Directory -Path $checkRoot -Force
+    $checkClassesFullPath = [System.IO.Path]::GetFullPath($checkClassesRoot)
+    $checkRootFullPath = [System.IO.Path]::GetFullPath($checkRoot).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+    if (-not $checkClassesFullPath.StartsWith($checkRootFullPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing to clear a check output directory outside $checkRoot"
+    }
+    if (Test-Path -LiteralPath $checkClassesRoot) {
+        Remove-Item -LiteralPath $checkClassesRoot -Recurse -Force
+    }
+    $null = New-Item -ItemType Directory -Path $checkClassesRoot -Force
+
+    $checkSourceArguments = @($sourceFiles | ForEach-Object {
+        '"' + ($_.FullName.Replace('\', '/').Replace('"', '\"')) + '"'
+    })
+    [System.IO.File]::WriteAllLines($checkSourceListPath, $checkSourceArguments, [System.Text.UTF8Encoding]::new($false))
+
+    $checkPriorityJars = @(
+        (Join-Path $libsRoot 'com\google\code\gson\gson\2.8.5\gson-2.8.5.jar'),
+        (Join-Path $libsRoot 'javax\vecmath\vecmath\1.5.2\vecmath-1.5.2.jar')
+    ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+    $checkPriorityPaths = @($checkPriorityJars | ForEach-Object { [System.IO.Path]::GetFullPath($_) })
+    $checkClassPathJars = @($checkPriorityJars) + @(
+        $allJars | Where-Object { $checkPriorityPaths -notcontains [System.IO.Path]::GetFullPath($_.FullName) } |
+            ForEach-Object { $_.FullName }
+    )
+    $checkClassPath = $checkClassPathJars -join [System.IO.Path]::PathSeparator
+    $checkJavacArguments = @(
+        '-J-Duser.language=en',
+        '-J-Duser.country=US',
+        '-encoding', 'UTF-8',
+        '-nowarn',
+        '-XDrawDiagnostics',
+        '-source', '8',
+        '-target', '8',
+        '-d', $checkClassesRoot,
+        '-cp', $checkClassPath,
+        "@$checkSourceListPath"
+    )
+    $checkJavacOutput = @(& javac @checkJavacArguments 2>&1 | ForEach-Object { "$_" })
+    $checkJavacExitCode = $LASTEXITCODE
+    $null = New-Item -ItemType Directory -Path (Split-Path -Parent $compileErrorsPath) -Force
+    [System.IO.File]::WriteAllLines($compileErrorsPath, $checkJavacOutput, [System.Text.UTF8Encoding]::new($false))
+
+    $diagnostics = [System.Collections.Generic.List[object]]::new()
+    foreach ($line in $checkJavacOutput) {
+        if ($line -match '^(?<file>.+\.java):(?<line>\d+)(?::(?<column>\d+))?: (?<code>compiler\.err\.[^:]+):(?<message>.*)$') {
+            $diagnostics.Add([pscustomobject]@{
+                File = $Matches.file
+                Line = [int]$Matches.line
+                Code = $Matches.code
+                Message = $Matches.message.Trim()
+            })
+        }
+    }
+
+    Write-Host "Check-only: $($sourceFiles.Count) source files, $($allJars.Count) dependency jars."
+    Write-Host "Full javac output: $compileErrorsPath"
+    if ($diagnostics.Count -eq 0) {
+        if ($checkJavacExitCode -eq 0) {
+            Write-Host 'javac: no errors.'
+        } else {
+            Write-Host "javac exited with code $checkJavacExitCode; no diagnostic lines could be categorized."
+        }
+    } else {
+        Write-Host "javac: $($diagnostics.Count) errors. Top diagnostic codes:"
+        $diagnostics | Group-Object -Property Code | Sort-Object -Property Count -Descending | Select-Object -First 10 | ForEach-Object {
+            $sampleMessage = $_.Group[0].Message
+            if ($sampleMessage.Length -gt 180) {
+                $sampleMessage = $sampleMessage.Substring(0, 177) + '...'
+            }
+            Write-Host ("  {0}: {1} — {2}" -f $_.Name, $_.Count, $sampleMessage)
+        }
+
+        Write-Host 'First 20 distinct file:line locations:'
+        $diagnostics | Select-Object -Property File, Line -Unique | Select-Object -First 20 | ForEach-Object {
+            Write-Host ("  {0}:{1}" -f $_.File, $_.Line)
+        }
+    }
+    exit $checkJavacExitCode
+}
+
+if (-not (Test-Path -LiteralPath $packImagePath -PathType Leaf)) {
+    throw "Pack image not found: $packImagePath"
+}
+if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot 'assets') -PathType Container)) {
+    throw "Asset directory not found: $(Join-Path $sourceRoot 'assets')"
 }
 
 # These jars must precede the legacy Minecraft/OptiFine copies with the same classes.
