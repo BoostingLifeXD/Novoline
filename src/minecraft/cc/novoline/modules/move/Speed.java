@@ -122,11 +122,14 @@ public final class Speed extends AbstractModule {
             if (!Speed_mode.get().equals("Strafe")) {
                 restoreForcedKeys();
             }
-            if (!Speed_mode.get().equals("LowHop")) {
-                mc.timer.timerSpeed = 1.0F;
-                lowHopAirTicks = 0;
-                lowHopSpeed = 1.5F;
-            }
+            shouldBoost = false;
+            expBoost = false;
+            boostSpeed = 0.0D;
+            moveSpeed = 0.0D;
+            lastDist = 0.0D;
+            lowHopAirTicks = 0;
+            lowHopSpeed = 1.5F;
+            mc.timer.timerSpeed = Speed_mode.get().equals("LowHop") ? lowhop_timer.get() : 1.0F;
         } else if (event.getSettingName().equals("SPEED_TIMER_BOOST") && !timerboost.get()
                 && !Speed_mode.get().equals("LowHop")) {
             mc.timer.timerSpeed = 1.0F;

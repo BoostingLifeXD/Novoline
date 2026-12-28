@@ -102,7 +102,7 @@ public class LongJump extends AbstractModule {
     private boolean boostJumpsDone;
     private boolean readyToLaunch;
     private boolean sprintStarted;
-    private long stopwatchStart = System.currentTimeMillis();
+    private long stopwatchStart = System.nanoTime();
 
     /* OldNCPDamage (FDPClient port) state */
 
@@ -159,7 +159,7 @@ public class LongJump extends AbstractModule {
         if (isHypixel()) {
             final Disabler disabler = getModule(Disabler.class);
 
-            this.stopwatchStart = System.currentTimeMillis();
+            this.stopwatchStart = System.nanoTime();
             setSuffix("Hypixel");
 
             if (disabler.isEnabled() && disabler.isEnabled2()) {
@@ -188,7 +188,7 @@ public class LongJump extends AbstractModule {
             setSuffix("OldNCPDamage");
             oldNcpHasJumped = false;
             oldNcpDamaged = false;
-            oldNcpBalance = this.oldNcpInstant.get() ? 114514 : 0;
+            oldNcpBalance = this.oldNcpInstant.get() ? OLD_NCP_DAMAGE_PACKETS * 3 : 0;
             oldNcpAirTick = 0;
             previousJumpMovementFactor = mc.player.jumpMovementFactor;
             restoreJumpMovementFactor = true;
@@ -243,6 +243,8 @@ public class LongJump extends AbstractModule {
         this.boostJumpsDone = true;
         this.falling = false;
         this.velocityCountdown = 0;
+        this.jumpYaw = 0.0F;
+        this.startY = 0.0D;
 
         if (restoreJumpMovementFactor && mc.player != null) {
             mc.player.jumpMovementFactor = previousJumpMovementFactor;
@@ -253,9 +255,15 @@ public class LongJump extends AbstractModule {
         oldNcpHasJumped = false;
         oldNcpBalance = 0;
         oldNcpAirTick = 0;
+        oldNcpX = 0.0D;
+        oldNcpY = 0.0D;
+        oldNcpZ = 0.0D;
+        oldNcpSpeed = 0.0F;
         wait = false;
         shouldBoost = false;
         moveSpeed = 0;
+        lastDist = 0;
+        baseSpeed = 0;
 
         novoline.getNotificationManager().pop("Disabled LongJump.", NotificationType.ERROR);
     }
@@ -269,12 +277,23 @@ public class LongJump extends AbstractModule {
     }
 
     @EventTarget
+    public void onSetting(SettingEvent event) {
+        if ("LJ_MODE".equals(event.getSettingName()) && isEnabled()) {
+            // Each mode initializes different state and may own different player resources.
+            setEnabled(false);
+            setEnabled(true);
+        }
+    }
+
+    @EventTarget
     public void onTick(TickUpdateEvent event) {
         if (mc.player == null) {
             return;
         }
         setSuffix(isHypixel() ? "Hypixel" : isOldNcp() ? "OldNCPDamage" : "BowJump");
-        tick++;
+        if (tick < 36) {
+            tick++;
+        }
     }
 
     @EventTarget
@@ -406,7 +425,9 @@ public class LongJump extends AbstractModule {
             // While waiting for the damage ritual, movement packets are swallowed and
             // counted; the count triggers the fake fall-damage burst.
             if (event.getPacket() instanceof C03PacketPlayer && !oldNcpDamaged) {
-                oldNcpBalance++;
+                if (oldNcpBalance < OLD_NCP_DAMAGE_PACKETS * 3) {
+                    oldNcpBalance++;
+                }
                 event.setCancelled(true);
             }
             return;
@@ -592,8 +613,16 @@ public class LongJump extends AbstractModule {
 
     /** OpenNovoline's {@code Stopwatch#progress}. */
     private double stopwatchProgress(long total, double width) {
-        final double elapsed = System.currentTimeMillis() - this.stopwatchStart;
-        return elapsed <= total ? width / 100.0D * (elapsed / (total / 100L)) : width;
+        if (total <= 0L || !(width > 0.0D)) {
+            return 0.0D;
+        }
+
+        final double elapsedMillis = (System.nanoTime() - this.stopwatchStart) / 1_000_000.0D;
+        if (elapsedMillis <= 0.0D) {
+            return 0.0D;
+        }
+
+        return width * Math.min(1.0D, elapsedMillis / total);
     }
 
     @EventTarget
