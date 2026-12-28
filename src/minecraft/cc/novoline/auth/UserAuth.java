@@ -69,17 +69,11 @@ public final class UserAuth {
             if (code == 200) {
                 // Body: {"ok":true,"role":"Admin"} / {"ok":false,...}
                 final String body = readBody(connection);
-                final com.google.gson.JsonElement root = new com.google.gson.JsonParser().parse(body);
+                final AuthResponses.VerifyResult result = AuthResponses.parseVerifyResponse(body);
 
-                if (root != null && root.isJsonObject()) {
-                    final com.google.gson.JsonObject object = root.getAsJsonObject();
-                    final com.google.gson.JsonElement ok = object.get("ok");
-
-                    if (ok != null && ok.isJsonPrimitive() && ok.getAsBoolean()) {
-                        final com.google.gson.JsonElement role = object.get("role");
-                        lastRole = role != null && !role.isJsonNull() ? role.getAsString() : "Default";
-                        return true;
-                    }
+                if (result.ok) {
+                    lastRole = result.role;
+                    return true;
                 }
             }
 
@@ -119,40 +113,8 @@ public final class UserAuth {
             }
 
             final String body = readBody(connection);
-
             // Body: {"users":[{"mc":"..","username":"..","role":"Admin"}, ...]}
-            final java.util.Map<String, UserRoster.Entry> roster = new java.util.LinkedHashMap<>();
-            final com.google.gson.JsonElement root = new com.google.gson.JsonParser().parse(body);
-
-            if (root == null || !root.isJsonObject()) {
-                return null;
-            }
-
-            final com.google.gson.JsonElement users = root.getAsJsonObject().get("users");
-
-            if (users == null || !users.isJsonArray()) {
-                return roster;
-            }
-
-            for (com.google.gson.JsonElement element : users.getAsJsonArray()) {
-                if (!element.isJsonObject()) {
-                    continue;
-                }
-
-                final com.google.gson.JsonObject object = element.getAsJsonObject();
-                final com.google.gson.JsonElement mcName = object.get("mc");
-                final com.google.gson.JsonElement username = object.get("username");
-
-                if (mcName != null && username != null && !mcName.isJsonNull() && !username.isJsonNull()) {
-                    final com.google.gson.JsonElement role = object.get("role");
-                    final String roleName = role != null && !role.isJsonNull() ? role.getAsString() : "Default";
-
-                    roster.put(mcName.getAsString(),
-                            new UserRoster.Entry(username.getAsString(), roleName));
-                }
-            }
-
-            return roster;
+            return AuthResponses.parseRosterResponse(body);
         } catch (Exception e) {
             return null;
         } finally {
