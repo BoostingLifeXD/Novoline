@@ -129,17 +129,20 @@ public class InfiniteAura extends AbstractModule {
     }
 
     public boolean shouldAttack() {
-        return target != null && target.isEntityAlive() && mc.player.getDistanceToEntity(target) <=
+        return mc.player != null && mc.world != null && target instanceof EntityLivingBase && target.isEntityAlive() && mc.player.getDistanceToEntity(target) <=
                 (mc.player.canEntityBeSeen(target) ? range() : wallRange()) && !isEnabled(Scaffold.class);
     }
 
     public boolean shouldRotate() {
-        return shouldAttack() && !serverLag() && !isEnabled(Scaffold.class) && !mc.playerController.isBreakingBlock();
+        return mc.playerController != null && shouldAttack() && !serverLag() && !isEnabled(Scaffold.class) && !mc.playerController.isBreakingBlock();
     }
 
     private boolean isAutismShopKeeperCheck(Entity target) {
         IChatComponent component = target.getDisplayName();
         String formatted = component.getFormattedText();
+        if (formatted.length() < 2) {
+            return false;
+        }
         String unFormatted = component.getUnformattedText();
         boolean first = !formatted.substring(0, formatted.length() - 2).contains("\u00A7");
         boolean second = formatted.substring(formatted.length() - 2).contains("\u00A7");
@@ -149,11 +152,21 @@ public class InfiniteAura extends AbstractModule {
     @EventTarget
     public void targetSwitching(MotionUpdateEvent e) {
         if (e.getState().equals(MotionUpdateEvent.State.PRE)) {
+            if (mc.player == null || mc.world == null) {
+                target = null;
+                targetList.clear();
+                return;
+            }
 
             if (targetsInRange() > 0) {
                 targetList = getTargetsFromRange();
             } else {
                 targetList = getEntityList();
+            }
+
+            if (targetList.isEmpty()) {
+                target = null;
+                return;
             }
 
             if (target != null && !target.isEntityAlive()) {
@@ -245,6 +258,9 @@ public class InfiniteAura extends AbstractModule {
 
 
     public boolean isValidEntity(@NonNull Entity target) {
+        if (target == null || mc.player == null) {
+            return false;
+        }
         final boolean mobsTarget = targets.contains("Mobs"), animalsTarget = targets.contains("Animals"), //
                 playersTarget = targets.contains("Players"), invisibleTarget = targets.contains("Invisibles");
 
@@ -364,10 +380,12 @@ public class InfiniteAura extends AbstractModule {
 
                     if (text.equals("VICTORY!")) {
                         novoline.getNotificationManager().pop("Check chat for stats", 1000, NotificationType.INFO);
-                        DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Your hp: " + EnumChatFormatting.GREEN + mc.player.getHealth());
+                        if (mc.player != null) {
+                            DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Your hp: " + EnumChatFormatting.GREEN + mc.player.getHealth());
+                        }
                     }
 
-                    if (text.equals("GAME OVER!")) {
+                    if (text.equals("GAME OVER!") && target instanceof EntityLivingBase) {
                         novoline.getNotificationManager().pop("Check chat for stats", 1000, NotificationType.INFO);
                         DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Opponent hp: " + EnumChatFormatting.GREEN + ((EntityLivingBase) target).getHealth());
                     }
@@ -442,7 +460,7 @@ public class InfiniteAura extends AbstractModule {
 
 
     private boolean canTeleport(Entity entity) {
-        if(!mc.player.onGround){
+        if (entity == null || mc.player == null || mc.world == null || !mc.player.onGround) {
             return false;
         }
         double maximumStepDistance = 0.1;
