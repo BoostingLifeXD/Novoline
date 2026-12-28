@@ -44,18 +44,11 @@ public final class IrcAdminCommands {
 
     /** Returns {@code null} when {@code input} is not an IRC command. */
     public static Command parse(String input) {
-        if (input == null) {
+        final String body = IrcCodec.parseMessage(input);
+
+        if (body == null) {
             return null;
         }
-
-        final String trimmed = input.trim();
-
-        if (!trimmed.regionMatches(true, 0, ".irc", 0, 4)
-                || (trimmed.length() > 4 && !Character.isWhitespace(trimmed.charAt(4)))) {
-            return null;
-        }
-
-        final String body = trimmed.length() > 4 ? trimmed.substring(4).trim() : "";
 
         if (body.isEmpty()) {
             return new Command(Type.MESSAGE, "", "");
@@ -63,7 +56,7 @@ public final class IrcAdminCommands {
 
         int separator = firstWhitespace(body);
         final String verb = separator < 0 ? body : body.substring(0, separator);
-        final String argument = separator < 0 ? "" : body.substring(separator).trim();
+        final String argument = separator < 0 ? "" : trimWhitespace(body.substring(separator));
 
         if ("clear".equalsIgnoreCase(verb)) {
             return new Command(argument.isEmpty() ? Type.CLEAR : Type.INVALID, "", "");
@@ -125,7 +118,7 @@ public final class IrcAdminCommands {
 
     private static int firstWhitespace(String value) {
         for (int i = 0; i < value.length(); i++) {
-            if (Character.isWhitespace(value.charAt(i))) {
+            if (isWhitespace(value.charAt(i))) {
                 return i;
             }
         }
@@ -139,11 +132,30 @@ public final class IrcAdminCommands {
         }
 
         for (int i = 0; i < value.length(); i++) {
-            if (Character.isWhitespace(value.charAt(i))) {
+            if (isWhitespace(value.charAt(i))) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private static String trimWhitespace(String value) {
+        int start = 0;
+        int end = value.length();
+
+        while (start < end && isWhitespace(value.charAt(start))) {
+            start++;
+        }
+
+        while (end > start && isWhitespace(value.charAt(end - 1))) {
+            end--;
+        }
+
+        return value.substring(start, end);
+    }
+
+    private static boolean isWhitespace(char value) {
+        return Character.isWhitespace(value) || Character.isSpaceChar(value);
     }
 }

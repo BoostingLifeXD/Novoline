@@ -50,6 +50,10 @@ public final class IrcClient {
 
     /** Entry point from EntityPlayerSP: handles {@code .irc <text>}. */
     public static boolean handleCommand(String message) {
+        if (!IrcCodec.isIrcCommand(message)) {
+            return false;
+        }
+
         final String messageText = IrcCodec.parseMessage(message);
 
         if (messageText == null) {

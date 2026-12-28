@@ -12,26 +12,38 @@ public final class IrcCodec {
         throw new UnsupportedOperationException();
     }
 
+    /** Returns whether {@code input} is an IRC command with a valid prefix boundary. */
+    public static boolean isIrcCommand(String input) {
+        if (input == null) {
+            return false;
+        }
+
+        final int commandStart = firstNonWhitespace(input, 0);
+        final int prefixEnd = commandStart + COMMAND_PREFIX.length();
+
+        return prefixEnd <= input.length()
+                && input.regionMatches(true, commandStart, COMMAND_PREFIX, 0, COMMAND_PREFIX.length())
+                && (prefixEnd == input.length() || isWhitespace(input.charAt(prefixEnd)));
+    }
+
     /**
      * Returns the trimmed message text for an IRC command, or {@code null} if
      * {@code input} is not an IRC command. A command with no text returns an
      * empty string.
      */
     public static String parseMessage(String input) {
-        if (input == null) {
+        if (!isIrcCommand(input)) {
             return null;
         }
 
-        final String trimmed = input.trim();
+        final int commandStart = firstNonWhitespace(input, 0);
+        final int messageStart = firstNonWhitespace(input, commandStart + COMMAND_PREFIX.length());
 
-        if (!trimmed.regionMatches(true, 0, COMMAND_PREFIX, 0, COMMAND_PREFIX.length())
-                || (trimmed.length() > COMMAND_PREFIX.length()
-                && !Character.isWhitespace(trimmed.charAt(COMMAND_PREFIX.length())))) {
-            return null;
+        if (messageStart >= input.length()) {
+            return "";
         }
 
-        return trimmed.length() > COMMAND_PREFIX.length()
-                ? trimmed.substring(COMMAND_PREFIX.length()).trim() : "";
+        return input.substring(messageStart, lastNonWhitespace(input) + 1);
     }
 
     /** Formats a message returned by the channel using the established colours. */
@@ -48,5 +60,29 @@ public final class IrcCodec {
         } catch (Exception ignored) {
             return "";
         }
+    }
+
+    private static int firstNonWhitespace(String value, int start) {
+        int index = start;
+
+        while (index < value.length() && isWhitespace(value.charAt(index))) {
+            index++;
+        }
+
+        return index;
+    }
+
+    private static int lastNonWhitespace(String value) {
+        int index = value.length() - 1;
+
+        while (index >= 0 && isWhitespace(value.charAt(index))) {
+            index--;
+        }
+
+        return index;
+    }
+
+    private static boolean isWhitespace(char value) {
+        return Character.isWhitespace(value) || Character.isSpaceChar(value);
     }
 }
