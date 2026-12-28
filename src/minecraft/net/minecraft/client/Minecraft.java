@@ -1722,6 +1722,16 @@ public class Minecraft implements IThreadListener, IPlayerUsage {
 
             while (Keyboard.next()) {
                 int k = Keyboard.getEventKey() == 0 ? Keyboard.getEventCharacter() + 256 : Keyboard.getEventKey();
+
+                if (Keyboard.getEventKeyState() && currentScreen == null) {
+                    KeyPressEvent keyPressEvent = new KeyPressEvent(k);
+                    EventManager.call(keyPressEvent);
+
+                    if (keyPressEvent.isCancelled()) {
+                        continue;
+                    }
+                }
+
                 KeyBinding.setKeyBindState(k, Keyboard.getEventKeyState());
 
                 if (Keyboard.getEventKeyState()) {
@@ -1750,13 +1760,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage {
                     if (currentScreen != null) {
                         currentScreen.handleKeyboardInput();
                     } else {
-                        KeyPressEvent keyPressEvent = new KeyPressEvent(k);
-                        EventManager.call(keyPressEvent);
-
-                        if (keyPressEvent.isCancelled()) {
-                            continue;
-                        }
-
                         if (k == 1) {
                             displayInGameMenu();
                         }
