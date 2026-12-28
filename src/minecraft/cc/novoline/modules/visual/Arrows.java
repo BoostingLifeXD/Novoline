@@ -257,13 +257,20 @@ public final class Arrows extends AbstractModule {
     }
 
     private static boolean isBedWarsShopkeeper(ICommandSender target) {
-        if (!ServerUtils.isHypixel() || !ServerUtils.serverIs(Servers.BW)) {
+        if (target == null || !ServerUtils.isHypixel() || !ServerUtils.serverIs(Servers.BW)) {
             return false;
         }
 
-        String formatted = getFormattedName(target);
+        IChatComponent component = target.getDisplayName();
+        if (component == null) {
+            return false;
+        }
+
+        String formatted = component.getFormattedText();
         // Shopkeepers have a plain name followed by a single formatting code.
-        return formatted != null && formatted.length() > 2 && formatted.indexOf('\u00A7') == formatted.length() - 2;
+        return formatted != null && formatted.length() > 2
+                && formatted.indexOf('\u00A7') == formatted.length() - 2
+                && !Helpers.isBlank(component.getUnformattedText());
     }
 
     public int getArrayRainbow(int counter, int alpha) {
