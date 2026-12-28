@@ -12,6 +12,7 @@ import net.minecraft.util.ChatComponentText;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -41,6 +42,8 @@ public final class IrcClient {
     /** Last id we have already shown, so messages are not printed twice. */
     private static int lastId;
 
+    /** Guards the poll schedule, worker flag, and last processed message id. */
+    private static final Object POLL_LOCK = new Object();
     private static long lastPollAt;
     private static boolean polling;
 
@@ -170,10 +173,16 @@ public final class IrcClient {
                         + "&text=" + IrcCodec.encodeQueryParam(message);
 
                 final HttpURLConnection connection = open(url);
+                final int responseCode;
                 try {
-                    connection.getResponseCode();
+                    responseCode = connection.getResponseCode();
                 } finally {
                     connection.disconnect();
+                }
+
+                if (responseCode < 200 || responseCode >= 300) {
+                    Minecraft.getInstance().addScheduledTask(
+                            () -> print("§8[§bIRC§8] §cFailed to send message."));
                 }
             } catch (Exception ignored) {
                 Minecraft.getInstance().addScheduledTask(
@@ -190,96 +199,132 @@ public final class IrcClient {
      * on a background thread at most once per {@link #POLL_INTERVAL_MS}.
      */
     public static void tick() {
-        if (polling || System.currentTimeMillis() - lastPollAt < POLL_INTERVAL_MS) {
-            return;
+        final int since;
+        synchronized (POLL_LOCK) {
+            final long now = System.currentTimeMillis();
+            if (polling || now - lastPollAt < POLL_INTERVAL_MS) {
+                return;
+            }
+
+            lastPollAt = now;
+            polling = true;
+            since = lastId;
         }
 
-        lastPollAt = System.currentTimeMillis();
-        polling = true;
-
-        final int since = lastId;
-
-        final Thread thread = new Thread(() -> {
-            try {
-                final HttpURLConnection connection = open(BASE_URL + POLL_PATH + "?since=" + since);
-                final String body;
-
+        try {
+            final Thread thread = new Thread(() -> {
                 try {
-                    if (connection.getResponseCode() != 200) {
+                    final HttpURLConnection connection = open(BASE_URL + POLL_PATH + "?since=" + since);
+                    final String body;
+
+                    try {
+                        if (connection.getResponseCode() != 200) {
+                            return;
+                        }
+
+                        body = readBody(connection);
+                    } finally {
+                        connection.disconnect();
+                    }
+
+                    final JsonElement root = new JsonParser().parse(body);
+
+                    if (root == null || !root.isJsonObject()) {
                         return;
                     }
 
-                    body = readBody(connection);
-                } finally {
-                    connection.disconnect();
-                }
+                    final JsonElement messages = root.getAsJsonObject().get("messages");
 
-                final JsonElement root = new JsonParser().parse(body);
-
-                if (root == null || !root.isJsonObject()) {
-                    return;
-                }
-
-                final JsonElement messages = root.getAsJsonObject().get("messages");
-
-                if (messages == null || !messages.isJsonArray()) {
-                    return;
-                }
-
-                final JsonArray array = messages.getAsJsonArray();
-                final java.util.List<String> lines = new java.util.ArrayList<>();
-                int maxId = since;
-
-                for (JsonElement element : array) {
-                    if (!element.isJsonObject()) {
-                        continue;
+                    if (messages == null || !messages.isJsonArray()) {
+                        return;
                     }
 
-                    final JsonObject object = element.getAsJsonObject();
-                    final int id = object.has("id") ? object.get("id").getAsInt() : 0;
-                    maxId = Math.max(maxId, id);
+                    final JsonArray array = messages.getAsJsonArray();
+                    final java.util.List<String> lines = new java.util.ArrayList<>();
+                    int maxId = since;
 
-                    if (id <= since) {
-                        continue;
-                    }
-
-                    final String username = object.has("username") && !object.get("username").isJsonNull()
-                            ? object.get("username").getAsString() : "?";
-                    final String text = object.has("text") && !object.get("text").isJsonNull()
-                            ? object.get("text").getAsString() : "";
-                    final String role = object.has("role") && !object.get("role").isJsonNull()
-                            ? object.get("role").getAsString() : UserRole.DEFAULT;
-
-                    if (isMuted(username)) {
-                        continue;
-                    }
-
-                    // Only the client username is shown (no Minecraft name), coloured
-                    // by its user group.
-                    lines.add(IrcCodec.formatChannelLine(username, role, text));
-                }
-
-                lastId = maxId;
-
-                if (!lines.isEmpty() && shouldShowIrcMessages()) {
-                    final Minecraft mc = Minecraft.getInstance();
-                    mc.addScheduledTask(() -> {
-                        if (shouldShowIrcMessages()) {
-                            for (String line : lines) {
-                                print(line);
-                            }
+                    for (JsonElement element : array) {
+                        if (element == null || !element.isJsonObject()) {
+                            continue;
                         }
-                    });
+
+                        final JsonObject object = element.getAsJsonObject();
+                        final Integer parsedId = readMessageId(object.get("id"));
+                        if (parsedId == null) {
+                            continue;
+                        }
+
+                        final int id = parsedId;
+                        maxId = Math.max(maxId, id);
+
+                        if (id <= since) {
+                            continue;
+                        }
+
+                        final String username = readString(object.get("username"), "?");
+                        final String text = readString(object.get("text"), "");
+                        final String role = readString(object.get("role"), UserRole.DEFAULT);
+
+                        if (isMuted(username)) {
+                            continue;
+                        }
+
+                        // Only the client username is shown (no Minecraft name), coloured
+                        // by its user group.
+                        lines.add(IrcCodec.formatChannelLine(username, role, text));
+                    }
+
+                    synchronized (POLL_LOCK) {
+                        lastId = Math.max(lastId, maxId);
+                    }
+
+                    if (!lines.isEmpty()) {
+                        final Minecraft mc = Minecraft.getInstance();
+                        mc.addScheduledTask(() -> {
+                            if (shouldShowIrcMessages()) {
+                                for (String line : lines) {
+                                    print(line);
+                                }
+                            }
+                        });
+                    }
+                } catch (Exception ignored) {
+                    // polling will retry on the next interval
+                } finally {
+                    synchronized (POLL_LOCK) {
+                        polling = false;
+                    }
                 }
-            } catch (Exception ignored) {
-                // polling will retry on the next interval
-            } finally {
+            }, "novoline-irc-poll");
+
+            thread.setDaemon(true);
+            thread.start();
+        } catch (RuntimeException ignored) {
+            synchronized (POLL_LOCK) {
                 polling = false;
             }
-        }, "novoline-irc-poll");
+        }
+    }
 
-        thread.setDaemon(true);
-        thread.start();
+    private static Integer readMessageId(JsonElement element) {
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
+            return null;
+        }
+
+        try {
+            final int id = new BigDecimal(element.getAsString()).intValueExact();
+            return id > 0 ? id : null;
+        } catch (NumberFormatException | ArithmeticException ignored) {
+            return null;
+        }
+    }
+
+    private static String readString(JsonElement element, String fallback) {
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
+            return fallback;
+        }
+
+        return element.getAsString();
     }
 
     private static boolean isMuted(String username) {
