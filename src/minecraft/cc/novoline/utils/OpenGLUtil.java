@@ -53,12 +53,17 @@ public final class OpenGLUtil {
         blurShaderFramebuffer.bindFramebuffer(true);
         mc.getFramebuffer().framebufferRenderExt(mc.displayWidth, mc.displayHeight, true);
 
-        if (OpenGlHelper.shadersSupported) {
+        if (OpenGlHelper.shadersSupported && blurShader != null) {
+            final int previousMatrixMode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
             GlStateManager.matrixMode(GL_TEXTURE);
             GlStateManager.pushMatrix();
-            GlStateManager.loadIdentity();
-            blurShader.loadShaderGroup(mc.timer.renderPartialTicks);
-            GlStateManager.popMatrix();
+            try {
+                GlStateManager.loadIdentity();
+                blurShader.loadShaderGroup(mc.timer.renderPartialTicks);
+            } finally {
+                GlStateManager.popMatrix();
+                GlStateManager.matrixMode(previousMatrixMode);
+            }
         }
 
         blurShaderFramebuffer.unbindFramebuffer();

@@ -12,7 +12,6 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class RotationUtil {
 
-    private static float[] serverAngles = new float[2];
     private RotationUtil() {
         throw new java.lang.UnsupportedOperationException("This is a utility class and cannot be instantiated");
     }

@@ -352,14 +352,6 @@ public final class PlayerESP extends AbstractModule {
                         }
 
                         String name = entity.getName();
-//                        UserEntity user = novoline.getIRCUser(name);
-//
-//                        if (!name.isEmpty() && user != null) {
-//                            name += " \u00A77(\u00A7b" + user.getUsername() + "\u00A77)\u00A7r";
-//                        }
-//                        if (entity.getCustomNameTag().startsWith("Desynced - ")) {
-//                            name = EnumChatFormatting.YELLOW + "Your position for " + name;
-//                        }
 
                         float v = (float) (mc.fontRendererCrack.getHeight() * 2) - mc.fontRendererCrack.getHeight() / 2;
                         Gui.drawRect(

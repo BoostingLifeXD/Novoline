@@ -194,13 +194,14 @@ final class SimpleFontRenderer implements FontRenderer {
         y = (y - 3.0D) * 2.0D;
 
         //region rendering
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_HINT_BIT);
         GL11.glPushMatrix();
         GlStateManager.scale(0.5D, 0.5D, 0.5D);
-        GlStateManager.enableBlend();
-        GlStateManager.blendFunc(770, 771);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glColor4f((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F, alpha);
         GlStateManager.color((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F, alpha);
-        GlStateManager.enableTexture2D();
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
         GlStateManager.bindTexture(texturePlain.getGlTextureId());
 
         GL11.glBindTexture(GL_TEXTURE_2D, texturePlain.getGlTextureId());
@@ -302,6 +303,7 @@ final class SimpleFontRenderer implements FontRenderer {
         GL11.glTexParameterf(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
         GL11.glHint(GL11.GL_POLYGON_SMOOTH_HINT, GL11.GL_DONT_CARE);
         GL11.glPopMatrix();
+        GL11.glPopAttrib();
         //endregion
 
         return (float) x / 2.0F;

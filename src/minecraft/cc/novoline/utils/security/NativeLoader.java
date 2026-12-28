@@ -11,7 +11,6 @@ import java.util.Random;
 
 public class NativeLoader {
 
-    private static final int MIN_PREFIX_LENGTH = 3;
     public static final String NATIVE_FOLDER_PATH_PREFIX = "novoline-temp";
 
     private static File temporaryDir;

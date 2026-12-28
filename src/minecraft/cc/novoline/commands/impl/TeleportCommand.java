@@ -248,10 +248,10 @@ public class TeleportCommand extends NovoCommand {
                     double bigY = Math.max(lastDashLoc.getY(), pathElm.getY());
                     double bigZ = Math.max(lastDashLoc.getZ(), pathElm.getZ());
                     cordsLoop:
-                    for (int x = (int) smallX; x <= bigX; x++) {
-                        for (int y = (int) smallY; y <= bigY; y++) {
-                            for (int z = (int) smallZ; z <= bigZ; z++) {
-                                if (!AStarCustomPathfinder.checkPositionValidity(x, y, z, false)) {
+                    for (long x = (long) smallX; x <= (long) bigX; x++) {
+                        for (long y = (long) smallY; y <= (long) bigY; y++) {
+                            for (long z = (long) smallZ; z <= (long) bigZ; z++) {
+                                if (!AStarCustomPathfinder.checkPositionValidity((int) x, (int) y, (int) z, false)) {
                                     canContinue = false;
                                     break cordsLoop;
                                 }

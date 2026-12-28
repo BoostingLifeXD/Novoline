@@ -79,9 +79,14 @@ public class GuiLogin extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
+        if (backgroundShader != null) {
+            backgroundShader.delete();
+            backgroundShader = null;
+        }
         Keyboard.enableRepeatEvents(false);
         loginThread = null;
         authenticatedAt = 0;
+        super.onGuiClosed();
     }
 
     @Override

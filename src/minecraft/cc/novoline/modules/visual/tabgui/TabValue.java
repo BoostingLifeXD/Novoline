@@ -1,14 +1,11 @@
 package cc.novoline.modules.visual.tabgui;
 
-import cc.novoline.Novoline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.util.MathHelper;
 
 import java.awt.*;
 import java.text.DecimalFormat;
-
-//import static cc.novoline.utils.fonts.impl.Fonts.SF.SF_18.SF_18;
 
 public final class TabValue {
 

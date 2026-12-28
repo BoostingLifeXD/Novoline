@@ -61,8 +61,7 @@ public class ServerUtils {
     }
 
     public static boolean isHypixel() {
-        //removed shit packetlog check
-        return true;
+        return hypixel;
     }
 
     public static boolean hostModified(String server) {
