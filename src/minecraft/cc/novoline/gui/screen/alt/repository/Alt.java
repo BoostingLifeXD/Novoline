@@ -186,6 +186,15 @@ public class Alt {
 
     private long lastTimeAlreadyLogged;
 
+    private void runOnMinecraftThread(Runnable task) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.isCallingFromMinecraftThread()) {
+            task.run();
+        } else {
+            minecraft.addScheduledTask(task);
+        }
+    }
+
     public CompletableFuture<Session> logIn(boolean trippsol) {
         if (isLoggingIn() || isLoginSuccessful()) {
             if (System.currentTimeMillis() > lastTimeAlreadyLogged + 150) {

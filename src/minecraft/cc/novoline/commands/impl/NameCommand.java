@@ -81,8 +81,7 @@ public final class NameCommand extends NovoCommand {
         });
     }
 
-    @Nullable
-    public NameCommand.Player getPlayer(@NonNull String name) throws ExecutionException {
+    public NameCommand.@Nullable Player getPlayer(@NonNull String name) throws ExecutionException {
         Checks.notBlank(name, "name");
 
         return this.cache.get(name.toLowerCase(Locale.ROOT), () -> {
