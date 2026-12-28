@@ -7,6 +7,7 @@ import cc.novoline.gui.group.GuiGroupPlayerBox;
 import cc.novoline.gui.screen.alt.login.AltLoginThread;
 import cc.novoline.gui.screen.alt.login.AltType;
 import cc.novoline.gui.screen.alt.login.SessionUpdatingAltLoginListener;
+import cc.novoline.gui.screen.alt.login.exception.AltLoginException;
 import cc.novoline.gui.screen.alt.repository.credential.AltCredential;
 import cc.novoline.gui.screen.alt.repository.credential.AlteningAltCredential;
 import cc.novoline.gui.screen.alt.repository.hypixel.HypixelProfile;
@@ -56,6 +57,7 @@ import java.util.List;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -197,29 +199,39 @@ public class AltRepositoryGUI extends GuiScreen {
 
                                 @Override
                                 public void onLoginSuccess(AltType altType, Session session) {
-                                    super.onLoginSuccess(altType, session);
-                                    final StringBuilder builder = new StringBuilder(
-                                            "Logged in! Username: " + session.getUsername());
+                                    runOnMinecraftThread(() -> {
+                                        super.onLoginSuccess(altType, session);
+                                        final StringBuilder builder = new StringBuilder(
+                                                "Logged in! Username: " + session.getUsername());
 
-                                    if (credentials instanceof AlteningAltCredential) {
-                                        final AlteningAltCredential alteningCredential = (AlteningAltCredential) credentials;
+                                        if (credentials instanceof AlteningAltCredential) {
+                                            final AlteningAltCredential alteningCredential = (AlteningAltCredential) credentials;
 
-                                        final AccountDetails details = alteningCredential.getDetails();
-                                        final String hypixelRank = details.getHypixelRank();
+                                            final AccountDetails details = alteningCredential.getDetails();
+                                            final String hypixelRank = details.getHypixelRank();
 
-                                        builder.append(" | ").append(details.getHypixelLevel()).append(" Lvl")
-                                                .append(hypixelRank != null ? " | " + hypixelRank : "");
-                                    }
+                                            builder.append(" | ").append(details.getHypixelLevel()).append(" Lvl")
+                                                    .append(hypixelRank != null ? " | " + hypixelRank : "");
+                                        }
 
-                                    Novoline.getInstance().getNotificationManager().pop(builder.toString(), INFO);
-                                    AltRepositoryGUI.this.mc.displayGuiScreen(AltRepositoryGUI.this);
+                                        Novoline.getInstance().getNotificationManager().pop(builder.toString(), INFO);
+                                        AltRepositoryGUI.this.mc.displayGuiScreen(AltRepositoryGUI.this);
+                                    });
                                 }
 
                                 @Override
-                                public void onLoginFailed() {
-                                    gui.getGroupAltInfo().updateStatus(RED + "Invalid credentials!");
+                                public void onLoginFailed(AltLoginException exception) {
+                                    runOnMinecraftThread(() -> gui.getGroupAltInfo().updateStatus(RED + "Invalid credentials!"));
                                 }
-                            }).run();
+                            }).start().whenComplete((session, throwable) -> {
+                                if (throwable != null) {
+                                    Throwable cause = throwable instanceof CompletionException && throwable.getCause() != null ?
+                                            throwable.getCause() : throwable;
+                                    if (!(cause instanceof AltLoginException)) {
+                                        Novoline.getLogger().warn("An unexpected error occurred while logging in!", cause);
+                                    }
+                                }
+                            });
                         }));
                 break;
             //endregion

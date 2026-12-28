@@ -7,6 +7,7 @@ import static cc.novoline.Novoline.getLogger;
 import cc.novoline.gui.screen.alt.login.AltLoginThread;
 import cc.novoline.gui.screen.alt.login.AltType;
 import cc.novoline.gui.screen.alt.login.SessionUpdatingAltLoginListener;
+import cc.novoline.gui.screen.alt.login.exception.AltLoginException;
 import cc.novoline.gui.screen.alt.repository.credential.AltCredential;
 import cc.novoline.gui.screen.alt.repository.hypixel.HypixelProfile;
 import cc.novoline.gui.screen.alt.repository.hypixel.HypixelProfileFactory;
@@ -31,7 +32,7 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.CompletionException;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -198,98 +199,103 @@ public class Alt {
     private long lastTimeAlreadyLogged;
 
     public CompletableFuture<Session> logIn(boolean trippsol) {
-        CompletableFuture<Session> sessionCompletableFuture = CompletableFuture.supplyAsync(() -> {
-            Session session = null;
-
-            if (!isLoggingIn() && !isLoginSuccessful()) {
-                setLoggingIn(true);
-
-                session = new AltLoginThread(credential, new SessionUpdatingAltLoginListener() {
-
-                    @Override
-                    public void onLoginSuccess(AltType type, Session session) {
-                        super.onLoginSuccess(type, session);
-
-                        repository.getAlts().forEach(Alt::resetLogged);
-                        repository.setCurrentAlt(Alt.this);
-                        setGameProfile(session.getProfile());
-                        setLoginProperty(true);
-                        setInvalid(false);
-
-                        if (hypixelProfile != null) {
-                            Novoline.getInstance().getNotificationManager().pop("Logged in! " + Alt.this.toString(), NotificationType.INFO);
-                        }
-
-                        try {
-                            JSONObject object = JsonObtainer.obtainJson("https://api.sk1er.club/player/" + session.getUsername());
-                            if (!object.optBoolean("success")) {
-                                if (object.optString("cause").equals("non-player")) {
-                                    rank = "Never logged in";
-                                } else {
-                                    rank = "API DOWN";
-                                }
-                                networkLevel = 1;
-                            } else {
-                                JSONObject player = object.optJSONObject("player");
-                                networkLevel = player.optDouble("networkLevel");
-                                rank = player.optString("rank_for_mod");
-                            }
-                        } catch (Exception e) {
-
-                        }
-
-                    }
-
-                    @Override
-                    public void onLoginFailed() {
-                        setLoginProperty(false);
-                        setInvalid(true);
-                        Novoline.getInstance().getNotificationManager().pop("Invalid credentials!", NotificationType.ERROR);
-                    }
-                }).run();
-
-                setLoggingIn(false);
-
-                this.alpha = 255;
-                this.animationX = 0;
-            } else if (isLoggingIn()) {
-                if (System.currentTimeMillis() > lastTimeAlreadyLogged + 150) {
+        if (isLoggingIn() || isLoginSuccessful()) {
+            if (System.currentTimeMillis() > lastTimeAlreadyLogged + 150) {
+                if (isLoggingIn()) {
                     Novoline.getInstance().getNotificationManager().pop("Already trying logging in!", NotificationType.ERROR);
-                    this.lastTimeAlreadyLogged = System.currentTimeMillis();
-                }
-            } else if (isLoginSuccessful()) {
-                if (System.currentTimeMillis() > lastTimeAlreadyLogged + 150) {
+                } else {
                     Novoline.getInstance().getNotificationManager().pop("Already logged in!", NotificationType.ERROR);
-                    this.lastTimeAlreadyLogged = System.currentTimeMillis();
                 }
+                this.lastTimeAlreadyLogged = System.currentTimeMillis();
             }
 
-            return session;
-        }, ForkJoinPool.commonPool());
-
-        if (/*trippsol*/true) {
-            return sessionCompletableFuture.whenCompleteAsync((session, throwable) -> {
-                if (throwable != null) {
-                    getLogger().warn("An error occurred while logging in!", throwable);
-                    return;
-                }
-
-                if (isLoginSuccessful() && session != null && session.getProfile() != null && session.getProfile()
-                        .getId() != null) {
-                    boolean wasNull = hypixelProfile == null;
-
-                    try {
-                        Novoline.getInstance().getNotificationManager().pop("Logged in! " + toString(), NotificationType.SUCCESS);
-
-                        repository.saveAlts();
-                    } catch (Throwable t) {
-                        getLogger().warn("An unexpected error occurred while loading Hypixel profile!", t);
-                    }
-                }
-            });
-        } else {
-            return sessionCompletableFuture;
+            return CompletableFuture.completedFuture(null);
         }
+
+        setLoggingIn(true);
+
+        final AltLoginThread loginThread = new AltLoginThread(credential, new SessionUpdatingAltLoginListener() {
+
+            @Override
+            public void onLoginSuccess(AltType type, Session session) {
+                String resolvedRank = rank;
+                double resolvedNetworkLevel = networkLevel;
+
+                try {
+                    JSONObject object = JsonObtainer.obtainJson("https://api.sk1er.club/player/" + session.getUsername());
+                    if (!object.optBoolean("success")) {
+                        if (object.optString("cause").equals("non-player")) {
+                            resolvedRank = "Never logged in";
+                        } else {
+                            resolvedRank = "API DOWN";
+                        }
+                        resolvedNetworkLevel = 1;
+                    } else {
+                        JSONObject player = object.optJSONObject("player");
+                        if (player != null) {
+                            resolvedNetworkLevel = player.optDouble("networkLevel");
+                            resolvedRank = player.optString("rank_for_mod");
+                        }
+                    }
+                } catch (Exception exception) {
+                    getLogger().warn("Failed to load Hypixel profile data", exception);
+                }
+
+                final String finalRank = resolvedRank;
+                final double finalNetworkLevel = resolvedNetworkLevel;
+                runOnMinecraftThread(() -> {
+                    super.onLoginSuccess(type, session);
+                    repository.getAlts().forEach(Alt::resetLogged);
+                    repository.setCurrentAlt(Alt.this);
+                    setGameProfile(session.getProfile());
+                    setLoginProperty(true);
+                    setInvalid(false);
+                    rank = finalRank;
+                    networkLevel = finalNetworkLevel;
+
+                    if (hypixelProfile != null) {
+                        Novoline.getInstance().getNotificationManager().pop("Logged in! " + Alt.this,
+                                NotificationType.INFO);
+                    }
+                });
+            }
+
+            @Override
+            public void onLoginFailed(AltLoginException exception) {
+                runOnMinecraftThread(() -> {
+                    setLoginProperty(false);
+                    setInvalid(true);
+                    Novoline.getInstance().getNotificationManager().pop("Invalid credentials!", NotificationType.ERROR);
+                });
+            }
+        });
+
+        final CompletableFuture<Session> sessionCompletableFuture = loginThread.start();
+        return sessionCompletableFuture.whenComplete((session, throwable) -> runOnMinecraftThread(() -> {
+            setLoggingIn(false);
+            this.alpha = 255;
+            this.animationX = 0;
+
+            if (throwable != null) {
+                Throwable cause = throwable instanceof CompletionException && throwable.getCause() != null ?
+                        throwable.getCause() : throwable;
+                if (!(cause instanceof AltLoginException)) {
+                    getLogger().warn("An error occurred while logging in!", cause);
+                }
+                return;
+            }
+
+            if (isLoginSuccessful() && session != null && session.getProfile() != null && session.getProfile()
+                    .getId() != null) {
+                try {
+                    Novoline.getInstance().getNotificationManager().pop("Logged in! " + toString(),
+                            NotificationType.SUCCESS);
+                    repository.saveAlts();
+                } catch (Throwable exception) {
+                    getLogger().warn("An unexpected error occurred while saving alt accounts!", exception);
+                }
+            }
+        }));
     }
 
     //region State-related stuff

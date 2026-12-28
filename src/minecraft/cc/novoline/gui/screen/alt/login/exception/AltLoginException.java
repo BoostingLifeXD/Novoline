@@ -5,6 +5,8 @@ package cc.novoline.gui.screen.alt.login.exception;
  */
 public class AltLoginException extends Exception {
 
+    private static final long serialVersionUID = 1L;
+
     public AltLoginException() {
     }
 
