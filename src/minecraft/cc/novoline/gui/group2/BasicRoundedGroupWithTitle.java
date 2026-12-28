@@ -9,7 +9,11 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public final class BasicRoundedGroupWithTitle extends AbstractRoundedGroupWithTitle {
 
     public BasicRoundedGroupWithTitle(@Nullable Label title, int radius, int x, int y, int width, int height) {
-        super(title, radius, 0x88FFFFFF, x, y, width, height);
+        this(title, radius, 0x88FFFFFF, x, y, width, height);
+    }
+
+    public BasicRoundedGroupWithTitle(@Nullable Label title, int radius, int color, int x, int y, int width, int height) {
+        super(title, radius, color, x, y, width, height);
     }
 
 }

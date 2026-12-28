@@ -58,8 +58,9 @@ public class RoundedButton extends GuiButton {
                 0x000000 | alpha << 24);
         mouseDragged(mc, mouseX, mouseY);
 
-        fontRenderer.drawString(displayString, // @off
-                (int) xPosition + (width - fontRenderer.stringWidth(displayString)) / 2.0F,
+        String text = fontRenderer.trimStringToWidth(displayString, Math.max(0, width - 6));
+        fontRenderer.drawString(text, // @off
+                (int) xPosition + (width - fontRenderer.stringWidth(text)) / 2.0F,
                 (int) yPosition + 2 + (height - fontRenderer.getHeight()) / 2.0F,
                 new Color(198, 198, 198).getRGB()); // @on
     }
@@ -67,7 +68,6 @@ public class RoundedButton extends GuiButton {
     /** Отключение звука при клике. */
     @Override
     public void playPressSound(@NotNull SoundHandler soundHandler) {
-        super.playPressSound(soundHandler);
     }
 
     //region Lombok

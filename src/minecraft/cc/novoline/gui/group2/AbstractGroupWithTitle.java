@@ -28,6 +28,8 @@ public abstract class AbstractGroupWithTitle extends AbstractGroup implements Gr
     public void onDraw(int mouseX, int mouseY) {
         drawRect(this.x, this.y, this.width, this.height, this.color);
 
+        updateTitlePositionIfPresent();
+
         if (this.title != null) {
             this.title.draw(mouseX, mouseY);
         }
@@ -42,6 +44,30 @@ public abstract class AbstractGroupWithTitle extends AbstractGroup implements Gr
         this.title.setPosition(x, y);
     }
 
+    @Override
+    public void setX(int x) {
+        super.setX(x);
+        updateTitlePositionIfPresent();
+    }
+
+    @Override
+    public void setY(int y) {
+        super.setY(y);
+        updateTitlePositionIfPresent();
+    }
+
+    @Override
+    public void setWidth(int width) {
+        super.setWidth(width);
+        updateTitlePositionIfPresent();
+    }
+
+    protected final void updateTitlePositionIfPresent() {
+        if (this.title != null) {
+            updateTitlePosition();
+        }
+    }
+
     //region Lombok
     @Nullable
     public Label getTitle() {
@@ -49,8 +75,9 @@ public abstract class AbstractGroupWithTitle extends AbstractGroup implements Gr
     }
 
     public void setTitle(@Nullable Label title) {
+        this.title = title;
+
         if (title != null) {
-            this.title = title;
             updateTitlePosition();
         }
     }

@@ -11,6 +11,6 @@ public interface Field extends Element {
 
     void setHint(@Nullable Label label);
 
-    @Nullable Label getLabel();
+    @Nullable Label getHint();
 
 }

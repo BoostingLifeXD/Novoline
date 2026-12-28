@@ -22,12 +22,16 @@ public class GuiGroupPlayerBox extends GuiRoundedGroupWithLines<Alt> {
     /* methods */
     @Override
     public void drawGroup(Minecraft mc, int mouseX, int mouseY) {
+        if (this.hidden) return;
+
         superDrawGroup(mc, mouseX, mouseY);
+
+        if (this.lines.isEmpty()) return;
 
         final Alt alt = this.supplier.get();
 
         if (this.shouldRender.test(alt)) {
-            drawLines();
+            drawLines(alt);
         }
     }
 

@@ -8,6 +8,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import java.awt.*;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -21,10 +22,16 @@ public abstract class NovoGuiScreen extends GuiScreen {
     /* fields */
     @NonNull
     private final List<Element> elements;
+    @NonNull
+    private final List<Element> initialElements;
 
     /* constructors */
     public NovoGuiScreen(@Nullable Collection<Element> elements) {
-        this.elements = elements == null ? new ObjectArrayList<>() : new ObjectArrayList<>(elements);
+        this.initialElements = elements == null ? new ObjectArrayList<>() : new ObjectArrayList<>(elements);
+        for (Element element : this.initialElements) {
+            Objects.requireNonNull(element, "elements must not contain null");
+        }
+        this.elements = new ObjectArrayList<>(this.initialElements);
     }
 
     public NovoGuiScreen() {
@@ -33,7 +40,7 @@ public abstract class NovoGuiScreen extends GuiScreen {
 
     /* methods */
     protected void register(@NonNull Element element) {
-        elements.add(element);
+        elements.add(Objects.requireNonNull(element, "element"));
         // System.out.println("Registered an element: " + element.getClass().getSimpleName());
     }
 
@@ -67,6 +74,7 @@ public abstract class NovoGuiScreen extends GuiScreen {
     @Override
     public final void initGui() {
         elements.clear();
+        elements.addAll(initialElements);
 
         onInitialize();
         super.initGui();

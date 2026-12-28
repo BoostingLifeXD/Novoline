@@ -38,9 +38,17 @@ public abstract class AbstractButton extends AbstractElementWithBody implements 
             drawRoundedRect(this.x, this.y, this.width, this.height, 15, 0x303136 | alpha << 24);
 
             if (this.name != null) {
+                updateNamePosition();
                 this.name.draw(mouseX, mouseY);
             }
         }
+    }
+
+    @Override
+    public boolean isHovered(int mouseX, int mouseY) {
+        return this.width > 0 && this.height > 0 &&
+                mouseX >= this.x && (long) mouseX < (long) this.x + this.width &&
+                mouseY >= this.y && (long) mouseY < (long) this.y + this.height;
     }
 
     public void updateNamePosition() throws NullPointerException {
@@ -61,8 +69,8 @@ public abstract class AbstractButton extends AbstractElementWithBody implements 
 
     @Override
     public void setName(@Nullable Label name) {
+        this.name = name;
         if (name != null) {
-            this.name = name;
             updateNamePosition();
         }
     }
