@@ -11,7 +11,7 @@ public class SettingEvent implements Event {
 
     private BooleanProperty booleanProperty;
     private StringProperty stringProperty;
-    private AbstractNumberProperty numberProperty;
+    private AbstractNumberProperty<?, ?> numberProperty;
     private ListProperty<String> listProperty;
     private final AbstractModule module;
     private final String settingName;
@@ -41,7 +41,7 @@ public class SettingEvent implements Event {
         this.stringProperty = stringProperty;
     }
 
-    public SettingEvent(AbstractModule module, String settingName, AbstractNumberProperty numberProperty) {
+    public SettingEvent(AbstractModule module, String settingName, AbstractNumberProperty<?, ?> numberProperty) {
         this.module = module;
         this.settingName = settingName;
         this.settingType = SettingType.SLIDER;
@@ -63,7 +63,7 @@ public class SettingEvent implements Event {
         return stringProperty;
     }
 
-    public AbstractNumberProperty getNumberProperty() {
+    public AbstractNumberProperty<?, ?> getNumberProperty() {
         return numberProperty;
     }
 

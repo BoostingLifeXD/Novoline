@@ -44,7 +44,7 @@ public final class XRay extends AbstractModule {
     @Property("tracers")
     private final BooleanProperty tracers = PropertyFactory.booleanTrue();
     @Property("esp-ores")
-    private final ListProperty ores = PropertyFactory.createList("Diamond").acceptableValues("Redstone", "Diamond", "Emerald", "Lapis", "Iron", "Coal", "Gold");
+    private final ListProperty<String> ores = PropertyFactory.createList("Diamond").acceptableValues("Redstone", "Diamond", "Emerald", "Lapis", "Iron", "Coal", "Gold");
     @Property("distance")
     private final IntProperty distance = PropertyFactory.createInt(42).minimum(16).maximum(64);
     @Property("chunk-update")

@@ -17,6 +17,7 @@ import cc.novoline.modules.combat.KillAura;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.DoubleProperty;
+import cc.novoline.modules.configurations.property.object.ListProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exploits.Blink;
@@ -56,6 +57,7 @@ import org.lwjgl.input.Keyboard;
 import viaversion.viafabric.ViaFabric;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 
 import static cc.novoline.utils.notifications.NotificationType.WARNING;
 
@@ -143,9 +145,10 @@ public final class ClickGUI extends AbstractModule {
     @EventTarget
     public void onTick(TickUpdateEvent tick) {
         if (mc.world == null) {
-            for (Class mClass : new Class[]{KillAura.class, ChestStealer.class, InvManager.class, Blink.class}) {
-                if (getModule(mClass).isEnabled()) {
-                    getModule(mClass).toggle();
+            for (Class<? extends AbstractModule> moduleClass : Arrays.asList(KillAura.class, ChestStealer.class, InvManager.class, Blink.class)) {
+                AbstractModule module = getModule(moduleClass);
+                if (module.isEnabled()) {
+                    module.toggle();
                 }
             }
 
@@ -473,7 +476,7 @@ public final class ClickGUI extends AbstractModule {
                         final String text = packet.getMessage().getUnformattedText();
 
                         if (text.equals("VICTORY!") || text.equals("GAME OVER!")) {
-                            if (isEnabled(KillAura.class) && getModule(KillAura.class).getAutoDisable().contains("Game End")) {
+                            if (isEnabled(KillAura.class) && containsAutoDisable(getModule(KillAura.class), "Game End")) {
                                 Novoline.getInstance().getNotificationManager().pop(getModule(KillAura.class).getName() + " was disabled, because game has ended", 1_500, WARNING);
                                 getModule(KillAura.class).toggle();
                             }
@@ -497,7 +500,7 @@ public final class ClickGUI extends AbstractModule {
                     S2FPacketSetSlot packet = (S2FPacketSetSlot) event.getPacket();
 
                     if (packet.getItem().getDisplayName().contains("\u00A7") && packet.getItem().getDisplayName().contains("Spectator")) {
-                        if (isEnabled(KillAura.class) && getModule(KillAura.class).getAutoDisable().contains("Death")) {
+                        if (isEnabled(KillAura.class) && containsAutoDisable(getModule(KillAura.class), "Death")) {
                             Novoline.getInstance().getNotificationManager().pop(getModule(KillAura.class).getName() +
                                     " was disabled, because of player death", 1_500, WARNING);
                             getModule(KillAura.class).toggle();
@@ -529,7 +532,7 @@ public final class ClickGUI extends AbstractModule {
     @EventTarget
     public void onLoadWorld(LoadWorldEvent event) {
 
-        if (getModule(KillAura.class).isEnabled() && getModule(KillAura.class).getAutoDisable().contains("World Change")) {
+        if (getModule(KillAura.class).isEnabled() && containsAutoDisable(getModule(KillAura.class), "World Change")) {
             novoline.getNotificationManager().pop(getModule(KillAura.class).getName() + " was disabled, because world changed", 1_500, WARNING);
             getModule(KillAura.class).toggle();
         }
@@ -578,6 +581,12 @@ public final class ClickGUI extends AbstractModule {
                 }
             });
         }
+    }
+
+    // KillAura's legacy accessor is raw, but its backing property is ListProperty<String>.
+    @SuppressWarnings("unchecked")
+    private static boolean containsAutoDisable(KillAura module, String value) {
+        return ((ListProperty<String>) module.getAutoDisable()).contains(value);
     }
 
     private ArrayList<Vec3> computePath(cc.novoline.utils.pathfinding.Vec3 topFrom, cc.novoline.utils.pathfinding.Vec3 to) {
