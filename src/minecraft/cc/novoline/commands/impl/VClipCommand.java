@@ -7,18 +7,25 @@ import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.command.CommandException;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
+import static cc.novoline.utils.messages.MessageFactory.usage;
+
 public final class VClipCommand extends NovoCommand {
 
     /* constructors */
     public VClipCommand(@NonNull Novoline novoline) {
-        super(novoline, "vc", "vclip");
+        super(novoline, "vclip", "(height)", "vc");
     }
 
     /* methods */
     @Override
     public void process(String[] args) throws CommandException {
-        if (args == null || args.length != 1 || args[0] == null || args[0].trim().isEmpty()) {
-            notifyError("Use .vclip (height)");
+        if (args == null || args.length != 1) {
+            sendHelp();
+            return;
+        }
+
+        if (args[0] == null || args[0].trim().isEmpty()) {
+            notifyError("Height may not be blank!");
             return;
         }
 
@@ -43,7 +50,20 @@ public final class VClipCommand extends NovoCommand {
             return;
         }
 
-        p.setPositionAndUpdate(p.posX, p.posY + height, p.posZ);
+        final double targetY = p.posY + height;
+        if (Double.isNaN(targetY) || Double.isInfinite(targetY)) {
+            notifyError("Target position must be a finite number!");
+            return;
+        }
+
+        p.setPositionAndUpdate(p.posX, targetY, p.posZ);
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "VClip help:",
+                usage(syntax, "moves the player vertically")
+        ); // @on
     }
 
 }

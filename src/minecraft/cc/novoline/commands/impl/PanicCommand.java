@@ -3,22 +3,34 @@ package cc.novoline.commands.impl;
 import cc.novoline.Novoline;
 import cc.novoline.commands.NovoCommand;
 import cc.novoline.modules.AbstractModule;
+import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.combat.AntiBot;
 import cc.novoline.modules.configurations.holder.ModuleHolder;
 import org.checkerframework.checker.nullness.qual.NonNull;
+
+import static cc.novoline.utils.messages.MessageFactory.usage;
 
 public final class PanicCommand extends NovoCommand {
 
     /* constructors */
     public PanicCommand(@NonNull Novoline novoline) {
-        super(novoline, "p", "Disable modules", "panic");
+        super(novoline, "panic", "[module type]", "p");
     }
 
     /* methods */
     @Override
     public void process(String[] args) {
         if (args.length > 1) {
-            notifyError("Use .panic or .panic (module type)");
+            sendHelp( // @off
+                    "Panic help:",
+                    usage("", "disables all enabled modules except AntiBot"),
+                    usage("(module type)", "disables enabled modules of that type except AntiBot")
+            ); // @on
+            return;
+        }
+
+        if (args.length == 1 && !isModuleType(args[0])) {
+            notifyError("Unknown module type: " + args[0]);
             return;
         }
 
@@ -37,5 +49,15 @@ public final class PanicCommand extends NovoCommand {
                 }
             }
         }
+    }
+
+    private boolean isModuleType(String value) {
+        for (EnumModuleType type : EnumModuleType.values()) {
+            if (type.name().equalsIgnoreCase(value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

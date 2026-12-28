@@ -5,30 +5,38 @@ import cc.novoline.commands.NovoCommand;
 import cc.novoline.modules.AbstractModule;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
-import java.util.Arrays;
+import static cc.novoline.utils.messages.MessageFactory.usage;
 
 public final class HideCommand extends NovoCommand {
 
     public HideCommand(@NonNull Novoline novoline) {
-        super(novoline, "Hide", "Hides modules from arraylist", Arrays.asList("hide", "h"));
+        super(novoline, "hide", "(module)", "h");
     }
 
     @Override
     public void process(String[] args) {
-        if (args.length == 1) {
-            final String arg = args[0];
-            final AbstractModule module = this.novoline.getModuleManager().getByNameIgnoreCase(arg);
-
-            if (module == null) {
-                notifyError("Module " + arg + " was not found!");
-                return;
-            }
-
-            module.setHidden(!module.isHidden());
-            notify((module.isHidden() ? "Hidden" : "Shown") + " " + module.getName());
-        } else {
-            notifyError("Use .hide <module> to hide a module!");
+        if (args.length != 1) {
+            sendHelp();
+            return;
         }
+
+        final String arg = args[0];
+        final AbstractModule module = this.novoline.getModuleManager().getByNameIgnoreCase(arg);
+
+        if (module == null) {
+            notifyError("Module " + arg + " was not found!");
+            return;
+        }
+
+        module.setHidden(!module.isHidden());
+        notify((module.isHidden() ? "Hidden" : "Shown") + " " + module.getName());
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "Hide help:",
+                usage(syntax, "hides or shows a module")
+        ); // @on
     }
 
 }

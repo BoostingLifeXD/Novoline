@@ -38,26 +38,20 @@ public final class BindCommand extends NovoCommand {
                 }
             }
         } catch (IllegalAccessException e) {
-            e.printStackTrace();
+            Novoline.getLogger().warn("Could not read keyboard bindings", e);
         }
     }
 
     /* constructors */
     public BindCommand(@NotNull Novoline novoline) {
-        super(novoline, "bind", "Binds key for module", Arrays.asList("b", "binding", "binds", "keybind", "setbind"));
+        super(novoline, "bind", "(module) (key)", Arrays.asList("b", "binding", "binds", "keybind", "setbind"));
     }
 
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args.length < 2) {
-            sendHelp( // @off
-                    "Binds help:", ".bind",
-                    usage("(module) (key)", "sets keyBind to module")
-            ); // @on
-
-            sendEmpty();
-            send(text("TIP: ", GRAY).append("Use ").append("\"none\"", YELLOW).append(" to unbind!"));
+        if (args == null || args.length != 2 || args[0] == null || args[1] == null) {
+            sendHelp();
             return;
         }
 
@@ -88,8 +82,22 @@ public final class BindCommand extends NovoCommand {
         notify("Module " + module.getName() + " was " + (key != 0 ? "bound to " + keyArg : "unbound"));
     }
 
+    private void sendHelp() {
+        sendHelp( // @off
+                "Binds help:",
+                usage(syntax, "sets a key bind for a module")
+        ); // @on
+
+        sendEmpty();
+        send(text("TIP: ", GRAY).append("Use ").append("\"none\"", YELLOW).append(" to unbind!"));
+    }
+
     @Override
     public @Nullable List<String> completeTabOptions(@NotNull String[] args) {
+        if (args == null || args.length == 0 || args[args.length - 1] == null) {
+            return null;
+        }
+
         switch (args.length) { // @off
             case 1:
                 ModuleArrayMap moduleManager = novoline.getModuleManager().getModuleManager();

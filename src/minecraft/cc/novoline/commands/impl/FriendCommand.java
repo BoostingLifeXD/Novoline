@@ -28,22 +28,24 @@ public final class FriendCommand extends NovoCommand {
 
     /* constructors */
     public FriendCommand(@NonNull Novoline novoline) {
-        super(novoline, "f", "Adds friend", "friend");
+        super(novoline, "friend", "add (name) | remove (name) | list | clear | (name)", "f");
     }
 
     private void sendHelp() {
         sendHelp( // @off
-                "Friends help:", ".friend",
-                usage("add (name)", "adds friend"),
-                usage("remove (name)", "removes friend"),
-                usage("list", "shows friends")
+                "Friends help:",
+                usage("add (name)", "adds a friend"),
+                usage("remove (name)", "removes a friend"),
+                usage("list", "shows friends"),
+                usage("clear", "removes all friends"),
+                usage("(name)", "toggles a player's friend status")
         ); // @on
     }
 
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args.length < 1) {
+        if (args == null || args.length < 1 || args[0] == null || args[0].trim().isEmpty()) {
             sendHelp();
             return;
         }
@@ -71,15 +73,25 @@ public final class FriendCommand extends NovoCommand {
                 }
 
                 case "clear": {
-                    if (this.novoline.getPlayerManager().removeType(FRIEND, e -> true)) {
-                        saveFriends();
+                    final PlayerManager manager = this.novoline.getPlayerManager();
+
+                    if (manager.removeType(FRIEND, e -> e.getValue() == FRIEND)) {
                         notify("Friend list was cleared");
+                        saveFriends();
                     } else {
                         notify("Friend list is empty");
                     }
 
                     break;
                 }
+
+                case "add":
+                case "remove":
+                case "delete":
+                case "del":
+                case "rem":
+                    sendHelp();
+                    break;
 
                 default: {
                     final PlayerManager.EnumPlayerType type = this.novoline.getPlayerManager().getType(arg);
@@ -94,29 +106,29 @@ public final class FriendCommand extends NovoCommand {
                 }
             }
         } else {
-            try {
-                final String action = args[0], // @off
-                        name = args[1]; // @on
+            if (args.length != 2) {
+                sendHelp();
+                return;
+            }
 
-                switch (action.toLowerCase(Locale.ROOT)) {
-                    case "add": {
-                        add(name);
-                        break;
-                    }
+            final String action = args[0], name = args[1];
+            if (name == null || name.trim().isEmpty()) {
+                notifyError("Player name may not be blank!");
+                return;
+            }
 
-                    case "remove":
-                    case "delete":
-                    case "del":
-                    case "rem": {
-                        remove(name);
-                        break;
-                    }
-
-                    default:
-                        notifyError("Illegal command specified: " + args[0] + "!");
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
+            switch (action.toLowerCase(Locale.ROOT)) {
+                case "add":
+                    add(name);
+                    break;
+                case "remove":
+                case "delete":
+                case "del":
+                case "rem":
+                    remove(name);
+                    break;
+                default:
+                    notifyError("Illegal command specified: " + args[0] + "!");
             }
         }
     }
@@ -188,7 +200,7 @@ public final class FriendCommand extends NovoCommand {
     public @Nullable List<String> completeTabOptions(String[] args) {
         switch (args.length) { // @off
             case 1:
-                return completeTab(Stream.of("add", "remove", "list"), args[0], true);
+                return completeTab(Stream.of("add", "remove", "list", "clear"), args[0], true);
             case 2:
                 if (args[0].equalsIgnoreCase("add")) {
                     return completeTab(NetHandlerPlayClient.playerInfoMap.values().stream().map(NetworkPlayerInfo::getGameProfile).map(GameProfile::getName).filter(s -> !this.novoline.getPlayerManager().hasType(s, FRIEND)), args[1], true);

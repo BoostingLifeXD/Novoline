@@ -27,30 +27,44 @@ import java.util.concurrent.TimeUnit;
 
 import static cc.novoline.utils.java.HttpUtils.createConnection;
 import static cc.novoline.utils.java.HttpUtils.parseConnectionInput;
+import static cc.novoline.utils.messages.MessageFactory.usage;
 import static net.minecraft.util.EnumChatFormatting.*;
 
 public final class NameCommand extends NovoCommand {
 
     /* fields */
     private final Cache<String, Player> cache = CacheBuilder.newBuilder().expireAfterAccess(5, TimeUnit.MINUTES).build();
-    private final SimpleDateFormat dateFormatter = new SimpleDateFormat("dd.MM.yyyy");
+    private final ThreadLocal<SimpleDateFormat> dateFormatter =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("dd.MM.yyyy"));
 
     /* constructors */
     public NameCommand(@NonNull Novoline novoline) {
-        super(novoline, "name", "names");
+        super(novoline, "name", "(name)", "names");
     }
 
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args == null || args.length != 1 || args[0] == null || args[0].trim().isEmpty()) {
-            notifyError("Use .name (name)");
+        if (args == null || args.length != 1) {
+            sendHelp();
+            return;
+        }
+
+        if (args[0] == null || args[0].trim().isEmpty()) {
+            notifyError("Name may not be blank!");
             return;
         }
 
         final String name = args[0].trim();
 
         print(name, 0);
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "Name help:",
+                usage(syntax, "shows a player's name history")
+        ); // @on
     }
 
     public void print(String name, int retry) {
@@ -162,7 +176,7 @@ public final class NameCommand extends NovoCommand {
 
     @NonNull
     private String formatTimestamp(final long timestamp) {
-        return this.dateFormatter.format(new Date(timestamp));
+        return this.dateFormatter.get().format(new Date(timestamp));
     }
 
     private static class Player {

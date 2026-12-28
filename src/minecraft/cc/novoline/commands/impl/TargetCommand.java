@@ -13,7 +13,6 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -29,19 +28,25 @@ public final class TargetCommand extends NovoCommand {
 
     /* constructors */
     public TargetCommand(@NonNull Novoline novoline) {
-        super(novoline, "target", Arrays.asList("tar", "target"));
+        super(novoline, "target", "add (name) | remove (name) | list | clear | (name)", "tar");
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "Targets help:",
+                usage("add (name)", "adds a target"),
+                usage("remove (name)", "removes a target"),
+                usage("list", "shows targets"),
+                usage("clear", "removes all targets"),
+                usage("(name)", "adds or removes a target")
+        ); // @on
     }
 
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args.length < 1) {
-            sendHelp( // @off
-                    "Targets help:", ".target",
-                    usage("add (name)", "adds target"),
-                    usage("remove (name)", "removes target"),
-                    usage("list", "shows targets")
-            ); // @on
+        if (args == null || args.length < 1 || args[0] == null || args[0].trim().isEmpty()) {
+            sendHelp();
             return;
         }
 
@@ -67,13 +72,24 @@ public final class TargetCommand extends NovoCommand {
                     break;
 
                 case "clear":
-                    if (this.novoline.getPlayerManager().removeType(TARGET, e -> true)) {
-                        saveTargets();
+                    final PlayerManager manager = this.novoline.getPlayerManager();
+
+                    if (manager.removeType(TARGET, e -> e.getValue() == TARGET)) {
                         notify("Target list was cleared");
+
+                        saveTargets();
                     } else {
                         notify("Target list is empty");
                     }
 
+                    break;
+
+                case "add":
+                case "remove":
+                case "delete":
+                case "del":
+                case "rem":
+                    sendHelp();
                     break;
 
                 default:
@@ -87,38 +103,28 @@ public final class TargetCommand extends NovoCommand {
 
                     break;
             }
-        } else {
-            try {
-                final String action = args[0], // @off
-                        name = args[1]; // @on
-
-                switch (action.toLowerCase(Locale.ROOT)) {
-                    case "clear": {
-                        if (this.novoline.getPlayerManager().removeType(TARGET, e -> true)) {
-                            saveTargets();
-                        }
-                        break;
-                    }
-
-                    case "add": {
-                        add(name);
-                        break;
-                    }
-
-                    case "remove":
-                    case "delete":
-                    case "del":
-                    case "rem": {
-                        remove(name);
-                        break;
-                    }
-
-                    default:
-                        notifyError("Illegal command specified: " + args[0] + "!");
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
+        } else if (args.length == 2) {
+            final String action = args[0], name = args[1];
+            if (name == null || name.trim().isEmpty()) {
+                notifyError("Player name may not be blank!");
+                return;
             }
+
+            switch (action.toLowerCase(Locale.ROOT)) {
+                case "add":
+                    add(name);
+                    break;
+                case "remove":
+                case "delete":
+                case "del":
+                case "rem":
+                    remove(name);
+                    break;
+                default:
+                    notifyError("Illegal command specified: " + args[0] + "!");
+            }
+        } else {
+            sendHelp();
         }
     }
 
@@ -187,7 +193,7 @@ public final class TargetCommand extends NovoCommand {
     public @Nullable List<String> completeTabOptions(String[] args) {
         switch (args.length) { // @off
             case 1:
-                return completeTab(Stream.of("add", "remove", "list"), args[0], true);
+                return completeTab(Stream.of("add", "remove", "list", "clear"), args[0], true);
             case 2:
                 final PlayerManager playerManager = this.novoline.getPlayerManager();
 

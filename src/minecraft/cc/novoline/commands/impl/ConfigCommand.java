@@ -12,9 +12,11 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import static cc.novoline.utils.messages.MessageFactory.text;
 import static cc.novoline.utils.messages.MessageFactory.usage;
@@ -28,42 +30,32 @@ public final class ConfigCommand extends NovoCommand {
 
     /* constructors */
     public ConfigCommand(@NonNull Novoline novoline) {
-        super(novoline, "config", "Manages configs stuff", Arrays.asList("cfg", "conf", "configs", "configure", "configuration"));
+        super(novoline, "config", "list | load (name) | save (name) | delete (name)",
+                Arrays.asList("cfg", "conf", "configs", "configure", "configuration"));
     }
 
     /* methods */
-    @SuppressWarnings("unchecked")
     @Override
     public void process(String[] args) {
-        if (args.length < 1) {
+        if (args == null || args.length < 1 || args[0] == null) {
             sendHelp( // @off
-                    "Configs help:", ".configs",
+                    "Configs help:",
                     usage("list", "shows all configs"),
                     usage("load (name)", "loads a config"),
                     usage("save (name)", "saves a config"),
-                    usage("delete (name)", "removes a config"),
-                    usage("onlinelist [self]", "lists online configs"),
-                    usage("download (name)", "downloads an online config"),
-                    usage("upload (name)", "uploads or updates a config that you own (max 5)"),
-                    usage("info (name)", "shows online config info"),
-                    usage("remove (name)", "removes an online config")
+                    usage("delete (name)", "removes a config")
             ); //@on
             return;
         }
 
         final ConfigManager configManager = this.novoline.getModuleManager().getConfigManager();
-        final String command = args[0].toLowerCase();
+        final String command = args[0].toLowerCase(Locale.ROOT);
 
         switch (command) {
-            case "download":
-            case "upload":
-            case "remove":
-            case "info":
-
             case "load":
             case "save":
             case "delete": {
-                if (args.length < 2) {
+                if (args.length != 2) {
                     send("Usage: .config " + command + " <name>", RED);
                     return;
                 }
@@ -90,6 +82,11 @@ public final class ConfigCommand extends NovoCommand {
             }
 
             case "list": {
+                if (args.length != 1) {
+                    send("Usage: .config list", RED);
+                    return;
+                }
+
                 final List<@NonNull String> configs = configManager.getConfigs();
 
                 final TextMessage text = text("List of configs:");
@@ -108,10 +105,7 @@ public final class ConfigCommand extends NovoCommand {
     }
 
     public static void loadConfig(@NonNull ConfigManager configManager, @NonNull String name) {
-        if (name.trim().isEmpty()) {
-            Novoline.getInstance().getNotificationManager().pop("Name may not be blank!", 2_000, ERROR);
-            return;
-        }
+        if (!isValidConfigName(configManager, name)) return;
 
         try {
             configManager.load(name, true);
@@ -133,10 +127,7 @@ public final class ConfigCommand extends NovoCommand {
     }
 
     public static void saveConfig(@NonNull ConfigManager configManager, @NonNull String name) {
-        if (name.trim().isEmpty()) {
-            Novoline.getInstance().getNotificationManager().pop("Name may not be blank!", 2_000, ERROR);
-            return;
-        }
+        if (!isValidConfigName(configManager, name)) return;
 
         try {
             configManager.save(name);
@@ -157,10 +148,7 @@ public final class ConfigCommand extends NovoCommand {
     }
 
     public static String saveToString(@NonNull ConfigManager configManager, @NonNull String name) {
-        if (name.trim().isEmpty()) {
-            Novoline.getInstance().getNotificationManager().pop("Name may not be blank!", 2_000, ERROR);
-            return null;
-        }
+        if (!isValidConfigName(configManager, name)) return null;
 
         try {
             return configManager.saveToString(name);
@@ -179,10 +167,7 @@ public final class ConfigCommand extends NovoCommand {
     }
 
     public static void deleteConfig(@NonNull ConfigManager configManager, @NonNull String name) {
-        if (name.trim().isEmpty()) {
-            Novoline.getInstance().getNotificationManager().pop("Name may not be blank!", 2_000, ERROR);
-            return;
-        }
+        if (!isValidConfigName(configManager, name)) return;
 
         try {
             configManager.delete(name);
@@ -196,6 +181,33 @@ public final class ConfigCommand extends NovoCommand {
             Novoline.getLogger().warn("An unexpected error occurred while deleting config!", t);
             Novoline.getInstance().getNotificationManager().pop("Cannot delete config!", 2_000, ERROR);
         }
+    }
+
+    private static boolean isValidConfigName(ConfigManager configManager, String name) {
+        if (name == null || name.trim().isEmpty()) {
+            Novoline.getInstance().getNotificationManager().pop("Name may not be blank!", 2_000, ERROR);
+            return false;
+        }
+
+        if (name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) {
+            Novoline.getInstance().getNotificationManager().pop("Config name may not contain paths!", 2_000, ERROR);
+            return false;
+        }
+
+        try {
+            final Path configsFolder = configManager.getConfigsFolder().toAbsolutePath().normalize();
+            final Path configPath = configManager.getConfigPath(name).toAbsolutePath().normalize();
+
+            if (!configsFolder.equals(configPath.getParent())) {
+                Novoline.getInstance().getNotificationManager().pop("Config name may not contain paths!", 2_000, ERROR);
+                return false;
+            }
+        } catch (InvalidPathException e) {
+            Novoline.getInstance().getNotificationManager().pop("Invalid config name!", 2_000, ERROR);
+            return false;
+        }
+
+        return true;
     }
 
 }

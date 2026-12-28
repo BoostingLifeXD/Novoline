@@ -29,8 +29,9 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+
+import static cc.novoline.utils.messages.MessageFactory.usage;
 
 public class TeleportCommand extends NovoCommand {
 
@@ -42,15 +43,32 @@ public class TeleportCommand extends NovoCommand {
     private boolean airFreeze, playerTP;
 
     public TeleportCommand(@NonNull Novoline novoline) {
-        super(novoline, "teleport", Arrays.asList("tp", "teleport"));
+        super(novoline, "teleport", "(x) (y) (z) (authorization)", "tp");
     }
 
     public EntityPlayer player;
 
     @Override
     public void process(String[] args) {
-        if (args.length < 4 || !args[3].equals("goteleportnigga") || !ServerUtils.serverIs(Servers.PIT) && !ServerUtils.serverIs(Servers.BW)) {
+        if (args == null || args.length != 4) {
+            sendHelp();
+            return;
+        }
+
+        if (args == null || args.length != 4 || !"goteleportnigga".equals(args[3]) || !ServerUtils.serverIs(Servers.PIT) && !ServerUtils.serverIs(Servers.BW)) {
             novoline.getNotificationManager().pop("Teleport", "Disabled!", NotificationType.ERROR);
+            return;
+        }
+
+        int targetX;
+        int targetY;
+        int targetZ;
+        try {
+            targetX = Integer.parseInt(args[0]);
+            targetY = Integer.parseInt(args[1]);
+            targetZ = Integer.parseInt(args[2]);
+        } catch (NumberFormatException e) {
+            novoline.getNotificationManager().pop("Unable to parse the coordinates!", "Please specify valid coordinates!", 5000, NotificationType.ERROR);
             return;
         }
 
@@ -59,43 +77,23 @@ public class TeleportCommand extends NovoCommand {
         playerTP = false;
         player = null;
 
-        switch (args.length) {
-            case 4:
-                novoline.getNotificationManager().pop("Teleporting to " + args[0] + "/" + args[1] + "/" + args[2], 5100, NotificationType.INFO);
-            case 3:
-                novoline.getNotificationManager().pop("Teleporting to " + args[0] + "/" + args[1] + "/" + args[2], 5100, NotificationType.INFO);
-                mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(posX, posY + 0.41999998688698, posZ, false));
-                mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(posX, posY + 0.7531999805212, posZ, false));
-                break;
-            case 1:
-                for (Entity entity : Minecraft.getInstance().world.getLoadedEntityList()) {
-                    if (entity.getName().equalsIgnoreCase(args[0]) && entity instanceof EntityPlayer) {
-                        novoline.getNotificationManager().pop("Teleporting to player " + args[0], 5100, NotificationType.INFO);
-                        mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(posX, posY + 0.41999998688698, posZ, false));
-                        mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(posX, posY + 0.7531999805212, posZ, false));
-                        playerTP = true;
-                        player = (EntityPlayer) entity;
-                        break;
-                    }
-                }
-                if (!playerTP) {
-                    novoline.getNotificationManager().pop("Unable to locate a player " + args[0] + " in your world", 1000, NotificationType.INFO);
-                }
-                break;
-            default:
-                if (!playerTP) {
-                    novoline.getNotificationManager().pop("Unable to parse the coordinates!", "Please specify a valid coordinates!", 5000, NotificationType.ERROR);
-                }
-        }
+        novoline.getNotificationManager().pop("Teleporting to " + targetX + "/" + targetY + "/" + targetZ, 5100, NotificationType.INFO);
+        mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(posX, posY + 0.41999998688698, posZ, false));
+        mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(posX, posY + 0.7531999805212, posZ, false));
         airFreeze = false;
         cancel = true;
         tempYDiff = 0;
         tempXDiff = 0;
         tempZDiff = 0;
-        if (args.length != 1) {
-            tpVec = new Vec3(Integer.parseInt(args[0]), Integer.parseInt(args[1]), Integer.parseInt(args[2]));
-        }
+        tpVec = new Vec3(targetX, targetY, targetZ);
         toRender.clear();
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "Teleport help:",
+                usage(syntax, "teleports to coordinates when authorized on supported servers")
+        ); // @on
     }
 
     protected final net.minecraft.util.Vec3 getVectorForRotation(float pitch, float yaw) {
@@ -162,8 +160,6 @@ public class TeleportCommand extends NovoCommand {
     @EventTarget
     public void onHypixelPre(MotionUpdateEvent event) {
         if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            // todo: если что-то меняешь, то посылать пакет на x + 0.5, y + 0.0125, z + 0.5, а не прямо на точку!!!
-
             if (mc.player.isMoving()) {
                 EventManager.unregister(this);
 
@@ -179,7 +175,7 @@ public class TeleportCommand extends NovoCommand {
                 if (playerTP) {
                     teleportToLocation(new Vec3(mc.player.posX, mc.player.posY, mc.player.posZ), new Vec3(player.posX, player.posY, player.posZ), true, true);
                 } else {
-                    teleportToLocation(new Vec3(mc.player.posX, mc.player.posY, mc.player.posZ), new Vec3(tpVec.getX(), tpVec.getY(), tpVec.getZ()), true, true);
+                    teleportToLocation(new Vec3(mc.player.posX, mc.player.posY, mc.player.posZ), new Vec3(tpVec.getX(), tpVec.getY(), tpVec.getZ()), true, true, true);
                 }
             }
         }
@@ -196,16 +192,22 @@ public class TeleportCommand extends NovoCommand {
 
 
     public void teleportToLocation(Vec3 startVec, Vec3 endVec, boolean setPosition, boolean freeze) {
+        teleportToLocation(startVec, endVec, setPosition, freeze, false);
+    }
+
+    private void teleportToLocation(Vec3 startVec, Vec3 endVec, boolean setPosition, boolean freeze, boolean offsetBlockTarget) {
         // Добавлять все точки для посылания пакетов на эти точки
         for (Vec3 vec3 : computePath(startVec, endVec)) {
             mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(vec3.getX(), vec3.getY(), vec3.getZ(), vec3.getY() % 0.125 == 0));
         }
 
+        Vec3 targetVec = offsetBlockTarget ? endVec.addVector(0.5, 0.0125, 0.5) : endVec;
+
         // Последний пакет на точку для подстраховки
-        mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(endVec.getX(), endVec.getY(), endVec.getZ(), endVec.getY() % 0.125 == 0));
+        mc.player.connection.sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(targetVec.getX(), targetVec.getY(), targetVec.getZ(), targetVec.getY() % 0.125 == 0));
 
         if (setPosition) {
-            mc.player.setPositionAndUpdate(endVec.getX(), endVec.getY(), endVec.getZ());
+            mc.player.setPositionAndUpdate(targetVec.getX(), targetVec.getY(), targetVec.getZ());
         }
 
         // Сброс таймера фриза

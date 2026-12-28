@@ -6,7 +6,6 @@ import cc.novoline.modules.misc.Killsults;
 import cc.novoline.utils.messages.TextMessage;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
-import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +18,7 @@ import static net.minecraft.util.EnumChatFormatting.RED;
 public class KillsultsCommand extends NovoCommand {
 
     public KillsultsCommand(@NonNull Novoline novoline) {
-        super(novoline, "killsults", Arrays.asList("ks", "sults"));
+        super(novoline, "killsults", "list | add (\"text\") | remove (index) | clear", Arrays.asList("ks", "sults"));
     }
 
     private void sendHelp() {
@@ -33,7 +32,7 @@ public class KillsultsCommand extends NovoCommand {
     }
 
     @Override
-    public void process(String[] args) throws IOException {
+    public void process(String[] args) {
         if (args == null || args.length < 1 || args[0] == null || args[0].trim().isEmpty()) {
             sendHelp();
             return;
@@ -65,11 +64,11 @@ public class KillsultsCommand extends NovoCommand {
                 String quotedMessage = messageBuilder.toString();
 
                 if (quotedMessage.length() < 2 || quotedMessage.charAt(0) != '"' ||
-                        quotedMessage.charAt(quotedMessage.length() - 1) != '"') {
+                        quotedMessage.charAt(quotedMessage.length() - 1) != '"'
+                        || quotedMessage.indexOf('"', 1) != quotedMessage.length() - 1) {
                     notifyError("message must be enclosed in quotation marks");
                 } else {
-                    String sult = quotedMessage.replace("\"", "");
-
+                    String sult = quotedMessage.substring(1, quotedMessage.length() - 1);
                     if (sult.trim().isEmpty()) {
                         notifyError("message is empty!");
                     } else {
