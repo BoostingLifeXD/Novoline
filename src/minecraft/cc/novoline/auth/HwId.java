@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Locale;
 
 /**
  * Client hardware fingerprint sent to the auth server during login, so that a
@@ -37,12 +38,12 @@ public final class HwId {
             raw.append("mg:").append(machineGuid).append('|');
         }
 
-        raw.append("cpu:").append(String.valueOf(System.getenv("PROCESSOR_IDENTIFIER")))
-                .append("|cores:").append(String.valueOf(System.getenv("NUMBER_OF_PROCESSORS")))
-                .append("|name:").append(String.valueOf(System.getenv("COMPUTERNAME")))
-                .append("|os:").append(System.getProperty("os.name", "")).append('/')
-                .append(System.getProperty("os.arch", ""))
-                .append("|user:").append(System.getProperty("user.name", ""));
+        raw.append("cpu:").append(environment("PROCESSOR_IDENTIFIER"))
+                .append("|cores:").append(environment("NUMBER_OF_PROCESSORS"))
+                .append("|name:").append(environment("COMPUTERNAME"))
+                .append("|os:").append(property("os.name")).append('/')
+                .append(property("os.arch"))
+                .append("|user:").append(property("user.name"));
 
         cached = sha256(raw.toString());
         return cached;
@@ -50,7 +51,7 @@ public final class HwId {
 
     /** Reads the Windows MachineGuid via {@code reg query}; null elsewhere/failure. */
     private static String machineGuid() {
-        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) {
+        if (!property("os.name").toLowerCase(Locale.ROOT).contains("win")) {
             return null;
         }
 
@@ -75,18 +76,39 @@ public final class HwId {
             for (String line : output.toString().split("\\R")) {
                 final String trimmed = line.trim();
 
-                if (trimmed.toLowerCase().startsWith("machineguid")) {
+                if (trimmed.toLowerCase(Locale.ROOT).startsWith("machineguid")) {
                     final String[] parts = trimmed.split("\\s+");
                     if (parts.length >= 3) {
-                        return parts[parts.length - 1];
+                        final String value = parts[parts.length - 1].trim();
+                        return value.isEmpty() ? null : value;
                     }
                 }
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception ignored) {
             // fall through to the fallback fingerprint
         }
 
         return null;
+    }
+
+    private static String environment(String name) {
+        try {
+            final String value = System.getenv(name);
+            return value == null ? "" : value;
+        } catch (RuntimeException ignored) {
+            return "";
+        }
+    }
+
+    private static String property(String name) {
+        try {
+            final String value = System.getProperty(name);
+            return value == null ? "" : value;
+        } catch (RuntimeException ignored) {
+            return "";
+        }
     }
 
     private static String sha256(String input) {
