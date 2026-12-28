@@ -4,6 +4,14 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+function Invoke-Javac([string[]]$CompilerArguments) {
+    $compiler = Get-Command -Name javac -CommandType Application -TotalCount 1
+    # Windows PowerShell treats even javac notes on stderr as errors under Stop.
+    # Keep this preference local and let the caller check the compiler exit code.
+    $ErrorActionPreference = 'Continue'
+    & $compiler @CompilerArguments 2>&1 | ForEach-Object { "$_" }
+}
+
 $repoRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
 $sourceRoot = Join-Path $repoRoot 'src\minecraft'
 $libsRoot = Join-Path $repoRoot 'libs'
@@ -72,14 +80,14 @@ if ($CheckOnly) {
         '-cp', $checkClassPath,
         "@$checkSourceListPath"
     )
-    $checkJavacOutput = @(& javac @checkJavacArguments 2>&1 | ForEach-Object { "$_" })
+    $checkJavacOutput = @(Invoke-Javac $checkJavacArguments)
     $checkJavacExitCode = $LASTEXITCODE
     $null = New-Item -ItemType Directory -Path (Split-Path -Parent $compileErrorsPath) -Force
     [System.IO.File]::WriteAllLines($compileErrorsPath, $checkJavacOutput, [System.Text.UTF8Encoding]::new($false))
 
     $diagnostics = [System.Collections.Generic.List[object]]::new()
     foreach ($line in $checkJavacOutput) {
-        if ($line -match '^(?<file>.+\.java):(?<line>\d+)(?::(?<column>\d+))?: (?<code>compiler\.err\.[^:]+):(?<message>.*)$') {
+        if ($line -match '^(?<file>.+\.java):(?<line>\d+)(?::(?<column>\d+))?: (?<code>compiler\.err\.[^:]+):?(?<message>.*)$') {
             $diagnostics.Add([pscustomobject]@{
                 File = $Matches.file
                 Line = [int]$Matches.line
@@ -104,7 +112,9 @@ if ($CheckOnly) {
             if ($sampleMessage.Length -gt 180) {
                 $sampleMessage = $sampleMessage.Substring(0, 177) + '...'
             }
-            Write-Host ("  {0}: {1} — {2}" -f $_.Name, $_.Count, $sampleMessage)
+            $summary = "  $($_.Name): $($_.Count)"
+            if ($sampleMessage) { $summary += " - $sampleMessage" }
+            Write-Host $summary
         }
 
         Write-Host 'First 20 distinct file:line locations:'
@@ -169,7 +179,7 @@ $javacArguments = @(
     '-cp', $classPath,
     "@$sourceListPath"
 )
-$javacOutput = @(& javac @javacArguments 2>&1)
+$javacOutput = @(Invoke-Javac $javacArguments)
 $javacExitCode = $LASTEXITCODE
 $javacErrors = @($javacOutput | Where-Object { "$_" -match '(error:|错误:)' })
 foreach ($line in $javacOutput) {
