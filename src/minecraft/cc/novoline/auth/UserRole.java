@@ -1,5 +1,7 @@
 package cc.novoline.auth;
 
+import java.util.Locale;
+
 /**
  * User groups ("用户组") and their display colours. The group name itself is never
  * shown; users are told apart only by the colour of their username.
@@ -18,17 +20,19 @@ public final class UserRole {
     public static final String DEFAULT = "Default";
     public static final String YOUTUBE = "Youtube";
 
+    private static final String DEFAULT_COLOR = "\u00A7a";
+
     private UserRole() {
         throw new UnsupportedOperationException();
     }
 
     /** @return the Minecraft colour code (e.g. {@code "§a"}) for {@code role}. */
     public static String colorCode(String role) {
-        if (role == null) {
-            return "\u00A7a";
+        if (role == null || role.trim().isEmpty()) {
+            return DEFAULT_COLOR;
         }
 
-        switch (role.trim().toLowerCase()) {
+        switch (role.trim().toLowerCase(Locale.ROOT)) {
             case "admin":
                 return "\u00A7c";
             case "beta":
@@ -37,7 +41,7 @@ public final class UserRole {
                 return "\u00A7d";
             case "default":
             default:
-                return "\u00A7a";
+                return DEFAULT_COLOR;
         }
     }
 
