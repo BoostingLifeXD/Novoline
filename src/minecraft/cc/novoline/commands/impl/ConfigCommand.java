@@ -30,7 +30,8 @@ public final class ConfigCommand extends NovoCommand {
 
     /* constructors */
     public ConfigCommand(@NonNull Novoline novoline) {
-        super(novoline, "config", "Manages configs stuff", Arrays.asList("cfg", "conf", "configs", "configure", "configuration"));
+        super(novoline, "config", "list | load (name) | save (name) | delete (name)",
+                Arrays.asList("cfg", "conf", "configs", "configure", "configuration"));
     }
 
     /* methods */
@@ -38,7 +39,7 @@ public final class ConfigCommand extends NovoCommand {
     public void process(String[] args) {
         if (args == null || args.length < 1 || args[0] == null) {
             sendHelp( // @off
-                    "Configs help:", ".config",
+                    "Configs help:",
                     usage("list", "shows all configs"),
                     usage("load (name)", "loads a config"),
                     usage("save (name)", "saves a config"),

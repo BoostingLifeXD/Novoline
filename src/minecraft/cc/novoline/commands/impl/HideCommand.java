@@ -5,14 +5,12 @@ import cc.novoline.commands.NovoCommand;
 import cc.novoline.modules.AbstractModule;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
-import java.util.Arrays;
-
 import static cc.novoline.utils.messages.MessageFactory.usage;
 
 public final class HideCommand extends NovoCommand {
 
     public HideCommand(@NonNull Novoline novoline) {
-        super(novoline, "Hide", "Hides or shows modules in the array list", Arrays.asList("hide", "h"));
+        super(novoline, "hide", "(module)", "h");
     }
 
     @Override
@@ -36,8 +34,8 @@ public final class HideCommand extends NovoCommand {
 
     private void sendHelp() {
         sendHelp( // @off
-                "Hide help:", ".hide",
-                usage("(module)", "hides or shows a module")
+                "Hide help:",
+                usage(syntax, "hides or shows a module")
         ); // @on
     }
 

@@ -13,7 +13,7 @@ public final class VClipCommand extends NovoCommand {
 
     /* constructors */
     public VClipCommand(@NonNull Novoline novoline) {
-        super(novoline, "vc", "vclip");
+        super(novoline, "vclip", "(height)", "vc");
     }
 
     /* methods */
@@ -48,8 +48,8 @@ public final class VClipCommand extends NovoCommand {
 
     private void sendHelp() {
         sendHelp( // @off
-                "VClip help:", ".vclip",
-                usage("(height)", "moves the player vertically")
+                "VClip help:",
+                usage(syntax, "moves the player vertically")
         ); // @on
     }
 

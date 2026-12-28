@@ -17,7 +17,7 @@ public final class ToggleCommand extends NovoCommand {
 
     /* constructors */
     public ToggleCommand(@NonNull Novoline novoline) {
-        super(novoline, "t", "Toggles module", "toggle");
+        super(novoline, "toggle", "(module...)", "t");
     }
 
     /* methods */
@@ -25,8 +25,8 @@ public final class ToggleCommand extends NovoCommand {
     public void process(String[] args) {
         if (args.length < 1) {
             sendHelp( // @off
-                    "Toggle help:", ".toggle",
-                    usage("(module...)", "toggles one or more modules")
+                    "Toggle help:",
+                    usage(syntax, "toggles one or more modules")
             ); // @on
             return;
         }

@@ -5,6 +5,7 @@ import cc.novoline.commands.NovoCommand;
 import cc.novoline.utils.java.Checks;
 import io.netty.buffer.Unpooled;
 
+import java.util.Collections;
 import java.util.Locale;
 import java.util.function.Consumer;
 
@@ -24,15 +25,15 @@ import static cc.novoline.utils.messages.MessageFactory.usage;
 public class TestCommand extends NovoCommand {
 
 	public TestCommand(@NotNull Novoline novoline) {
-		super(novoline, "test");
+		super(novoline, "test", "(a|b)", Collections.emptyList());
 	}
 
 	@Override
 	public void process(String[] args) throws CommandException {
 		if(args.length != 1 || args[0] == null) {
 			sendHelp( // @off
-					"Test help:", ".test",
-					usage("(a|b)", "sends a test packet")
+					"Test help:",
+					usage(syntax, "sends a test packet")
 			); // @on
 			return;
 		}
@@ -97,14 +98,6 @@ public class TestCommand extends NovoCommand {
 		ViaNetworkManager viaNetworkManager = (ViaNetworkManager) networkManager;
 		UserConnection userConnection = viaNetworkManager.getUserConnection();
 		if(userConnection == null) throw new IllegalStateException("Via user connection is null");
-
-		/*try {
-			ChannelHandlerContext ctx = userConnection.getChannel().pipeline().context(Via.getManager().getInjector().getEncoderName());
-			ctx.writeAndFlush(packetBuffer);
-		} catch(Throwable e) {
-			e.printStackTrace();
-			packet.release(); // Couldn't schedule
-		}*/
 
 		userConnection.sendRawPacketToServerClientSide(packetBuffer, false);
 	}

@@ -7,13 +7,11 @@ import cc.novoline.modules.EnumModuleType;
 import cc.novoline.utils.messages.MessageFactory;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
-import java.util.Arrays;
-
 public final class RenameCommand extends NovoCommand {
 
     /* constructors */
     public RenameCommand(@NonNull Novoline novoline) {
-        super(novoline, "rename", "Renames the given module", Arrays.asList("modulerename"));
+        super(novoline, "rename", "(module) (new_name) | (module) reset | reset", "modulerename");
     }
 
     /* methods */
@@ -48,7 +46,7 @@ public final class RenameCommand extends NovoCommand {
         }
 
         sendHelp( // @off
-                "Rename help:", ".rename",
+                "Rename help:",
                 MessageFactory.usage("(module) (new_name)", "renames a module; underscores become spaces"),
                 MessageFactory.usage("(module) reset", "resets a module name"),
                 MessageFactory.usage("reset", "resets names for all modules"));

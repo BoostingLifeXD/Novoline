@@ -29,7 +29,6 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import static cc.novoline.utils.messages.MessageFactory.usage;
@@ -44,7 +43,7 @@ public class TeleportCommand extends NovoCommand {
     private boolean airFreeze, playerTP;
 
     public TeleportCommand(@NonNull Novoline novoline) {
-        super(novoline, "teleport", Arrays.asList("tp", "teleport"));
+        super(novoline, "teleport", "(x) (y) (z) (authorization)", "tp");
     }
 
     public EntityPlayer player;
@@ -92,8 +91,8 @@ public class TeleportCommand extends NovoCommand {
 
     private void sendHelp() {
         sendHelp( // @off
-                "Teleport help:", ".teleport",
-                usage("(x) (y) (z) (authorization)", "teleports to coordinates when authorized on supported servers")
+                "Teleport help:",
+                usage(syntax, "teleports to coordinates when authorized on supported servers")
         ); // @on
     }
 

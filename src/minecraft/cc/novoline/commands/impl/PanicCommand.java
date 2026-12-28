@@ -14,7 +14,7 @@ public final class PanicCommand extends NovoCommand {
 
     /* constructors */
     public PanicCommand(@NonNull Novoline novoline) {
-        super(novoline, "p", "Disable modules", "panic");
+        super(novoline, "panic", "[module type]", "p");
     }
 
     /* methods */
@@ -22,9 +22,9 @@ public final class PanicCommand extends NovoCommand {
     public void process(String[] args) {
         if (args.length > 1) {
             sendHelp( // @off
-                    "Panic help:", ".panic",
+                    "Panic help:",
                     usage("", "disables all enabled modules except AntiBot"),
-                    usage("(module type)", "disables all enabled modules of that type")
+                    usage("(module type)", "disables enabled modules of that type except AntiBot")
             ); // @on
             return;
         }

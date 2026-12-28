@@ -40,6 +40,7 @@ import net.minecraft.world.World;
 import net.optifine.RenderEnv;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static java.lang.Math.toRadians;
@@ -136,7 +137,7 @@ public class EntityPlayerSP extends AbstractClientPlayer {
     private float horseJumpPower;
 
     private String[] coomands = new String[]{".msg", ".binding", ".dm", ".conf", ".bind", ".friend", ".reply", ".tar", ".vc", ".users", ".panic", ".name",
-            ".status", ".binds", ".waypoint", ".Hide", ".configs", ".sults", ".configuration", ".ping", ".killsults", ".setbind", ".modulerename",
+            ".status", ".binds", ".waypoint", ".configs", ".sults", ".configuration", ".ping", ".killsults", ".setbind", ".modulerename",
             ".waypoints", ".onlinelist", ".wp", ".irc", ".b", ".c", ".cfg", ".f", ".h", ".ks", ".i", ".toggle", ".configure", ".vclip", ".message",
             ".m", ".target", ".p", ".hide", ".r", ".names", ".t", ".rename", ".chat", ".keybind", ".Online", ".config", ".tp", ".teleport"};
 
@@ -288,9 +289,15 @@ public class EntityPlayerSP extends AbstractClientPlayer {
             return;
         }
 
+        if (".".equals(message.trim())) {
+            this.mc.getNovoline().getNovoCommandHandler().executeCommand(this, message);
+            return;
+        }
+
+        String lowerMessage = message.toLowerCase(Locale.ROOT);
         for (String command : this.coomands) {
-            if (message.toLowerCase().startsWith(command)) {
-                this.mc.getNovoline().getNovoCommandHandler().executeCommand(this, message.toLowerCase());
+            if (lowerMessage.startsWith(command)) {
+                this.mc.getNovoline().getNovoCommandHandler().executeCommand(this, lowerMessage);
                 return;
             }
         }

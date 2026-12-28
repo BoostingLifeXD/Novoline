@@ -18,14 +18,14 @@ import static net.minecraft.util.EnumChatFormatting.RED;
 public class KillsultsCommand extends NovoCommand {
 
     public KillsultsCommand(@NonNull Novoline novoline) {
-        super(novoline, "killsults", Arrays.asList("ks", "sults"));
+        super(novoline, "killsults", "list | add (\"text\") | remove (index) | clear", Arrays.asList("ks", "sults"));
     }
 
     @Override
     public void process(String[] args) {
         if (args.length < 1) {
             sendHelp( // @off
-                    "Killsults help:", ".killsults",
+                    "Killsults help:",
                     usage("list", "shows all killsults"),
                     usage("add (\"text\")", "adds a killsult"),
                     usage("remove (index)", "removes a killsult"),

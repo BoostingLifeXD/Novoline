@@ -19,7 +19,7 @@ public class StatusCommand extends NovoCommand {
     public void process(String[] args) {
         if (args.length != 0) {
             sendHelp( // @off
-                    "Status help:", ".status",
+                    "Status help:",
                     usage("", "shows AutoBypass status")
             ); // @on
             return;

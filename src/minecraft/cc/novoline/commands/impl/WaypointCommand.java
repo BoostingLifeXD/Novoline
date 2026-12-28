@@ -16,13 +16,14 @@ public final class WaypointCommand extends NovoCommand {
 
     /* constructors */
     public WaypointCommand(@NonNull Novoline novoline) {
-        super(novoline, "waypoint", "Manages waypoints", Arrays.asList("waypoints", "wp"));
+        super(novoline, "waypoint", "add (x) (y) (z) (name) | remove (name) | clear | list",
+                Arrays.asList("waypoints", "wp"));
     }
 
     /* methods */
     private void sendHelp() {
         sendHelp( // @off
-                "Waypoints help:", ".waypoint",
+                "Waypoints help:",
                 usage("add (x) (y) (z) (name)", "adds a waypoint"),
                 usage("remove (name)", "removes a waypoint"),
                 usage("clear", "removes all waypoints"),

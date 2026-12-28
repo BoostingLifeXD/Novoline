@@ -67,13 +67,14 @@ public class NovoCommandHandler extends CommandHandler {
 		}
 
 		command = command.replaceAll("\\s+", " ");
-		String commandName = command.split(" ", 2)[0];
+		String[] parts = command.split(" ", 2);
+		String commandName = parts[0].toLowerCase(Locale.ROOT);
 		if (!getCommands().containsKey(commandName)) {
-			sendError(sender, "Unknown command: " + commandName + ". Type . to list commands.");
+			sendError(sender, "Unknown command: " + parts[0] + ". Type . to list commands.");
 			return 0;
 		}
 
-		return super.executeCommand(sender, command);
+		return super.executeCommand(sender, parts.length == 1 ? commandName : commandName + " " + parts[1]);
 	}
 
 	private void sendHelp(ICommandSender sender) {

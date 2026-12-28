@@ -38,7 +38,7 @@ public final class NameCommand extends NovoCommand {
 
     /* constructors */
     public NameCommand(@NonNull Novoline novoline) {
-        super(novoline, "name", "names");
+        super(novoline, "name", "(name)", "names");
     }
 
     /* methods */
@@ -61,8 +61,8 @@ public final class NameCommand extends NovoCommand {
 
     private void sendHelp() {
         sendHelp( // @off
-                "Name help:", ".name",
-                usage("(name)", "shows a player's name history")
+                "Name help:",
+                usage(syntax, "shows a player's name history")
         ); // @on
     }
 

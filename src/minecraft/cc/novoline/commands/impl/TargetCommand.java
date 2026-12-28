@@ -13,7 +13,6 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
@@ -29,21 +28,25 @@ public final class TargetCommand extends NovoCommand {
 
     /* constructors */
     public TargetCommand(@NonNull Novoline novoline) {
-        super(novoline, "target", Arrays.asList("tar", "target"));
+        super(novoline, "target", "add (name) | remove (name) | list | clear | (name)", "tar");
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "Targets help:",
+                usage("add (name)", "adds a target"),
+                usage("remove (name)", "removes a target"),
+                usage("list", "shows targets"),
+                usage("clear", "removes all targets"),
+                usage("(name)", "adds or removes a target")
+        ); // @on
     }
 
     /* methods */
     @Override
     public void process(String[] args) {
         if (args.length < 1) {
-            sendHelp( // @off
-                    "Targets help:", ".target",
-                    usage("add (name)", "adds a target"),
-                    usage("remove (name)", "removes a target"),
-                    usage("list", "shows targets"),
-                    usage("clear", "removes all targets"),
-                    usage("(name)", "adds or removes a target")
-            ); // @on
+            sendHelp();
             return;
         }
 

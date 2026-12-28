@@ -38,13 +38,13 @@ public final class BindCommand extends NovoCommand {
                 }
             }
         } catch (IllegalAccessException e) {
-            e.printStackTrace();
+            Novoline.getLogger().warn("Could not read keyboard bindings", e);
         }
     }
 
     /* constructors */
     public BindCommand(@NotNull Novoline novoline) {
-        super(novoline, "bind", "Binds key for module", Arrays.asList("b", "binding", "binds", "keybind", "setbind"));
+        super(novoline, "bind", "(module) (key)", Arrays.asList("b", "binding", "binds", "keybind", "setbind"));
     }
 
     /* methods */
@@ -84,8 +84,8 @@ public final class BindCommand extends NovoCommand {
 
     private void sendHelp() {
         sendHelp( // @off
-                "Binds help:", ".bind",
-                usage("(module) (key)", "sets a key bind for a module")
+                "Binds help:",
+                usage(syntax, "sets a key bind for a module")
         ); // @on
 
         sendEmpty();

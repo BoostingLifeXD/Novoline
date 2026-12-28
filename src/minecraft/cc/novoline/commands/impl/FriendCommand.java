@@ -28,12 +28,12 @@ public final class FriendCommand extends NovoCommand {
 
     /* constructors */
     public FriendCommand(@NonNull Novoline novoline) {
-        super(novoline, "f", "Adds friend", "friend");
+        super(novoline, "friend", "add (name) | remove (name) | list | clear | (name)", "f");
     }
 
     private void sendHelp() {
         sendHelp( // @off
-                "Friends help:", ".friend",
+                "Friends help:",
                 usage("add (name)", "adds a friend"),
                 usage("remove (name)", "removes a friend"),
                 usage("list", "shows friends"),

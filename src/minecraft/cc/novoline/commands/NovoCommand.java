@@ -42,25 +42,25 @@ public abstract class NovoCommand extends CommandBase {
 
     protected final Novoline novoline;
     protected final String name;
-    protected final String description;
+    protected final String syntax;
     protected final List<String> aliases;
 
     /* constructors */
     protected NovoCommand(@NotNull Novoline novoline,
                           @NotNull String name,
-                          @Nullable String description,
+                          @Nullable String syntax,
                           @Nullable Iterable<String> aliases) {
         this.novoline = novoline;
         this.name = name;
-        this.description = description;
+        this.syntax = syntax != null ? syntax : "";
         this.aliases = aliases != null ? Lists.newArrayList(aliases) : Collections.emptyList();
     }
 
     protected NovoCommand(@NotNull Novoline novoline,
                           @NotNull String name,
-                          @Nullable String description,
+                          @Nullable String syntax,
                           @Nullable String alias) {
-        this(novoline, name, description, alias != null ? Collections.singleton(alias) : null);
+        this(novoline, name, syntax, alias != null ? Collections.singleton(alias) : null);
     }
 
     protected NovoCommand(@NotNull Novoline novoline,
@@ -151,8 +151,8 @@ public abstract class NovoCommand extends CommandBase {
         send(MessageFactory.usage(command, description));
     }
 
-    protected void sendHelp(@NotNull String name, @NotNull String command, @NotNull UsageMessage... subCommands) {
-        send(MessageFactory.help(name, command, subCommands), true);
+    protected void sendHelp(@NotNull String title, @NotNull UsageMessage... subCommands) {
+        send(MessageFactory.help(title, "." + name, subCommands), true);
     }
 
     protected void notify(@NotNull String s, int delay, @Nullable NotificationType type) {
@@ -239,8 +239,8 @@ public abstract class NovoCommand extends CommandBase {
     }
 
     @Override
-    public final @Nullable String getCommandUsage(ICommandSender sender) {
-        return null;
+    public final @NotNull String getCommandUsage(ICommandSender sender) {
+        return "." + name + (syntax.isEmpty() ? "" : " " + syntax);
     }
 
     @Override
