@@ -1,6 +1,5 @@
 package cc.novoline.modules.visual.tabgui;
 
-import cc.novoline.Novoline;
 import cc.novoline.gui.screen.setting.Manager;
 import cc.novoline.gui.screen.setting.SettingType;
 import cc.novoline.modules.AbstractModule;
@@ -13,7 +12,6 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import java.awt.*;
 import java.util.List;
 
-//import static cc.novoline.utils.fonts.impl.Fonts.SF.SF_18.SF_18;
 import static cc.novoline.utils.fonts.impl.Fonts.SFTHIN.SFTHIN_18.SFTHIN_18;
 
 public final class TabModule {

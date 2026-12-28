@@ -3,12 +3,10 @@ package cc.novoline.modules.visual;
 import cc.novoline.Novoline;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.Render2DEvent;
-import cc.novoline.events.events.SettingEvent;
 import cc.novoline.gui.screen.setting.Manager;
 import cc.novoline.gui.screen.setting.Setting;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
-import cc.novoline.modules.exploits.Disabler;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.*;
@@ -66,8 +64,6 @@ public final class HUD extends AbstractModule {
     private int colorLength = 110;
     private int displayWidth = 0, displayHeight = 0;
     private List<String> lastMessages = new CopyOnWriteArrayList<>();
-    //private cc.novoline.utils.fonts.api.FontRenderer font = Fonts.SF.SF_21.SF_21;
-    private boolean setFont;
 
     /* properties @off */
     @Property("client-name")
@@ -77,8 +73,8 @@ public final class HUD extends AbstractModule {
     @Property("scale")
     private final FloatProperty fontScale = createFloat(1f).minimum(0.4f).maximum(3f);
     @Property("hud-elements")
-    private final ListProperty<String> hudElements = createList("ModuleList", "UserInfo", "ArmorHUD", "Scoreboard", "Bossbar", "PotionHUD", "Coords", "Name", "Information" /*,"FPS"*/)
-            .acceptableValues("ModuleList", "UserInfo", "HotBar", "TargetsList", "ArmorHUD", "Scoreboard", "Bossbar", "PotionHUD", "Coords", "Speed", "Name", "Information", /*,"FPS"*/ "Inventory", "Detector");
+    private final ListProperty<String> hudElements = createList("ModuleList", "UserInfo", "ArmorHUD", "Scoreboard", "Bossbar", "PotionHUD", "Coords", "Name", "Information")
+            .acceptableValues("ModuleList", "UserInfo", "HotBar", "TargetsList", "ArmorHUD", "Scoreboard", "Bossbar", "PotionHUD", "Coords", "Speed", "Name", "Information", "Inventory", "Detector");
     @Property("hud-font")
     private final StringProperty hudFont = createString("Client").acceptableValues("Client", "Vanilla");
     @Property("suffix-type")
@@ -202,7 +198,6 @@ public final class HUD extends AbstractModule {
         GL11.glScaled(fontScale.get(),fontScale.get(),fontScale.get());
 
         if (!isExhibition()) {
-            //if (hudElements.contains("FPS")) drawFPS(event);
             if (hudElements.contains("Information") && !mc.gameSettings.showDebugInfo) drawTime(event);
         }
 
@@ -370,7 +365,6 @@ public final class HUD extends AbstractModule {
         int counter = 1;
         float j = Minecraft.getSystemTime();
         float y;
-        //final cc.novoline.utils.fonts.api.FontRenderer cFont = font;
         final String hudFont = this.hudFont.get();
 
         final List<AbstractModule> modules = getModules();
@@ -639,7 +633,6 @@ public final class HUD extends AbstractModule {
 
     private void drawPotionHUD(Render2DEvent event) {
         float y = 0;
-        //float x = 50;
         int counter = 1;
         float j = Minecraft.getSystemTime();
 
@@ -736,18 +729,6 @@ public final class HUD extends AbstractModule {
             mc.fontRendererObj.drawStringWithShadow(xyz, 2, (event.getResolution().getScaledHeightStatic(mc) * getScale()) - 10F, getHUDColor());
         }
     }
-
-    /*private void drawFPS(@NonNull Render2DEvent event) {
-        final float y = (event.getResolution().getScaledHeightStatic(mc) * getScale()) - (hudElements.get().contains("Coords") ? hudElements.get().contains("Speed") ? hudFont.equals("Vanilla") ? mc.fontRendererObj.getHeight() * 3 + 2 : mc.fontRendererCrack.getHeight() * 3.2f + 3 : hudFont.equals("Vanilla") ? mc.fontRendererObj.getHeight() * 2 + 2 : mc.fontRendererCrack.getHeight() * 2.2f + 1 : hudElements.contains("Speed") ? hudFont.equals("Vanilla") ? mc.fontRendererObj.getHeight() * 2 + 2 : mc.fontRendererCrack.getHeight() * 2.2f + 2 : hudFont.equals("Vanilla") ? mc.fontRendererObj.getHeight() + 2 : mc.fontRendererCrack.getHeight() * 1.2f + 1);
-        final String fpsFont = RESET + "FPS: " + WHITE + mc
-                .getDebugFPS(), fpsVanilla = RESET + "FPS: " + WHITE + mc.getDebugFPS();
-
-        if (hudFont.equalsIgnoreCase("Client")) {
-            mc.fontRendererCrack.drawString(fpsFont, (float) 1, y, getHUDColor(), true);
-        } else {
-            mc.fontRendererObj.drawStringWithShadow(fpsVanilla, 2, y, getHUDColor());
-        }
-    }*/
 
     private void drawSpeed(@NonNull Render2DEvent event) {
         final float y = (event.getResolution().getScaledHeightStatic(mc) * getScale()) - (hudElements.get().contains("Coords") ? hudFont.equals("Vanilla") ? mc.fontRendererObj.getHeight() * 2 + 2 : mc.fontRendererCrack.getHeight() * 2.2f + 2 : hudFont.equals("Vanilla") ? mc.fontRendererObj.getHeight() * 2 + 2 : mc.fontRendererCrack.getHeight() * 1.2f + 1);

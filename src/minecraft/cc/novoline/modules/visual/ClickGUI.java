@@ -27,7 +27,6 @@ import cc.novoline.modules.player.InvManager;
 import cc.novoline.utils.Channels;
 import cc.novoline.utils.ServerUtils;
 import cc.novoline.utils.Servers;
-import cc.novoline.utils.Timer;
 import cc.novoline.utils.notifications.NotificationType;
 import cc.novoline.utils.pathfinding.AStarCustomPathfinder;
 import cc.novoline.utils.pathfinding.Vec3;
@@ -44,7 +43,6 @@ import net.minecraft.item.ItemEditableBook;
 import net.minecraft.item.ItemSkull;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.handshake.client.C00Handshake;
-import net.minecraft.network.login.server.S00PacketDisconnect;
 import net.minecraft.network.play.client.C01PacketChatMessage;
 import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
@@ -63,8 +61,7 @@ public final class ClickGUI extends AbstractModule {
 
     /* fields */
     private boolean setLanguage, wasPre, mwPort, hubbed, notify;
-    private Timer swapLobbyStopwatch = new Timer();
-    private int ticks, startingIn;
+    private int ticks;
     private Servers currentServer = Servers.NONE;
     private Channels channel = Channels.ALL;
     private int[] coords = new int[]{};
@@ -295,10 +292,6 @@ public final class ClickGUI extends AbstractModule {
                     event.setCancelled(true);
                 }
             }
-
-            //if (event.getPacket() instanceof S00PacketDisconnect && !novoline.getTaskManager().getFutureTasks().isEmpty()) {
-            //    novoline.getTaskManager().getFutureTasks().clear();
-            //}
 
             if (ServerUtils.isHypixel() && event.getPacket() instanceof S3DPacketDisplayScoreboard) {
                 S3DPacketDisplayScoreboard packet = (S3DPacketDisplayScoreboard) event.getPacket();
@@ -543,10 +536,6 @@ public final class ClickGUI extends AbstractModule {
             novoline.getNotificationManager().pop(getModule(ChestStealer.class).getName() + " was disabled, because world changed", 1_500, WARNING);
             getModule(ChestStealer.class).toggle();
         }
-
-        //if (ServerUtils.isHypixel() && !mc.getNetHandler().getPlayerInfoMap().isEmpty()) {
-        //    mc.getNetHandler().getPlayerInfoMap().clear();
-        //}
 
         if (!getModule(ChestStealer.class).getChestIds().isEmpty()) {
             getModule(ChestStealer.class).getChestIds().clear();

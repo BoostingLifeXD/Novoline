@@ -9,7 +9,6 @@ import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.utils.RotationUtil;
 import cc.novoline.utils.ScaleUtils;
-import cc.novoline.utils.Timer;
 import cc.novoline.utils.java.Checks;
 import net.minecraft.client.gui.FontRenderer;
 import com.google.common.reflect.TypeToken;
@@ -45,7 +44,6 @@ public final class Waypoints extends AbstractModule {
 
     /* fields */
     private final List<Waypoint> waypoints = new ObjectArrayList<>();
-    private static Timer tpTimer = new Timer();
 
     /** Vanilla Minecraft font renderer, used instead of a bundled custom font. */
     private static FontRenderer fontRenderer() {
@@ -169,42 +167,6 @@ public final class Waypoints extends AbstractModule {
                         this.positions[1] / resolution.getScaleFactor(),
                         this.positions[2] / resolution.getScaleFactor());
                 ScaleUtils.scale(Minecraft.getInstance());
-
-                float amp = 1;
-                switch (Minecraft.getInstance().gameSettings.guiScale) {
-                    case 0:
-                        amp = 0.5F;
-                        break;
-                    case 1:
-                        amp = 2.0F;
-                        break;
-                    case 3:
-                        amp = 0.6666666666666667F;
-                }
-
-                float width = resolution.getScaledWidth() / 2F;
-                float height = resolution.getScaledHeight() / 2F;
-
-                float sizePerPixelX = fontRenderer().getStringWidth(this.name + " " + getDistance() + "m") / 2F;
-                float sizePerPixelY = 15 * 0.75F;
-                float xBnd1 = width / amp + sizePerPixelX;
-                float xBnd2 = width / amp - sizePerPixelX;
-                float yBnd1 = height / amp - sizePerPixelY;
-                float yBnd2 = height / amp + sizePerPixelY;
-
-
-/*                if (Minecraft.getInstance().gameSettings.thirdPersonView == 0 && this.positions[0] >= xBnd2 * 2 && this.positions[0] <= xBnd1 * 2 &&
-                        this.positions[1] >= yBnd1 * 2 && this.positions[1] <= yBnd2 * 2) {
-                    SF_16.drawString("Middle click to teleport!", -(SF_16.stringWidth("Middle click to teleport") / 2F), -18, new Color(255,255,255).getRGB(), true);
-                    if (Mouse.isButtonDown(2)) {
-                        if (tpTimer.delay(1000)) {
-                            String command = Minecraft.getInstance().isSingleplayer() ? "/tp" : ".tp";
-                            String coords = Minecraft.getInstance().isSingleplayer() ? " " + x + " " + y + " " + z : " " + x + " " + z;
-                            Minecraft.getInstance().player.sendChatMessage(command + coords);
-                            tpTimer.reset();
-                        }
-                    }
-                }*/
 
                 translate(0.0D, -2.5D, 0.0D);
                 disableDepth();

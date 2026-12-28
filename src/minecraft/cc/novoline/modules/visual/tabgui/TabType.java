@@ -1,6 +1,5 @@
 package cc.novoline.modules.visual.tabgui;
 
-import cc.novoline.Novoline;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.visual.TabGUI;
@@ -11,8 +10,6 @@ import net.minecraft.util.MathHelper;
 
 import java.awt.*;
 import java.util.List;
-
-//import static cc.novoline.utils.fonts.impl.Fonts.SF.SF_18.SF_18;
 
 public final class TabType {
 
@@ -50,43 +47,11 @@ public final class TabType {
                         170).getRGB());
         if (isSelected()) Gui.drawRect(0, y, 65, eY, new Color(tabGUI.getColor()).getRGB());
         Minecraft.getInstance().fontRendererCrack.drawString(name, 3 + i, (float) (y + 3), new Color(255,255,255).getRGB(),true);
-        String l = "";
-        if (type.name().equalsIgnoreCase("Combat")) {
-            l = "D";
-        } else if (type.name().equalsIgnoreCase("Movement")) {
-            l = "A";
-        } else if (type.name().equalsIgnoreCase("Player")) {
-            l = "B";
-        } else if (type.name().equalsIgnoreCase("Visuals")) {
-            l = "C";
-        } else if (type.name().equalsIgnoreCase("Exploits")) {
-            l = "G";
-        } else if (type.name().equalsIgnoreCase("Misc")) {
-            l = "F";
-        }
-        //ICONFONT_16.drawString(l, (float) getCoords()[0], (float) getCoords()[1], new Color(255,255,255).getRGB());
-
         if (isOpened()) {
             this.modules.forEach(TabModule::render);
         }
     }
 
-
-    private double[] getCoords() {
-        double y = 15 + this.tabGUI.getTypes().indexOf(this) * 12;
-        switch (type.name().toUpperCase()) { // @off
-            case "COMBAT":
-                return new double[]{61, (float) (y + 5)};
-            case "MOVEMENT":
-            case "PLAYER":
-            case "EXPLOITS":
-                return new double[]{60.5, (float) (y + 5)};
-            case "VISUALS":
-            case "MISC":
-            default:
-                return new double[]{60, (float) (y + 5)};
-        } // @on
-    }
 
     public TabModule getSelectedModule() {
         for (TabModule type1 : this.modules) {

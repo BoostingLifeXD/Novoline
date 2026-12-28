@@ -20,7 +20,6 @@ import cc.novoline.modules.configurations.property.object.ListProperty;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.player.Freecam;
 import cc.novoline.utils.RenderUtils;
-import cc.novoline.utils.Timer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
@@ -141,8 +140,6 @@ public final class Nametags extends AbstractModule {
         });
     }
 
-    private Timer tpTimer = new Timer();
-
     private class Player {
 
         private final EntityLivingBase entity;
@@ -162,29 +159,10 @@ public final class Nametags extends AbstractModule {
 
             final List<String> contentA = getModule(Nametags.class).getContent().get(), //
                     additions = getModule(Nametags.class).getAdditions().get();
-            final String health = additions.contains("Health") ? getModule(Nametags.class).getHealthType().equalsIgnoreCase("Value") ? " " + (int) (this.entity.getHealth() + this.entity.getAbsorptionAmount()) : "" : "";//
+            final String health = additions.contains("Health") ? getModule(Nametags.class).getHealthType().equalsIgnoreCase("Value") ? " " + (int) (this.entity.getHealth() + this.entity.getAbsorptionAmount()) : "" : "";
             final String distance = contentA.contains("Distance") ? " " + (int) Minecraft.getInstance().player.getDistanceToEntity(this.entity) + "m" : "";
             String formattedName = this.entity.getDisplayName().getFormattedText();
-//            UserEntity user = novoline.getIRC().getUserManager().findByNickname(this.entity.getName());
-//
-//            if (!this.entity.getName().isEmpty() && user != null) {
-//                formattedName += " \u00A77(\u00A7b" + user.getUsername() + "\u00A77)\u00A7r";
-//            }
-
             GL11.glTranslatef(x, y, z);
-
-            float amp = 1;
-            switch (Minecraft.getInstance().gameSettings.guiScale) {
-                case 0:
-                    amp = 0.5F;
-                    break;
-                case 1:
-                    amp = 2.0F;
-                    break;
-                case 3:
-                    amp = 0.6666666666666667F;
-            }
-
 
             if (this.positions[2] < 0.0 || this.positions[2] >= 1.0) {
                 GlStateManager.popMatrix();
@@ -200,31 +178,6 @@ public final class Nametags extends AbstractModule {
             final float rectLength = Math.abs(-(getStringWidth(content) / 2) - 3 - (getStringWidth(content) / 2 + 4)), maxHealth = (int) (this.entity.getMaxHealth() + this.entity.getAbsorptionAmount()), amplifier = 100 / maxHealth, percent = (int) ((this.entity.getHealth() + this.entity.getAbsorptionAmount()) * amplifier), space = rectLength / 100; // @on
             int n = additions.contains("Health") && getModule(Nametags.class).getHealthType().equalsIgnoreCase("Value") ? 5 : 0;
             final float contentWidth = getStringWidth(content) / 2F;
-
-            final ScaledResolution resolution = new ScaledResolution(Minecraft.getInstance());
-
-            float width = resolution.getScaledWidth() / 2F;
-            float height = resolution.getScaledHeight() / 2F;
-
-            float sizePerPixelX = SFBOLD_20.stringWidth(content) / 2F * 0.5F;
-            float sizePerPixelY = 15 * 0.45F;
-
-            float xBnd1 = width / amp + sizePerPixelX;
-            float xBnd2 = width / amp - sizePerPixelX;
-            float yBnd1 = height / amp - sizePerPixelY;
-            float yBnd2 = height / amp + sizePerPixelY;
-
-/*            if (mc.gameSettings.thirdPersonView == 0 && this.positions[0] >= xBnd2 * 2 && this.positions[0] <= xBnd1 * 2 && this.positions[1] >= yBnd1 * 2 && this.positions[1] <= yBnd2 * 2) {
-                SFBOLD_20.drawString("Middle click to teleport!", -(SFBOLD_20.stringWidth("Middle click to teleport") / 2F), -getYOffset() - 18, new Color(255,255,255).getRGB(), true);
-
-                if (Mouse.isButtonDown(2)) {
-                    if (tpTimer.delay(1000)) {
-                        String command = mc.isSingleplayer() ? "/tp" : ".tp";
-                        mc.player.sendChatMessage(command + " " + entity.getName());
-                        tpTimer.reset();
-                    }
-                }
-            }*/
 
             if (additions.contains("Background")) {
                 RenderUtils.drawRect(-contentWidth - 2 - n, -8.0F - getYOffset(), getStringWidth(content + health) / 2F + //

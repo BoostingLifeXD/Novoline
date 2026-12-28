@@ -6,12 +6,9 @@ import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.utils.RenderUtils;
-import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.MovingObjectPosition;
-import org.checkerframework.checker.units.qual.C;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
@@ -89,29 +86,6 @@ public class BlockOutline extends AbstractModule {
             GL11.glVertex3d(x,y + height,z + 1);
             GL11.glVertex3d(x + 1,y + height,z + 1);
             GL11.glEnd();
-
-//            GL11.glBegin(GL11.GL_LINE_STRIP);
-//            GL11.glVertex3d(x,y,z);
-//            GL11.glVertex3d(x,y + 1,z);
-//            GL11.glVertex3d(x + 1,y + 1,z);
-//            GL11.glVertex3d(x + 1,y,z);
-//            GL11.glVertex3d(x,y,z);
-//            GL11.glEnd();
-//            GL11.glBegin(GL11.GL_LINE_STRIP);
-//            GL11.glVertex3d(x + 1,y,z);
-//            GL11.glVertex3d(x + 1,y,z + 1);
-//            GL11.glVertex3d(x + 1,y + 1,z + 1);
-//            GL11.glVertex3d(x + 1,y + 1,z);
-//            GL11.glEnd();
-//            GL11.glBegin(GL11.GL_LINE_STRIP);
-//            GL11.glVertex3d(x + 1,y,z + 1);
-//            GL11.glVertex3d(x, y,z + 1);
-//            GL11.glVertex3d(x,y + 1,z + 1);
-//            GL11.glVertex3d(x + 1,y + 1,z + 1);
-//            GL11.glEnd();
-//            GL11.glBegin(GL11.GL_LINE_STRIP);
-//            GL11.glVertex3d(x,y,z);
-//            GL11.glv
 
             RenderUtils.post3D();
         }
