@@ -2,6 +2,7 @@ package cc.novoline.modules.visual;
 
 import cc.novoline.Novoline;
 import cc.novoline.events.EventTarget;
+import cc.novoline.events.events.LoadWorldEvent;
 import cc.novoline.events.events.SettingEvent;
 import cc.novoline.events.events.TickUpdateEvent;
 import cc.novoline.events.events.Render3DEvent;
@@ -19,6 +20,7 @@ import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.BlockPos;
 import org.checkerframework.checker.nullness.qual.NonNull;
+import org.lwjgl.opengl.GL11;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -30,11 +32,12 @@ import static org.lwjgl.input.Keyboard.KEY_NONE;
 public final class XRay extends AbstractModule {
 
     /* fields */
-    public static int alpha;
-    public static boolean isEnabled;
+    public static volatile int alpha;
+    public static volatile boolean isEnabled;
     public static List<Integer> blockIdList = Lists.newArrayList(10, 11, 8, 9, 14, 15, 16, 21, 41, 42, 46, 48, 52, 56, 57, 61, 62, 73, 74, 84, 89, 103, 116, 117, 118, 120, 129, 133, 137, 145, 152, 153, 154);
     public static List<BlockPos> blockPosList = new CopyOnWriteArrayList<>();
     private Timer timer = new Timer();
+    private int lastDistance;
 
     /* properties @off */
     @Property("opacity")
@@ -76,16 +79,24 @@ public final class XRay extends AbstractModule {
     }
 
     private void onToggle(boolean enabled) {
+        alpha = opacity.get();
+        lastDistance = distance.get();
+        isEnabled = enabled;
         blockPosList.clear();
         mc.renderGlobal.loadRenderers();
-        isEnabled = enabled;
+    }
+
+    @EventTarget
+    public void onLoadWorld(LoadWorldEvent event) {
+        blockPosList.clear();
     }
 
     @EventTarget
     public void update(TickUpdateEvent event) {
-        if (alpha != opacity.get()) {
-            mc.renderGlobal.loadRenderers();
+        if (alpha != opacity.get() || lastDistance != distance.get()) {
             alpha = opacity.get();
+            lastDistance = distance.get();
+            mc.renderGlobal.loadRenderers();
 
         } else if (update.get()) {
             if (timer.delay(1000 * delay.get())) {
@@ -97,7 +108,11 @@ public final class XRay extends AbstractModule {
 
     @EventTarget
     public void onRender3D(Render3DEvent e) {
-        if (esp.get()) {
+        if (mc.world == null || mc.player == null || blockPosList.isEmpty() || !esp.get() && !tracers.get()) return;
+        boolean bobbing = mc.gameSettings.viewBobbing;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT | GL11.GL_CURRENT_BIT
+                | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        try {
             for (BlockPos pos : blockPosList) {
                 if (mc.player.getDistance(pos.getX(), pos.getZ()) <= distance.get()) {
                     Block block = mc.world.getBlockState(pos).getBlock();
@@ -119,6 +134,9 @@ public final class XRay extends AbstractModule {
                     }
                 }
             }
+        } finally {
+            mc.gameSettings.viewBobbing = bobbing;
+            GL11.glPopAttrib();
         }
     }
 
@@ -141,7 +159,8 @@ public final class XRay extends AbstractModule {
     }
 
     public static boolean showESP() {
-        return Novoline.getInstance().getModuleManager().getModule(XRay.class).esp.get();
+        XRay xray = Novoline.getInstance().getModuleManager().getModule(XRay.class);
+        return xray.esp.get() || xray.tracers.get();
     }
 
     public static int getDistance() {

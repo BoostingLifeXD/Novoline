@@ -15,8 +15,6 @@ import cc.novoline.utils.RenderUtils;
 import cc.novoline.utils.ScaleUtils;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GLAllocation;
-import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
-import net.minecraft.client.resources.model.IBakedModel;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
@@ -70,9 +68,7 @@ public final class ItemESP extends AbstractModule {
     public void onRender(Render2DEvent er) {
         for (Entity o : this.mc.world.getLoadedEntityList()) {
             if (o instanceof EntityItem) {
-                IBakedModel ibakedmodel = mc.getRenderItem().getItemModelMesher().getItemModel(((EntityItem) o).getEntityItem());
                 float f1 = MathHelper.sin(((float) ((EntityItem) o).getAge() + er.getPartialTicks()) / 10.0F + ((EntityItem) o).hoverStart) * 0.1F + 0.1F;
-                float f2 = ibakedmodel.getItemCameraTransforms().getTransform(ItemCameraTransforms.TransformType.GROUND).scale.y;
                 final double x = RenderUtils.interpolate(o.posX, o.lastTickPosX, er.getPartialTicks()), // @off
                         y = RenderUtils.interpolate(o.posY + f1, o.lastTickPosY + f1, er.getPartialTicks()),
                         z = RenderUtils.interpolate(o.posZ, o.lastTickPosZ, er.getPartialTicks()),
@@ -97,7 +93,7 @@ public final class ItemESP extends AbstractModule {
 
                     if (vector != null && vector.z >= 0.0 && vector.z < 1.0) {
                         if (position == null) {
-                            position = new Vector4d(vector.x, vector.y, vector.z, 0.0);
+                            position = new Vector4d(vector.x, vector.y, vector.x, vector.y);
                         }
 
                         position.x = Math.min(vector.x, position.x);
@@ -303,7 +299,7 @@ public final class ItemESP extends AbstractModule {
 
 
     private boolean hasItem(ItemStack is) {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < mc.player.inventory.armorInventory.length; i++) {
             if (mc.player.inventory.armorInventory[i] != null) {
                 if (mc.player.inventory.armorInventory[i].getItem() == is.getItem()) {
                     return true;

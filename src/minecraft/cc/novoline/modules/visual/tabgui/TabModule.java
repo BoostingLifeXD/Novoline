@@ -44,12 +44,12 @@ public final class TabModule {
         float y = 15 + this.type.getModules().indexOf(this) * 12;
         float eY = y + 12;
 
-        double gay = Minecraft.getInstance().getDebugFPS()/13;
+        double step = 39.0 / Math.max(1, Minecraft.getInstance().getDebugFPS());
 
         if(isSelected()){
-            if(i < 3) i = (float) MathHelper.clamp_double(i + 3 / gay,0,3);
+            if(i < 3) i = (float) MathHelper.clamp_double(i + step,0,3);
         }else if(i > 0){
-            i = (float) MathHelper.clamp_double(i - 3 / gay,0,3);
+            i = (float) MathHelper.clamp_double(i - step,0,3);
         }
 
         Gui.drawRect(66, y, 88 + getLongest(), eY,

@@ -1,8 +1,11 @@
 package cc.novoline.modules.visual;
 
+import cc.novoline.events.EventManager;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.KeyPressEvent;
 import cc.novoline.events.events.Render2DEvent;
+import cc.novoline.events.events.SettingEvent;
+import cc.novoline.gui.screen.setting.Setting;
 import cc.novoline.gui.screen.setting.SettingType;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
@@ -19,7 +22,6 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
 import java.util.List;
-import java.util.Objects;
 
 public class TabGUI extends AbstractModule {
 
@@ -47,6 +49,7 @@ public class TabGUI extends AbstractModule {
     @Override
     public void onDisable() {
         this.types.clear();
+        typeN = moduleN = settingN = valueN = 0;
     }
 
     @EventTarget
@@ -62,30 +65,41 @@ public class TabGUI extends AbstractModule {
     public void onKeyPress(KeyPressEvent keyPressEvent) {
         int key = keyPressEvent.getKey();
         TabType selectedType = getSelectedType();
-        final boolean isTypeOpened = Objects.requireNonNull(selectedType).isOpened();
-        final TabModule selectedModule = selectedType.getSelectedModule();
-        final boolean selectedModuleOpened = selectedModule.isOpened();
-        final TabSetting selectedSetting = selectedModule.getSelectedSetting();
-        cc.novoline.gui.screen.setting.Setting setting;
+        if (selectedType == null) return;
 
-        if (selectedSetting != null) {
-            setting = selectedSetting.getSetting();
-        } else {
-            setting = null;
+        final boolean isTypeOpened = selectedType.isOpened();
+        final TabModule selectedModule = selectedType.getSelectedModule();
+        if (isTypeOpened && selectedModule == null) {
+            selectedType.setOpened(false);
+            moduleN = 0;
+            return;
         }
+
+        final boolean selectedModuleOpened = selectedModule != null && selectedModule.isOpened();
+        final TabSetting selectedSetting = selectedModuleOpened ? selectedModule.getSelectedSetting() : null;
+        if (selectedModuleOpened && selectedSetting == null) {
+            selectedModule.setOpened(false);
+            settingN = valueN = 0;
+            return;
+        }
+        final Setting setting = selectedSetting == null ? null : selectedSetting.getSetting();
 
         switch (key) {
             case Keyboard.KEY_RETURN:
                 if (isTypeOpened) {
                     if (selectedModuleOpened) {
-                        if (Objects.requireNonNull(setting).getSettingType() == SettingType.CHECKBOX) {
+                        if (setting.getSettingType() == SettingType.CHECKBOX) {
                             setting.getCheckBoxProperty().invert();
-                        } else {
+                            EventManager.call(new SettingEvent(selectedModule.getMod(), setting.getName(),
+                                    setting.getDisplayName(), setting.getCheckBoxProperty()));
+                        } else if (selectedSetting.isOpened()) {
                             final TabValue selectedValue = selectedSetting.getSelectedValue();
+                            if (selectedValue == null) return;
 
                             switch (setting.getSettingType()) {
                                 case COMBOBOX: {
                                     setting.setComboBoxValue(selectedValue.getValue());
+                                    EventManager.call(new SettingEvent(selectedModule.getMod(), setting.getName(), setting.getComboBox()));
                                     break;
                                 }
                                 case SELECTBOX: {
@@ -94,6 +108,7 @@ public class TabGUI extends AbstractModule {
                                     } else {
                                         setting.getSelectBox().add(selectedValue.getValue());
                                     }
+                                    EventManager.call(new SettingEvent(selectedModule.getMod(), setting.getName(), setting.getSelectBoxProperty()));
 
                                     break;
                                 }
@@ -121,15 +136,16 @@ public class TabGUI extends AbstractModule {
                             this.moduleN--;
                         }
                     } else {
-                        if (!Objects.requireNonNull(selectedSetting).isOpened()) {
+                        if (!selectedSetting.isOpened()) {
                             if (this.settingN == 0) {
                                 this.settingN = selectedModule.getSettings().size() - 1;
                             } else {
                                 this.settingN--;
                             }
                         } else {
-                            if (Objects.requireNonNull(setting).getSettingType() == SettingType.SLIDER) {
-                                setting.setSliderValue(setting.getDouble() + setting.getIncrement());
+                            if (setting.getSettingType() == SettingType.SLIDER) {
+                                setting.setSlider(setting.getDouble() + setting.getIncrement());
+                                EventManager.call(new SettingEvent(selectedModule.getMod(), setting.getName(), setting.getSliderNumber()));
                             } else {
                                 if (this.valueN == 0) {
                                     this.valueN = selectedSetting.getValues().size() - 1;
@@ -156,7 +172,7 @@ public class TabGUI extends AbstractModule {
                             this.moduleN++;
                         }
                     } else {
-                        if (!Objects.requireNonNull(selectedSetting).isOpened()) {
+                        if (!selectedSetting.isOpened()) {
                             if (this.settingN == selectedModule.getSettings().size() - 1) {
                                 this.settingN = 0;
                             } else {
@@ -164,7 +180,8 @@ public class TabGUI extends AbstractModule {
                             }
                         } else {
                             if (setting.getSettingType() == SettingType.SLIDER) {
-                                setting.setSliderValue(setting.getDouble() - setting.getIncrement());
+                                setting.setSlider(setting.getDouble() - setting.getIncrement());
+                                EventManager.call(new SettingEvent(selectedModule.getMod(), setting.getName(), setting.getSliderNumber()));
                             } else {
                                 if (this.valueN == selectedSetting.getValues().size() - 1) {
                                     this.valueN = 0;
@@ -178,27 +195,22 @@ public class TabGUI extends AbstractModule {
                 break;
             case Keyboard.KEY_RIGHT:
                 if (!isTypeOpened) {
+                    if (selectedType.getModules().isEmpty()) return;
                     this.moduleN = 0;
                     selectedType.setOpened(true);
-                } else {
-                    if (!selectedModuleOpened && !selectedModule.areSettingsEmpty()) {
-                        this.settingN = 0;
-                        selectedModule.setOpened(true);
-                    } else {
-                        if (!Objects.requireNonNull(selectedSetting).isOpened()) {
-                            if (setting.getSettingType() == SettingType.SELECTBOX || setting
-                                    .getSettingType() == SettingType.COMBOBOX || setting
-                                    .getSettingType() == SettingType.SLIDER) {
-                                selectedSetting.setOpened(true);
-                            }
-                        }
-                    }
+                } else if (!selectedModuleOpened) {
+                    if (selectedModule.areSettingsEmpty()) return;
+                    this.settingN = 0;
+                    selectedModule.setOpened(true);
+                } else if (!selectedSetting.isOpened() && !selectedSetting.getValues().isEmpty()) {
+                    this.valueN = 0;
+                    selectedSetting.setOpened(true);
                 }
                 break;
             case Keyboard.KEY_LEFT:
                 if (selectedType.isOpened()) {
                     if (selectedModule.isOpened()) {
-                        if (Objects.requireNonNull(selectedSetting).isOpened()) {
+                        if (selectedSetting.isOpened()) {
                             this.valueN = 0;
                             selectedSetting.setOpened(false);
                         } else {

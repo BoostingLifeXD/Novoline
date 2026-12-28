@@ -33,8 +33,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import static java.lang.Math.abs;
-import static java.lang.Math.sqrt;
 import static java.util.Objects.requireNonNull;
 import static net.minecraft.client.gui.Gui.drawRect;
 import static net.minecraft.client.renderer.GlStateManager.*;
@@ -141,7 +139,7 @@ public final class Waypoints extends AbstractModule {
      */
     public static final class Waypoint {
 
-        private transient double[] positions = {0, 0, 0};
+        private transient double[] positions;
 
         private final String name;
         private final int x;
@@ -163,7 +161,7 @@ public final class Waypoints extends AbstractModule {
         public void render() {
             final ScaledResolution resolution = new ScaledResolution(Minecraft.getInstance());
 
-            if (isInView()) {
+            if (positions != null && positions.length >= 3 && positions[2] >= 0 && positions[2] < 1 && isInView()) {
                 glPushMatrix();
                 glTranslated(this.positions[0] / resolution.getScaleFactor(),
                         this.positions[1] / resolution.getScaleFactor(),
@@ -224,15 +222,12 @@ public final class Waypoints extends AbstractModule {
         }
 
         public int getDistance() {
-            final int diffX = (int) abs(Minecraft.getInstance().player.posX - this.getX()), // @off
-                    diffY = (int) abs(Minecraft.getInstance().player.posY - this.getY()),
-                    diffZ = (int) abs(Minecraft.getInstance().player.posZ - this.getZ()); // @on
-
-            return (int) sqrt(diffX * diffX + diffY * diffY + diffZ * diffZ);
+            return (int) Minecraft.getInstance().player.getDistance(x, y, z);
         }
 
         public boolean isInView() {
             Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.getRenderViewEntity() == null) return false;
             final float angle = RotationUtil.getRotationFromPosition(this.getX(), this.getZ(), this.getY())[0], // @off
                     angle2 = RotationUtil.getRotationFromPosition(this.getX(), this.getZ(), this.getY())[1],
                     cameraYaw = (mc.gameSettings.thirdPersonView == 0 ? mc.getRenderViewEntity().rotationYaw : mc.getRenderViewEntity().cameraRotationYaw) + (float) (mc.gameSettings.thirdPersonView == 2 ? 180 : 0);

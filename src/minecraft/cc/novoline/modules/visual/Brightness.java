@@ -2,7 +2,6 @@ package cc.novoline.modules.visual;
 
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.PlayerUpdateEvent;
-import cc.novoline.events.events.SettingEvent;
 import cc.novoline.events.events.TickUpdateEvent;
 import cc.novoline.gui.screen.setting.Manager;
 import cc.novoline.gui.screen.setting.Setting;
@@ -12,7 +11,6 @@ import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
-import net.minecraft.client.gui.GuiVideoSettings;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -22,6 +20,8 @@ import static cc.novoline.modules.EnumModuleType.VISUALS;
 public final class Brightness extends AbstractModule {
 
     private float oldGamma;
+    private boolean gammaApplied;
+    private PotionEffect nightVision;
 
     /* properties */
     @Property("mode")
@@ -37,55 +37,58 @@ public final class Brightness extends AbstractModule {
 
     @Override
     public void onEnable() {
-        setSuffix(mode.get());
-
-        if (mode.equals("Gamma")) {
-            if (mc.player != null){
-                if (mc.player.isPotionActive(16)) {
-                    mc.player.removePotionEffect(16);
-                }
-            }
-            oldGamma = mc.gameSettings.gammaSetting;
-            mc.gameSettings.gammaSetting = 10_000.0F;
-        }
+        updateMode();
     }
 
     @Override
     public void onDisable() {
-        if (mode.equals("Effect")) {
-            this.mc.player.removePotionEffect(Potion.nightVision.getId());
-        } else {
+        restoreGamma();
+        removeNightVision();
+    }
+
+    private void restoreGamma() {
+        if (gammaApplied) {
             mc.gameSettings.gammaSetting = oldGamma;
+            gammaApplied = false;
+        }
+    }
+
+    private void removeNightVision() {
+        if (nightVision != null && mc.player != null && mc.player.getActivePotionEffect(Potion.nightVision) == nightVision) {
+            mc.player.removePotionEffect(Potion.nightVision.getId());
+        }
+        nightVision = null;
+    }
+
+    private void updateMode() {
+        setSuffix(mode.get());
+        if (mode.equals("Gamma")) {
+            removeNightVision();
+            if (!gammaApplied) {
+                oldGamma = mc.gameSettings.gammaSetting;
+                gammaApplied = true;
+            }
+            if (mc.gameSettings.gammaSetting != 10_000.0F) {
+                mc.gameSettings.gammaSetting = 10_000.0F;
+            }
+        } else {
+            restoreGamma();
         }
     }
 
     @EventTarget
     public void onTick(TickUpdateEvent event) {
-        setSuffix(mode.get());
+        updateMode();
     }
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
-        if (mode.equals("Effect")) {
-            this.mc.player.addPotionEffect(new PotionEffect(Potion.nightVision.getId(), 5201, 1));
-        } else if (mc.currentScreen instanceof GuiVideoSettings && mc.gameSettings.gammaSetting != 10_000.0F) {
-            mc.gameSettings.gammaSetting = 10_000.0F;
-        }
-    }
-
-    @EventTarget
-    public void onSetting(SettingEvent event) {
-        if (event.getSettingName().equals("BN_MODE")) {
-            if (mode.equals("Gamma")) {
-                if (mc.player.isPotionActive(16)) {
-                    mc.player.removePotionEffect(16);
-                }
-
-                oldGamma = mc.gameSettings.gammaSetting;
-                mc.gameSettings.gammaSetting = 10_000.0F;
-
-            } else if (mc.gameSettings.gammaSetting != oldGamma) {
-                mc.gameSettings.gammaSetting = oldGamma;
+        if (mode.equals("Effect") && mc.player != null) {
+            PotionEffect active = mc.player.getActivePotionEffect(Potion.nightVision);
+            if (active == null || active == nightVision) {
+                PotionEffect effect = new PotionEffect(Potion.nightVision.getId(), 5201, 1);
+                if (active == null) nightVision = effect;
+                mc.player.addPotionEffect(effect);
             }
         }
     }

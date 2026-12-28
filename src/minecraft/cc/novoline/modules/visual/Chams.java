@@ -57,6 +57,7 @@ public final class Chams extends AbstractModule {
 
     private boolean isF = false;
     private float pulseAlpha;
+    private EntityLivingBase offsetEntity;
 
     public BooleanProperty isColored() {
         return colored;
@@ -96,18 +97,26 @@ public final class Chams extends AbstractModule {
     }
 
     @EventTarget
-    public void onRenderEntity(RenderEntityEvent renderEntityEvent) {
-        if (!colored.get()) {
-            if (isValid((EntityLivingBase) renderEntityEvent.getEntity())) {
-                if (renderEntityEvent.getState() == RenderEntityEvent.State.PRE) {
-                    GL11.glEnable(32823);
-                    GL11.glPolygonOffset(1.0f, -1100000.0f);
-                } else {
-                    GL11.glDisable(32823);
-                    GL11.glPolygonOffset(1.0f, 1100000.0f);
-                }
-            }
+    public void onRenderEntity(RenderEntityEvent event) {
+        if (event.getState() == RenderEntityEvent.State.POST) {
+            if (offsetEntity != null && event.getEntity() == offsetEntity) restoreOffset();
+        } else if (offsetEntity == null && !colored.get() && event.getEntity() instanceof EntityLivingBase
+                && isValid((EntityLivingBase) event.getEntity())) {
+            offsetEntity = (EntityLivingBase) event.getEntity();
+            GL11.glPushAttrib(GL11.GL_POLYGON_BIT);
+            GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+            GL11.glPolygonOffset(1.0f, -1100000.0f);
         }
+    }
+
+    private void restoreOffset() {
+        GL11.glPopAttrib();
+        offsetEntity = null;
+    }
+
+    @Override
+    public void onDisable() {
+        if (offsetEntity != null) restoreOffset();
     }
 
     @EventTarget

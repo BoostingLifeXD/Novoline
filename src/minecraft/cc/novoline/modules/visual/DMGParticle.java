@@ -2,12 +2,12 @@ package cc.novoline.modules.visual;
 
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.LivingUpdateEvent;
+import cc.novoline.events.events.LoadWorldEvent;
 import cc.novoline.events.events.PlayerUpdateEvent;
 import cc.novoline.events.events.Render3DEvent;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
-import cc.novoline.utils.RenderUtils;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
@@ -19,27 +19,42 @@ import org.lwjgl.opengl.GL11;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.WeakHashMap;
 
 public class DMGParticle extends AbstractModule {
 
-    private final HashMap<EntityLivingBase, Float> healthMap = new HashMap<>();
+    private final Map<EntityLivingBase, Float> healthMap = new WeakHashMap<>();
     private final List<Particles> particles = new ArrayList<>();
 
     public DMGParticle(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "DamageParticles", "Damage Particles", EnumModuleType.VISUALS, "");
     }
 
+    @Override
+    public void onDisable() {
+        healthMap.clear();
+        particles.clear();
+    }
+
+    @EventTarget
+    public void onLoadWorld(LoadWorldEvent event) {
+        healthMap.clear();
+        particles.clear();
+    }
+
     @EventTarget
     public void onLivingUpdate(LivingUpdateEvent e) {
+        if (!(e.getEntity() instanceof EntityLivingBase) || e.getEntity().worldObj != mc.world
+                || mc.player == null || e.getEntity() == mc.player) return;
+
         EntityLivingBase entity = (EntityLivingBase) e.getEntity();
-        if (entity == this.mc.player) return;
-        if (!this.healthMap.containsKey(entity)) this.healthMap.put(entity, entity.getHealth());
-        float floatValue = this.healthMap.get(entity);
         float health = entity.getHealth();
-        if (floatValue != health) {
+        if (!Float.isFinite(health)) return;
+        Float floatValue = healthMap.put(entity, health);
+        if (floatValue != null && floatValue != health) {
             boolean heal = health > floatValue;
             boolean crit = entity.hurtResistantTime < 18 || mc.player.motionY < 0 && !mc.player.onGround;
             String color = heal ? "\247a" : crit ? "\247c" : "\247e";
@@ -49,8 +64,6 @@ public class DMGParticle extends AbstractModule {
             location.setX(location.getX() - 0.5 + new Random(System.currentTimeMillis()).nextInt(5) * 0.1);
             location.setZ(location.getZ() - 0.5 + new Random(System.currentTimeMillis() + 1).nextInt(5) * 0.1);
             this.particles.add(new Particles(location, text));
-            this.healthMap.remove(entity);
-            this.healthMap.put(entity, entity.getHealth());
         }
     }
 
@@ -64,24 +77,24 @@ public class DMGParticle extends AbstractModule {
             double z = p.location.getZ();
             double n3 = z - mc.getRenderManager().renderPosZ;
             GlStateManager.pushMatrix();
-            GlStateManager.enablePolygonOffset();
-            GlStateManager.doPolygonOffset(1.0f, -1500000.0f);
-            GlStateManager.translate((float) n, (float) n2, (float) n3);
-            GlStateManager.rotate(-this.mc.getRenderManager().playerViewY, 0.0f, 1.0f, 0.0f);
-            float textY = this.mc.gameSettings.thirdPersonView == 2 ? -1.0F : 1.0F;
-            GlStateManager.rotate(this.mc.getRenderManager().playerViewX, textY, 0.0f, 0.0f);
-            final double size = 0.03;
-            GlStateManager.scale(-size, -size, size);
-            RenderUtils.enableGL2D();
-            RenderUtils.disableGL2D();
-            GL11.glDepthMask(false);
-            mc.fontRendererObj.drawStringWithShadow(p.text, (float) -(this.mc.fontRendererObj.getStringWidth(p.text) / 2), (float) -(this.mc.fontRendererObj.getHeight() - 1), 0);
-            GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
-            GL11.glDepthMask(true);
-            GlStateManager.doPolygonOffset(1.0f, 1500000.0f);
-            GlStateManager.disablePolygonOffset();
-            GlStateManager.disableBlend();
-            GlStateManager.popMatrix();
+            GL11.glPushAttrib(GL11.GL_POLYGON_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+            try {
+                GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+                GL11.glPolygonOffset(1.0f, -1500000.0f);
+                GlStateManager.translate((float) n, (float) n2, (float) n3);
+                GlStateManager.rotate(-mc.getRenderManager().playerViewY, 0.0f, 1.0f, 0.0f);
+                float textY = mc.gameSettings.thirdPersonView == 2 ? -1.0F : 1.0F;
+                GlStateManager.rotate(mc.getRenderManager().playerViewX, textY, 0.0f, 0.0f);
+                final double size = 0.03;
+                GlStateManager.scale(-size, -size, size);
+                GL11.glDepthMask(false);
+                mc.fontRendererObj.drawStringWithShadow(p.text, -(mc.fontRendererObj.getStringWidth(p.text) / 2),
+                        -(mc.fontRendererObj.getHeight() - 1), 0);
+            } finally {
+                GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
+                GL11.glPopAttrib();
+                GlStateManager.popMatrix();
+            }
         }
     }
 
@@ -92,10 +105,10 @@ public class DMGParticle extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent eventUpdate) {
-        this.particles.forEach(update -> {
+        this.particles.removeIf(update -> {
             ++update.ticks;
             if (update.ticks <= 10) update.location.setY(update.location.getY() + update.ticks * 0.005);
-            if (update.ticks > 20) this.particles.remove(update);
+            return update.ticks > 20;
         });
     }
 

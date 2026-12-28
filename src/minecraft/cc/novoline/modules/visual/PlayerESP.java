@@ -25,6 +25,7 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.model.ModelPlayer;
 import net.minecraft.client.renderer.GLAllocation;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.entity.player.EntityPlayer;
@@ -135,30 +136,34 @@ public final class PlayerESP extends AbstractModule {
 
     @EventTarget
     public void onRenderTag(RenderNameTagEvent event) {
-        event.setCancelled(filter.contains("Name") && (!onlyTargets.get() || novoline.getPlayerManager().hasType(event.getEntity().getName(),
-                PlayerManager.EnumPlayerType.TARGET)) || getModule(Nametags.class).isEnabled());
+        if (filter.contains("Name") && event.getEntity() instanceof EntityPlayer
+                && isValid((EntityPlayer) event.getEntity())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        collectedEntities.clear();
+        playerRotationMap.clear();
+        if (outlineFramebuffer != null) {
+            outlineFramebuffer.deleteFramebuffer();
+            outlineFramebuffer = null;
+        }
     }
 
     @EventTarget
     public void onRender2D(Render2DEvent event) {
-        GL11.glPushMatrix();
         this.collectedEntities.clear();
+        if (mc.world == null || mc.player == null) return;
         collectEntities();
 
-        if (outlineMode.get()) {
+        if (outlineMode.get() && OpenGlHelper.shadersSupported && OpenGlHelper.isFramebufferEnabled()) {
             renderOutline(event);
         }
 
-        final double scaling = event.getResolution().getScaleFactor() / Math
-                .pow(event.getResolution().getScaleFactor(), 2.0);
-        GlStateManager.scale(scaling, scaling, scaling);
-
         for (EntityPlayer entity : this.collectedEntities) {
-            if (onlyTargets.get() && !novoline.getPlayerManager().hasType(entity.getName(), PlayerManager.EnumPlayerType.TARGET))
-                continue;
-            if (entity == mc.player && mc.gameSettings.thirdPersonView == 0)
-                continue;
-            if (isValid(entity) && RenderUtils.isInViewFrustrum(entity)) {
+            if (RenderUtils.isInViewFrustrum(entity)) {
                 final double x = RenderUtils.interpolate(entity.posX, entity.lastTickPosX, event.getPartialTicks()), // @off
                         y = RenderUtils.interpolate(entity.posY, entity.lastTickPosY, event.getPartialTicks()),
                         z = RenderUtils.interpolate(entity.posZ, entity.lastTickPosZ, event.getPartialTicks()),
@@ -183,7 +188,7 @@ public final class PlayerESP extends AbstractModule {
 
                     if (vector != null && vector.z >= 0.0 && vector.z < 1.0) {
                         if (position == null) {
-                            position = new Vector4d(vector.x, vector.y, vector.z, 0.0);
+                            position = new Vector4d(vector.x, vector.y, vector.x, vector.y);
                         }
 
                         position.x = Math.min(vector.x, position.x);
@@ -395,7 +400,6 @@ public final class PlayerESP extends AbstractModule {
 
 
                     if (this.filter.contains("Armor")) {
-                        int i = 0;
                         float posy = 0;
 
                         List<ItemStack> stuff = new ArrayList<>();
@@ -410,65 +414,67 @@ public final class PlayerESP extends AbstractModule {
                         GlStateManager.disableAlpha();
                         GlStateManager.clear(256);
                         GlStateManager.enableBlend();
-                        mc.getRenderItem().zLevel = -150.0F;
-                        GL11.glScalef(0.5f * amp, 0.5f * amp, 0.5f * amp);
-                        for (ItemStack item : stuff) {
-                            if (mc.world != null) {
-                                RenderHelper.enableGUIStandardItemLighting();
+                        float previousZ = mc.getRenderItem().zLevel;
+                        GL11.glPushMatrix();
+                        try {
+                            mc.getRenderItem().zLevel = -150.0F;
+                            GL11.glScalef(0.5f * amp, 0.5f * amp, 0.5f * amp);
+                            RenderHelper.enableGUIStandardItemLighting();
+                            for (ItemStack item : stuff) {
+                                mc.getRenderItem().renderItemAndEffectIntoGUI(item, (float) scaledPositions[2] + 2, (float) scaledPositions[1] + posy - mc.player.getDistanceToEntity(entity) * 0.053f);
+                                posy += Math.abs(scaledPositions[3] - scaledPositions[1]) / 4;
                             }
-                            mc.getRenderItem().renderItemAndEffectIntoGUI(item, (float) scaledPositions[2] + 2, (float) scaledPositions[1] + posy - mc.player.getDistanceToEntity(entity) * 0.053f);
-                            posy += Math.abs(scaledPositions[3] - scaledPositions[1]) / 4;
+                        } finally {
+                            mc.getRenderItem().zLevel = previousZ;
+                            RenderHelper.disableStandardItemLighting();
+                            GlStateManager.enableDepth();
+                            GlStateManager.enableBlend();
+                            GlStateManager.enableAlpha();
+                            GL11.glPopMatrix();
                         }
-                        GlStateManager.disableDepth();
-                        GlStateManager.disableLighting();
-                        GlStateManager.enableDepth();
-                        GlStateManager.scale(1 / (0.5f * amp), 1 / (0.5f * amp), 1 / (0.5f * amp));
-                        mc.getRenderItem().zLevel = 0.0F;
-                        GlStateManager.enableBlend();
-                        GlStateManager.enableAlpha();
-
                     }
                 }
             }
         }
-
-        GL11.glPopMatrix();
-        this.mc.entityRenderer.setupOverlayRendering();
     }
 
     @EventTarget
     public void onUpdateModel(UpdateModelEvent event) {
+        if (!filter.contains("Skeleton") || !(event.getEntity() instanceof EntityPlayer)) return;
         ModelPlayer model = event.getModelPlayer();
         this.playerRotationMap.put((EntityPlayer) event.getEntity(), new float[][]{{model.bipedHead.rotateAngleX, model.bipedHead.rotateAngleY, model.bipedHead.rotateAngleZ}, {model.bipedRightArm.rotateAngleX, model.bipedRightArm.rotateAngleY, model.bipedRightArm.rotateAngleZ}, {model.bipedLeftArm.rotateAngleX, model.bipedLeftArm.rotateAngleY, model.bipedLeftArm.rotateAngleZ}, {model.bipedRightLeg.rotateAngleX, model.bipedRightLeg.rotateAngleY, model.bipedRightLeg.rotateAngleZ}, {model.bipedLeftLeg.rotateAngleX, model.bipedLeftLeg.rotateAngleY, model.bipedLeftLeg.rotateAngleZ}});
     }
 
     @EventTarget
     public void onRender3D(Render3DEvent event) {
-        if (ravenHealth.get() && filter.get().contains("Health")) {
-            renderRavenHealth(event);
-        }
+        if (mc.world == null || mc.player == null) return;
+        boolean health = ravenHealth.get() && filter.contains("Health");
+        boolean skeleton = filter.contains("Skeleton");
+        if (!health && !skeleton) return;
 
-        if (!filter.get().contains("Skeleton")) {
-            return;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_CURRENT_BIT
+                | GL11.GL_LINE_BIT | GL11.GL_HINT_BIT | GL11.GL_LIGHTING_BIT);
+        try {
+            GL11.glDisable(GL11.GL_LINE_SMOOTH);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDepthMask(false);
+            if (health) renderRavenHealth(event);
+            if (skeleton) renderSkeletons(event);
+        } finally {
+            GL11.glPopAttrib();
         }
+    }
 
-        this.setupRender(true);
-        GL11.glEnable(2903);
-        GL11.glDisable(2848);
+    private void renderSkeletons(Render3DEvent event) {
+        GL11.glEnable(GL11.GL_COLOR_MATERIAL);
         this.playerRotationMap.keySet().removeIf(this::contain);
-        Map<EntityPlayer, float[][]> playerRotationMap = this.playerRotationMap;
-        List worldPlayers = mc.world.getPlayerEntities();
-        Object[] players = playerRotationMap.keySet().toArray();
-        int playersLength = players.length;
-
-
-        for (Object o : players) {
-            EntityPlayer player = (EntityPlayer) o;
-            float[][] entPos = playerRotationMap.get(player);
-            if (entPos == null || player.getEntityID() == -1488 || !player.isEntityAlive() || !RenderUtils.isInViewFrustrum(player) || player.isDead || player == mc.player || player.isPlayerSleeping() || player.isInvisible())
+        for (EntityPlayer player : mc.world.getPlayerEntities()) {
+            float[][] modelRotations = playerRotationMap.get(player);
+            if (modelRotations == null || player.getEntityID() == -1488 || !isValid(player) || !player.isEntityAlive()
+                    || !RenderUtils.isInViewFrustrum(player) || player == mc.player || player.isPlayerSleeping())
                 continue;
             GL11.glPushMatrix();
-            float[][] modelRotations = playerRotationMap.get(player);
             GL11.glLineWidth(1.2f);
             GL11.glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
             double x = interpolate(player.posX, player.lastTickPosX, event.getPartialTicks()) - mc.getRenderManager().renderPosX;
@@ -598,21 +604,6 @@ public final class PlayerESP extends AbstractModule {
             GL11.glPopMatrix();
             GL11.glPopMatrix();
         }
-
-        this.setupRender(false);
-    }
-
-    private void setupRender(boolean start) {
-        if (start) {
-            GL11.glDisable(2848);
-            GL11.glDisable(2929);
-            GL11.glDisable(3553);
-        } else {
-            GL11.glEnable(3553);
-            GL11.glEnable(2929);
-        }
-
-        GL11.glDepthMask((!start ? 1 : 0) != 0);
     }
 
     public ListProperty<String> getFilter() {
@@ -624,7 +615,6 @@ public final class PlayerESP extends AbstractModule {
      * next to the entity with a dark border, a grey track and the filled health.
      */
     private void renderRavenHealth(Render3DEvent event) {
-        this.setupRender(true);
         for (EntityPlayer player : mc.world.getPlayerEntities()) {
             if (!isValid(player) || player == mc.player || !RenderUtils.isInViewFrustrum(player)) {
                 continue;
@@ -638,17 +628,16 @@ public final class PlayerESP extends AbstractModule {
             GL11.glRotatef(-mc.getRenderManager().playerViewY, 0.0F, 1.0F, 0.0F);
 
             final float heal = player.getHealth() + player.getAbsorptionAmount();
-            final float percent = Math.min(Math.max(heal / player.getMaxHealth(), 0.0F), 1.0F);
-            final Color healthColor = new Color(RenderUtils.getHealthColor(player));
+            final float percent = Nametags.healthFraction(heal, player.getMaxHealth());
+            final float hue = Nametags.healthFraction(player.getHealth(), player.getMaxHealth()) / 3;
             final float height = player.height + 0.2F;
 
             RenderUtils.drawRect3D(0.57250005F, -0.027500002F, 0.7275F, height + 0.027500002F, Color.black.getRGB());
             RenderUtils.drawRect3D(0.6F, 0.0F, 0.70000005F, height, Color.darkGray.getRGB());
-            RenderUtils.drawRect3D(0.6F, 0.0F, 0.70000005F, height * percent, healthColor.getRGB());
+            RenderUtils.drawRect3D(0.6F, 0.0F, 0.70000005F, height * percent, Color.HSBtoRGB(hue, 1, 1));
 
             GL11.glPopMatrix();
         }
-        this.setupRender(false);
     }
 
     private void collectEntities() {
@@ -665,47 +654,44 @@ public final class PlayerESP extends AbstractModule {
         if (this.collectedEntities.isEmpty()) {
             return;
         }
+        if (outlineFramebuffer == null || outlineFramebuffer.framebufferWidth != mc.displayWidth
+                || outlineFramebuffer.framebufferHeight != mc.displayHeight) {
+            if (outlineFramebuffer != null) outlineFramebuffer.deleteFramebuffer();
+            outlineFramebuffer = new Framebuffer(mc.displayWidth, mc.displayHeight, false);
+        }
+
         GlStateManager.pushMatrix();
         GlStateManager.pushAttrib();
-
-        if (this.outlineFramebuffer == null) {
-            this.outlineFramebuffer = new Framebuffer(mc.displayWidth, mc.displayHeight, false);
-        } else if (this.outlineFramebuffer.framebufferWidth != mc.displayWidth
-                || this.outlineFramebuffer.framebufferHeight != mc.displayHeight) {
-            // The window (or GUI scale) changed since the last frame: rebuild it.
-            this.outlineFramebuffer.deleteFramebuffer();
-            this.outlineFramebuffer = new Framebuffer(mc.displayWidth, mc.displayHeight, false);
-        }
-        this.outlineFramebuffer.bindFramebuffer(false);
-        this.mc.entityRenderer.setupCameraTransform(event.getPartialTicks(), 0);
-        boolean shadow = mc.gameSettings.field_181151_V;
-        mc.gameSettings.field_181151_V = false;
-
-        this.glowShader.use();
-        for (EntityPlayer player : this.collectedEntities) {
-            if (onlyTargets.get() && !novoline.getPlayerManager().hasType(player.getName(), PlayerManager.EnumPlayerType.TARGET)) {
-                continue;
+        try {
+            boolean shadow = mc.gameSettings.field_181151_V;
+            try {
+                outlineFramebuffer.framebufferClear();
+                outlineFramebuffer.bindFramebuffer(false);
+                mc.entityRenderer.setupCameraTransform(event.getPartialTicks(), 0);
+                mc.gameSettings.field_181151_V = false;
+                glowShader.use();
+                for (EntityPlayer player : collectedEntities) {
+                    glowShader.W(getEntityColor(player));
+                    mc.getRenderManager().renderEntityStatic(player, event.getPartialTicks(), true);
+                }
+            } finally {
+                mc.gameSettings.field_181151_V = shadow;
+                glowShader.stop();
+                mc.getFramebuffer().bindFramebuffer(false);
+                mc.entityRenderer.disableLightmap();
+                mc.entityRenderer.setupOverlayRendering();
             }
-            this.glowShader.W(getEntityColor(player));
-            boolean invisible = player.isInvisible();
-            player.setInvisible(false);
-            mc.getRenderManager().renderEntityStatic(player, event.getPartialTicks(), true);
-            player.setInvisible(invisible);
+
+            try {
+                outlineRenderer.use();
+                RenderUtils.drawFramebuffer(outlineFramebuffer);
+            } finally {
+                outlineRenderer.stop();
+            }
+        } finally {
+            GlStateManager.popAttrib();
+            GlStateManager.popMatrix();
         }
-        this.glowShader.stop();
-        mc.gameSettings.field_181151_V = shadow;
-
-        this.mc.entityRenderer.disableLightmap();
-        this.mc.entityRenderer.setupOverlayRendering();
-        this.mc.getFramebuffer().bindFramebuffer(false);
-        this.outlineRenderer.use();
-        RenderUtils.drawFramebuffer(this.outlineFramebuffer);
-        this.outlineRenderer.stop();
-        this.outlineFramebuffer.framebufferClear();
-        this.mc.getFramebuffer().bindFramebuffer(false);
-
-        GlStateManager.popAttrib();
-        GlStateManager.popMatrix();
     }
 
     /**
@@ -744,25 +730,15 @@ public final class PlayerESP extends AbstractModule {
     }
 
     private boolean isValid(EntityPlayer entityLivingBase) {
-        if (entityLivingBase.isDead || entityLivingBase.isInvisible()) {
+        if (entityLivingBase.isDead || entityLivingBase.isInvisible() || entityLivingBase.getName() == null
+                || entityLivingBase.getName().trim().isEmpty()) return false;
+        if (onlyTargets.get() && !novoline.getPlayerManager().hasType(entityLivingBase.getName(), PlayerManager.EnumPlayerType.TARGET)) {
             return false;
         }
         if (entityLivingBase == mc.player) {
-            return renderSelf.get();
+            return renderSelf.get() && mc.gameSettings.thirdPersonView != 0;
         }
-        if (isBot(entityLivingBase) && !renderBots.get()) {
-            return false;
-        }
-        return true;
-    }
-
-    /**
-     * Heuristic bot check: server-side anti-cheat bots usually have an empty
-     * name or a v2 UUID. Matches the generic checks used elsewhere in the client.
-     */
-    private static boolean isBot(EntityPlayer player) {
-        final String name = player.getName();
-        return name == null || name.isEmpty() || player.getUniqueID().version() == 2;
+        return renderBots.get() || entityLivingBase.getUniqueID() != null && entityLivingBase.getUniqueID().version() != 2;
     }
 
     public ColorProperty getColor() {

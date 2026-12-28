@@ -29,7 +29,7 @@ public final class Atmosphere extends AbstractModule {
     private final BooleanProperty weather_control = PropertyFactory.booleanFalse();
 
     public long getTime() {
-        return time.get().longValue() * 1000L;
+        return (long) (time.get() * 1000L);
     }
 
     /* constructors @on */
