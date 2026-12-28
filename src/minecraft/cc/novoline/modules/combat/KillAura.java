@@ -131,7 +131,7 @@ public final class KillAura extends AbstractModule {
         Manager.put(new Setting("BLOCK_RANGE", "Block Range", SettingType.SLIDER, this, blockRange, 0.1));
         Manager.put(new Setting("WALL_RANGE", "Wall Range", SettingType.SLIDER, this, wallRange, 0.1));
         Manager.put(new Setting("AURA_FOV", "FOV Check", SettingType.SLIDER, this, fovCheck, 1));
-        Manager.put(new Setting("AURA_FOV", "Angle Smoothing", SettingType.SLIDER, this, smoothness, 5));
+        Manager.put(new Setting("AURA_SMOOTHNESS", "Angle Smoothing", SettingType.SLIDER, this, smoothness, 5));
         Manager.put(new Setting("TARGETS", "Targets", SettingType.SELECTBOX, this, targets));
         Manager.put(new Setting("KA_FILTER", "Filters", SettingType.SELECTBOX, this, filters));
         Manager.put(new Setting("KA_PARTICLES", "Particles", SettingType.SELECTBOX, this, particles));
@@ -217,7 +217,7 @@ public final class KillAura extends AbstractModule {
     }
 
     public boolean shouldBlock() {
-        return mc.player != null && mc.playerController != null && autoBlock.get() && target != null && heldSword() && target.isEntityAlive() && isEnabled() && !mc.playerController.isBreakingBlock() &&
+        return mc.player != null && mc.world != null && mc.playerController != null && autoBlock.get() && target != null && heldSword() && target.isEntityAlive() && isEnabled() && !mc.playerController.isBreakingBlock() &&
                 mc.player.getDistanceToEntity(target) <= (mc.player.canEntityBeSeen(target) ? blockRange() : wallRange()) && !isEnabled(Scaffold.class);
     }
 
@@ -361,7 +361,9 @@ public final class KillAura extends AbstractModule {
     }
 
     private boolean rayTraycing(Entity target) {
-        return !raytrace.get() || novoline.getPlayerManager().hasType(target.getName(), PlayerManager.EnumPlayerType.TARGET) || getPosition() != null || mc.playerController.isBreakingBlock();
+        if (target == null || mc.player == null || mc.world == null) return false;
+        return !raytrace.get() || novoline.getPlayerManager().hasType(target.getName(), PlayerManager.EnumPlayerType.TARGET) || getPosition() != null ||
+                mc.playerController != null && mc.playerController.isBreakingBlock();
     }
 
     private void attackEntity(Entity target) {

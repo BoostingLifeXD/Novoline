@@ -63,7 +63,9 @@ public final class Criticals extends AbstractModule {
                 KillAura killAura = getModule(KillAura.class);
 
                 if (shouldCrit(killAura)) {
-                    int hurt = killAura.getTarget().hurtResistantTime;
+                    final net.minecraft.entity.Entity target = killAura.getTarget();
+                    if (target == null) return;
+                    int hurt = target.hurtResistantTime;
 
                     switch (hurt) {
                         case 17:
@@ -121,7 +123,9 @@ public final class Criticals extends AbstractModule {
 
         C03PacketPlayer packet = (C03PacketPlayer) event.getPacket();
         if (packet.isMoving()) {
-            int resistantTime = killAura.getTarget().hurtResistantTime;
+            final net.minecraft.entity.Entity target = killAura.getTarget();
+            if (target == null) return;
+            int resistantTime = target.hurtResistantTime;
 
             switch (resistantTime) {
                 case 17:
