@@ -202,6 +202,7 @@ public class EntityPlayerSP extends AbstractClientPlayer {
 
         if (preUpdate.isCancelled()) {
             EventManager.call(postUpdate);
+            return;
         }
 
         if (flag != this.serverSprintState) {
@@ -283,23 +284,49 @@ public class EntityPlayerSP extends AbstractClientPlayer {
      * Sends a chat message from the player. Args: chatMessage
      */
     public void sendChatMessage(String message) {
+        if (message == null) {
+            return;
+        }
+
         // IRC: ".irc <text>" goes to the shared client channel. Checked before the
         // generic command path because that one lowercases the whole message.
-        if (cc.novoline.auth.IrcClient.handleCommand(message)) {
-            return;
+        try {
+            if (cc.novoline.auth.IrcClient.handleCommand(message)) {
+                return;
+            }
+        } catch (Throwable ignored) {
+            // Keep a failing IRC hook from blocking normal chat handling.
         }
 
         if (".".equals(message.trim())) {
-            this.mc.getNovoline().getNovoCommandHandler().executeCommand(this, message);
-            return;
-        }
-
-        String lowerMessage = message.toLowerCase(Locale.ROOT);
-        for (String command : this.coomands) {
-            if (lowerMessage.startsWith(command)) {
-                this.mc.getNovoline().getNovoCommandHandler().executeCommand(this, lowerMessage);
+            final Minecraft client = this.mc;
+            final Novoline novoline = client == null ? null : client.getNovoline();
+            if (novoline != null && novoline.getNovoCommandHandler() != null) {
+                novoline.getNovoCommandHandler().executeCommand(this, message);
                 return;
             }
+        }
+
+        final String normalizedMessage = message.toLowerCase(Locale.ROOT);
+
+        try {
+            if (this.coomands != null) {
+                for (String command : this.coomands) {
+                    if (command != null && normalizedMessage.startsWith(command.toLowerCase(java.util.Locale.ROOT))) {
+                        final Minecraft client = this.mc;
+                        final Novoline novoline = client == null ? null : client.getNovoline();
+
+                        if (novoline != null && novoline.getNovoCommandHandler() != null) {
+                            novoline.getNovoCommandHandler().executeCommand(this, normalizedMessage);
+                            return;
+                        }
+
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // Fall through to vanilla chat if the command hook is unavailable or fails.
         }
 
         this.connection.sendPacket(new C01PacketChatMessage(message));

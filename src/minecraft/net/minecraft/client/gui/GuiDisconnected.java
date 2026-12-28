@@ -4,6 +4,7 @@ import cc.novoline.Novoline;
 import cc.novoline.gui.screen.alt.repository.Alt;
 import cc.novoline.gui.screen.alt.repository.AltRepositoryGUI;
 import cc.novoline.gui.screen.alt.repository.credential.AlteningAltCredential;
+import cc.novoline.utils.BanDurationParser;
 import com.thealtening.api.TheAlteningException;
 import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.client.multiplayer.ServerData;
@@ -16,7 +17,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ForkJoinPool;
-import java.util.concurrent.TimeUnit;
 
 import static cc.novoline.utils.notifications.NotificationType.ERROR;
 import static cc.novoline.utils.notifications.NotificationType.WARNING;
@@ -70,32 +70,31 @@ public class GuiDisconnected extends GuiScreen {
         this.lastServer = mc.getNovoline().getLastConnectedServer();
         reconnectButton.enabled = lastServer != null;
 
-        String banMessage = this.multilineMessage.get(0);
-        if (banMessage.startsWith("§r§cYou are temporarily banned for ")) {
-            String[] firstSplit = banMessage.split("§r§cYou are temporarily banned for ");
-            if (firstSplit.length > 1) {
-                String[] secondSplit = firstSplit[1].split("§r");
-                if (secondSplit.length > 1) {
-                    String complete = secondSplit[1].replaceAll("§[a-f]", "");
-                    String replaced = complete.replace("d", "").replace("h", "").replace("m", "");
-                    String[] thirdSplit = replaced.split(" ");
-                    String days = thirdSplit[0];
-                    String hours = thirdSplit[1];
-                    String minutes = thirdSplit[2];
-                    long daysMillis = TimeUnit.DAYS.toMillis(Integer.parseInt(days));
-                    long hoursMillis = TimeUnit.HOURS.toMillis(Integer.parseInt(hours));
-                    long minutesMillis = TimeUnit.MINUTES.toMillis(Integer.parseInt(minutes));
+        if (this.multilineMessage.isEmpty()) {
+            return;
+        }
 
-                    long completeMillis = System.currentTimeMillis() + daysMillis + hoursMillis + minutesMillis;
-                    if (novoline.getAltRepositoryGUI().getCurrentAlt().getUnbanDate() == 0)
-                        novoline.getNotificationManager().pop("Alt banned!", "Marked " + novoline.getAltRepositoryGUI().getCurrentAlt().getPlayer().getName() + " as banned for " + complete, 3000, WARNING);
-                    novoline.getAltRepositoryGUI().getCurrentAlt().setUnbanDate(completeMillis);
-                }
+        String banMessage = this.multilineMessage.get(0);
+        final AltRepositoryGUI repository = novoline.getAltRepositoryGUI();
+        final Alt currentAlt = repository == null ? null : repository.getCurrentAlt();
+
+        if (currentAlt == null) {
+            return;
+        }
+
+        final Long completeMillis = BanDurationParser.parseTemporaryUnbanTime(banMessage, System.currentTimeMillis());
+        if (completeMillis != null) {
+            final String complete = banMessage.substring("§r§cYou are temporarily banned for ".length())
+                    .split("§r")[1].replaceAll("§[a-f]", "");
+            if (currentAlt.getUnbanDate() == 0 && currentAlt.getPlayer() != null) {
+                novoline.getNotificationManager().pop("Alt banned!", "Marked " + currentAlt.getPlayer().getName() + " as banned for " + complete, 3000, WARNING);
             }
+            currentAlt.setUnbanDate(completeMillis);
         } else if (banMessage.startsWith("§r§cYou are permanently banned")) {
-            if (novoline.getAltRepositoryGUI().getCurrentAlt().getUnbanDate() == 0L)
-                novoline.getNotificationManager().pop("Alt banned!", "Marked " + novoline.getAltRepositoryGUI().getCurrentAlt().getPlayer().getName() + " as permanently banned", 3000, WARNING);
-            novoline.getAltRepositoryGUI().getCurrentAlt().setUnbanDate(-1);
+            if (currentAlt.getUnbanDate() == 0L && currentAlt.getPlayer() != null) {
+                novoline.getNotificationManager().pop("Alt banned!", "Marked " + currentAlt.getPlayer().getName() + " as permanently banned", 3000, WARNING);
+            }
+            currentAlt.setUnbanDate(-1);
         }
     }
 

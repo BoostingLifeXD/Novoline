@@ -182,6 +182,8 @@ public abstract class LayerArmorBase<T extends ModelBase> implements LayerRender
                 if (Config.isShaders()) {
                     ShadersRender.renderEnchantedGlintEnd();
                 }
+
+                GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
             }
         }
     }

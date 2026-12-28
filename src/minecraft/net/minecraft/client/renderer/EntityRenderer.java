@@ -1654,9 +1654,16 @@ public class EntityRenderer implements IResourceManagerReloadListener {
         }
 
         GL11.glPushMatrix();
-        EventManager.call(new Render3DEvent(partialTicks));
-        GL11.glColor4f(1, 1, 1, 1);
-        GL11.glPopMatrix();
+        try {
+            try {
+                EventManager.call(new Render3DEvent(partialTicks));
+            } catch (RuntimeException ignored) {
+                // Keep a dispatcher failure from aborting the world render.
+            }
+        } finally {
+            GL11.glColor4f(1, 1, 1, 1);
+            GL11.glPopMatrix();
+        }
 
         this.mc.mcProfiler.endStartSection("hand");
         boolean flag2 = ReflectorForge.renderFirstPersonHand(this.mc.renderGlobal, partialTicks, pass);

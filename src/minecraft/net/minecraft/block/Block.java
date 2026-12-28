@@ -1143,8 +1143,9 @@ public class Block {
      */
     public void addCollisionBoxesToList(World worldIn, BlockPos pos, IBlockState state, AxisAlignedBB mask, List<AxisAlignedBB> list, Entity collidingEntity) {
         AxisAlignedBB axisalignedbb = this.getCollisionBoundingBox(worldIn, pos, state);
+        Minecraft minecraft = Minecraft.getInstance();
 
-        if (collidingEntity == Minecraft.getInstance().player) {
+        if (collidingEntity != null && minecraft != null && collidingEntity == minecraft.player) {
             final CollideWithBlockEvent e = (CollideWithBlockEvent) EventManager.call(new CollideWithBlockEvent(this, pos, axisalignedbb));
             if (e.isCancelled()) {
                 return;

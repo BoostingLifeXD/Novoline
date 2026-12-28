@@ -220,22 +220,25 @@ public class ItemRenderer {
         if(chams.isEnabled() && chams.isColored().get() && chams.getHand().get()) {
             int sexyShown = chams.getHandColor().getAwtColor().getRGB();
 
-            GL11.glPushAttrib(GL11.GL_ALL_CLIENT_ATTRIB_BITS);
-            GlStateManager.enableBlend();
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            GlStateManager.disableTexture2D();
-            GlStateManager.disableLighting(!chams.isMaterial().get());
-            GL11.glColor4f((sexyShown >> 16 & 0xFF) / 255.0F, (sexyShown >> 8 & 0xFF) / 255.0F,
-                    (sexyShown & 0xFF) / 255.0F, Math.max(30 / 255F, chams.getVisibleAlpha() / 255F));
+            GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+            try {
+                GlStateManager.enableBlend();
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                GlStateManager.disableTexture2D();
+                GlStateManager.disableLighting(!chams.isMaterial().get());
+                GL11.glColor4f((sexyShown >> 16 & 0xFF) / 255.0F, (sexyShown >> 8 & 0xFF) / 255.0F,
+                        (sexyShown & 0xFF) / 255.0F, Math.max(30 / 255F, chams.getVisibleAlpha() / 255F));
 
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 240.0f);
-            GlStateManager.disableDepth();
-            renderHand(clientPlayer,p_178095_2_,p_178095_3_);
-            GlStateManager.enableLighting(!chams.isMaterial().get());
-            GlStateManager.enableTexture2D();
-            GlStateManager.disableBlend();
-            GlStateManager.enableDepth();
-            GL11.glPopAttrib();
+                OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 240.0f);
+                GlStateManager.disableDepth();
+                renderHand(clientPlayer,p_178095_2_,p_178095_3_);
+            } finally {
+                GlStateManager.enableLighting(!chams.isMaterial().get());
+                GlStateManager.enableTexture2D();
+                GlStateManager.disableBlend();
+                GlStateManager.enableDepth();
+                GL11.glPopAttrib();
+            }
         }else{
             renderHand(clientPlayer,p_178095_2_,p_178095_3_);
         }

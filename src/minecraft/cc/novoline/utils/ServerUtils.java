@@ -49,8 +49,14 @@ public class ServerUtils {
     }
 
     public static void checkHypixel(ServerData serverData) {
-        if (serverData != null && serverData.serverIP != null
-                && serverData.serverIP.toLowerCase(Locale.ROOT).contains("hypixel.net")
+        if (serverData == null || serverData.serverIP == null) {
+            hypixel = false;
+            ClickGUI clickGUI = getClickGUI();
+            if (clickGUI != null) clickGUI.setCurrentServer(Servers.NONE);
+            return;
+        }
+
+        if (serverData.serverIP.toLowerCase(Locale.ROOT).contains("hypixel.net")
                 && !hostModified("hypixel") && !fakeHypixel) {
             hypixel = true;
         } else {

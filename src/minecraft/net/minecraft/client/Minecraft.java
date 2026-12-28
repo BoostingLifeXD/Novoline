@@ -1564,19 +1564,32 @@ public class Minecraft implements IThreadListener, IPlayerUsage {
      * Runs the current tick.
      */
     public void runTick() throws IOException {
-        EventManager.call(new TickUpdateEvent());
-        cc.novoline.auth.IrcClient.tick();
+        try {
+            EventManager.call(new TickUpdateEvent());
+        } catch (Throwable ignored) {
+            // Keep a failing client event hook from interrupting the vanilla tick.
+        }
 
-        if (!Novoline.getInstance().isAnythingNull()) {
-            Novoline.getInstance().getTaskManager().getFutureTasks().forEach(task -> {
-                if (task.delay()) {
-                    task.execute();
-                    Novoline.getInstance().getTaskManager().getFutureTasks().remove(task);
-                    EventManager.unregister(task);
-                } else {
-                    task.run();
-                }
-            });
+        try {
+            cc.novoline.auth.IrcClient.tick();
+        } catch (Throwable ignored) {
+            // Keep a failing IRC hook from interrupting the vanilla tick.
+        }
+
+        try {
+            if (!Novoline.getInstance().isAnythingNull()) {
+                Novoline.getInstance().getTaskManager().getFutureTasks().forEach(task -> {
+                    if (task.delay()) {
+                        task.execute();
+                        Novoline.getInstance().getTaskManager().getFutureTasks().remove(task);
+                        EventManager.unregister(task);
+                    } else {
+                        task.run();
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+            // Keep client task failures from interrupting the vanilla tick.
         }
 
         if (rightClickDelayTimer > 0) {
@@ -1709,6 +1722,16 @@ public class Minecraft implements IThreadListener, IPlayerUsage {
 
             while (Keyboard.next()) {
                 int k = Keyboard.getEventKey() == 0 ? Keyboard.getEventCharacter() + 256 : Keyboard.getEventKey();
+
+                if (Keyboard.getEventKeyState() && currentScreen == null) {
+                    KeyPressEvent keyPressEvent = new KeyPressEvent(k);
+                    EventManager.call(keyPressEvent);
+
+                    if (keyPressEvent.isCancelled()) {
+                        continue;
+                    }
+                }
+
                 KeyBinding.setKeyBindState(k, Keyboard.getEventKeyState());
 
                 if (Keyboard.getEventKeyState()) {
@@ -1737,8 +1760,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage {
                     if (currentScreen != null) {
                         currentScreen.handleKeyboardInput();
                     } else {
-                        EventManager.call(new KeyPressEvent(k));
-
                         if (k == 1) {
                             displayInGameMenu();
                         }

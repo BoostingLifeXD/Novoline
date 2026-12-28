@@ -172,34 +172,41 @@ public class TileEntityChestRenderer extends TileEntitySpecialRenderer<TileEntit
                     chestESP.post3D();
                 } else if(chestESP.getMode().equalsIgnoreCase("Chams")){
                     int sexyHidden = chestESP.getHidden().getAwtColor().getRGB();
+                    boolean depthEnabled = GL11.glIsEnabled(GL_DEPTH_TEST);
                     GL11.glPushMatrix();
-                    GL11.glDisable(GL_TEXTURE_2D);
-                    GL11.glEnable(GL_BLEND);
-                    GL11.glDisable(GL_LIGHTING);
-                    GL11.glEnable(GL_STENCIL_TEST);
-                    GL11.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                    GlStateManager.disableDepth();
-                    float[] hexColor = chestESP.getColorForTileEntity();
-                    OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 240.0f);
-                    GL11.glColor4f(
-                            (sexyHidden >> 16 & 0xFF) / 255.0F,
-                            (sexyHidden >> 8 & 0xFF) / 255.0F,
-                            (sexyHidden & 0xFF) / 255.0F,
-                            255f);
-                    modelchest.renderAll();
-                    GlStateManager.enableDepth();
-                    sexyHidden = chestESP.getVisible().getAwtColor().getRGB();
-                    GL11.glColor4f(
-                            (sexyHidden >> 16 & 0xFF) / 255.0F,
-                            (sexyHidden >> 8 & 0xFF) / 255.0F,
-                            (sexyHidden & 0xFF) / 255.0F,
-                            255f);
-                    modelchest.renderAll();
-
-                    GL11.glEnable(GL_LIGHTING);
-                    GL11.glDisable(GL_BLEND);
-                    GL11.glEnable(GL_TEXTURE_2D);
-                    GL11.glPopMatrix();
+                    GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+                    try {
+                        GL11.glDisable(GL_TEXTURE_2D);
+                        GL11.glEnable(GL_BLEND);
+                        GL11.glDisable(GL_LIGHTING);
+                        GL11.glEnable(GL_STENCIL_TEST);
+                        GL11.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                        GlStateManager.disableDepth();
+                        float[] hexColor = chestESP.getColorForTileEntity();
+                        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 240.0f);
+                        GL11.glColor4f(
+                                (sexyHidden >> 16 & 0xFF) / 255.0F,
+                                (sexyHidden >> 8 & 0xFF) / 255.0F,
+                                (sexyHidden & 0xFF) / 255.0F,
+                                255f);
+                        modelchest.renderAll();
+                        GlStateManager.enableDepth();
+                        sexyHidden = chestESP.getVisible().getAwtColor().getRGB();
+                        GL11.glColor4f(
+                                (sexyHidden >> 16 & 0xFF) / 255.0F,
+                                (sexyHidden >> 8 & 0xFF) / 255.0F,
+                                (sexyHidden & 0xFF) / 255.0F,
+                                255f);
+                        modelchest.renderAll();
+                    } finally {
+                        if (depthEnabled) {
+                            GlStateManager.enableDepth();
+                        } else {
+                            GlStateManager.disableDepth();
+                        }
+                        GL11.glPopAttrib();
+                        GL11.glPopMatrix();
+                    }
                 } else if(chestESP.getMode().equals("Box")){
                     GlStateManager.disableDepth();
                     modelchest.renderAll();

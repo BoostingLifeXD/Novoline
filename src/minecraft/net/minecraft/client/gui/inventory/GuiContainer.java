@@ -129,7 +129,11 @@ public abstract class GuiContainer extends GuiScreen {
      */
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         RenderScreenEvent screen = new RenderScreenEvent();
-        EventManager.call(screen);
+        try {
+            EventManager.call(screen);
+        } catch (RuntimeException ignored) {
+            // Keep a dispatcher failure from aborting the container render.
+        }
         if (screen.isCancelled()) return;
 
         this.drawDefaultBackground();
