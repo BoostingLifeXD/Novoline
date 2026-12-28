@@ -32,13 +32,12 @@ public final class WaypointCommand extends NovoCommand {
 
     @Override
     public void process(String[] args) {
-        final Waypoints module = Novoline.getInstance().getModuleManager().getModule(Waypoints.class);
-
-        if (args.length == 0) {
+        if (args == null || args.length == 0 || args[0] == null) {
             sendHelp();
             return;
         }
 
+        final Waypoints module = Novoline.getInstance().getModuleManager().getModule(Waypoints.class);
         final String action = args[0];
 
         switch (action.toLowerCase(Locale.ROOT)) {

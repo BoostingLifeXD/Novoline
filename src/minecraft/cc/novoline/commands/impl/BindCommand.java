@@ -50,7 +50,7 @@ public final class BindCommand extends NovoCommand {
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args.length != 2) {
+        if (args == null || args.length != 2 || args[0] == null || args[1] == null) {
             sendHelp();
             return;
         }

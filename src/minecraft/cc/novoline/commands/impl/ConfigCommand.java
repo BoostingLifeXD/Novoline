@@ -36,7 +36,7 @@ public final class ConfigCommand extends NovoCommand {
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args.length < 1) {
+        if (args == null || args.length < 1 || args[0] == null) {
             sendHelp( // @off
                     "Configs help:", ".config",
                     usage("list", "shows all configs"),
@@ -182,6 +182,11 @@ public final class ConfigCommand extends NovoCommand {
     private static boolean isValidConfigName(ConfigManager configManager, String name) {
         if (name == null || name.trim().isEmpty()) {
             Novoline.getInstance().getNotificationManager().pop("Name may not be blank!", 2_000, ERROR);
+            return false;
+        }
+
+        if (name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) {
+            Novoline.getInstance().getNotificationManager().pop("Config name may not contain paths!", 2_000, ERROR);
             return false;
         }
 
