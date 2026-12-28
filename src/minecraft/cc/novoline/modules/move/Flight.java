@@ -16,16 +16,12 @@ import cc.novoline.utils.Servers;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
-import net.minecraft.network.Packet;
 import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
 import net.minecraft.network.play.client.C09PacketHeldItemChange;
 import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.potion.Potion;
 import org.checkerframework.checker.nullness.qual.NonNull;
-
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import static cc.novoline.yuxiangll.MinecraftInstance.mc;
 
@@ -39,15 +35,9 @@ public class Flight extends AbstractModule {
     private double ncpMoveSpeed;
 
     private boolean wait;
-    private int key;
-    private short id;
-    private List<Packet> listPosition = new CopyOnWriteArrayList();
-    private List<Packet> listPing = new CopyOnWriteArrayList();
     @Property("Fly-mode")
     private final StringProperty fly_mode = PropertyFactory.createString("Karhu").acceptableValues("Karhu", "Vanilla", "Damage");
 
-    @Property("dmg-mode")
-    private final StringProperty dmg_mode = PropertyFactory.createString("Normal").acceptableValues("Fast", "Normal");
     @Property("speed")
     private final DoubleProperty speed = PropertyFactory.createDouble(2.5D).maximum(9.0D).minimum(1.0D);
     @Property("viewbobbing")
@@ -67,7 +57,6 @@ public class Flight extends AbstractModule {
 
     public Flight(@NonNull ModuleManager novoline) {
         super(novoline, EnumModuleType.MOVEMENT, "Flight", "Flight");
-        //   Manager.put(new Setting("FLY_DMG_MODE", "Damage", SettingType.COMBOBOX, this, dmg_mode));
         Manager.put(new Setting("Fly_Mode","Mode",SettingType.COMBOBOX,this,fly_mode));
         Manager.put(new Setting("FLY_SPEED", "Speed", SettingType.SLIDER, this, speed, 0.1,()->fly_mode.get().equals("Vanilla")));
         Manager.put(new Setting("FLY_VB", "Viewbobbing", SettingType.SLIDER, this, view_bobbing, 5.0F));
@@ -203,13 +192,6 @@ public class Flight extends AbstractModule {
         setSuffix(fly_mode.get());
     }
 
-    private int getPacketsSize() {
-        int jumps = mc.player.isPotionActive(Potion.jump) ? mc.player.getActivePotionEffect(Potion.jump).getAmplifier() + 1 : 0;
-        int hypixel = ServerUtils.serverIs(Servers.UHC) || ServerUtils.serverIs(Servers.SG) || ServerUtils.serverIs(Servers.MW) ? 1 : 0;
-        double fallHeight = 3 + jumps + hypixel, amp = 0.125;
-
-        return (int) (fallHeight / amp) * 2 + 2;
-    }
     @EventTarget
     public void onStrafe(StrafeEvent event){
         if (fly_mode.get().equals("Karhu")){
@@ -252,7 +234,6 @@ public class Flight extends AbstractModule {
                     mc.player.motionZ = 0;
 
                     toggle();
-                    //getParent().toggle();
                 }
             }
         }else if (fly_mode.get().equals("Damage")){

@@ -15,7 +15,6 @@ import cc.novoline.utils.Timer;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockSnow;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.Slot;
@@ -113,11 +112,8 @@ public final class Scaffold extends AbstractModule {
     private float prevPitch;
     private float targetYaw;
     private float targetPitch;
-    private float moveYaw;
     private float upFacePitch;
     private float sideFacePitch;
-
-    private int rotationTick;
 
     public Scaffold(@NotNull ModuleManager moduleManager) {
         super(moduleManager, "Scaffold", "Scaffold", Keyboard.KEY_NONE, EnumModuleType.MOVEMENT,
@@ -181,11 +177,6 @@ public final class Scaffold extends AbstractModule {
     }
 
     /* helpers */
-
-    private boolean moving() {
-        return mc.player.movementInput().getMoveForward() != 0.0F
-                || mc.player.movementInput().getMoveStrafe() != 0.0F;
-    }
 
     private boolean isEnabled2() {
         return mc.player.isMoving() && mc.player.movementInput().jump();
@@ -446,10 +437,6 @@ public final class Scaffold extends AbstractModule {
             if (mc.player.serverSprintState) {
                 sendPacket(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.STOP_SPRINTING));
                 mc.player.serverSprintState = false;
-            }
-
-            if (mc.player.onGround || !isEnabled2()) {
-                this.moveYaw = mc.player.getMoveYaw();
             }
 
             if (isEnabled2() || isEnabled3()) {
@@ -729,7 +716,6 @@ public final class Scaffold extends AbstractModule {
         this.pitch = mc.player != null ? mc.player.rotationPitch : 0.0F;
         this.prevYaw = this.yaw;
         this.prevPitch = this.pitch;
-        this.rotationTick = 3;
         this.pendingPackets.clear();
         this.timer.reset();
 
@@ -737,7 +723,6 @@ public final class Scaffold extends AbstractModule {
             if (countBlocks() > 0) {
                 checkModule(Speed.class, LongJump.class, Flight.class);
             }
-            this.moveYaw = mc.player.getMoveYaw();
             this.startY = MathHelper.floor_double(mc.player.posY);
             this.sideFacePitch = (float) ThreadLocalRandom.current().nextDouble(74.0D, 78.0D);
             this.upFacePitch = (float) ThreadLocalRandom.current().nextDouble(88.0D, 90.0D);

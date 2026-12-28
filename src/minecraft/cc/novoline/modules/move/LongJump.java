@@ -16,7 +16,6 @@ import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exploits.Disabler;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.init.Items;
-import net.minecraft.network.Packet;
 import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.client.C03PacketPlayer.C06PacketPlayerPosLook;
 import net.minecraft.network.play.client.C07PacketPlayerDigging;
@@ -31,9 +30,6 @@ import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.opengl.GL11;
-
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 public class LongJump extends AbstractModule {
 
@@ -91,17 +87,15 @@ public class LongJump extends AbstractModule {
 
     /* BowJump state */
 
-    private int tick, stage;
+    private int tick;
     private boolean shouldBoost, wait;
     private double lastDist, baseSpeed, moveSpeed;
-    private List<Packet> packetList = new CopyOnWriteArrayList();
 
     /* Hypixel (OpenNovoline) state */
 
     private boolean launched;
     private float jumpYaw;
     private int boostJumps;
-    private boolean flag2;
     private double startY;
     private boolean falling;
     private int velocityCountdown;
@@ -148,7 +142,6 @@ public class LongJump extends AbstractModule {
     @Override
     public void onEnable() {
         tick = 0;
-        stage = 0;
         shouldBoost = false;
         wait = false;
         lastDist = 0;
@@ -175,7 +168,6 @@ public class LongJump extends AbstractModule {
                 this.velocityCountdown = 0;
                 this.boostJumps = 0;
                 this.launched = false;
-                this.flag2 = false;
                 this.falling = false;
                 this.readyToLaunch = false;
                 this.boostJumpsDone = true;
@@ -312,7 +304,6 @@ public class LongJump extends AbstractModule {
 
         if (mc.player.hurtResistantTime == 19) {
             wait = false;
-            stage = 1;
         }
     }
 
@@ -684,8 +675,6 @@ public class LongJump extends AbstractModule {
             return;
         }
 
-        double baseAmplifier = mc.player.isPotionActive(Potion.moveSpeed) ? mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() == 1 ? 1.86 : 1.34 : 1.34;
-        double jumpAmplifier = mc.player.isPotionActive(Potion.moveSpeed) ? mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() == 1 ? 1.69 : 2.35 : 2.2;
         if (wait) {
             event.setMoveSpeed(0);
         } else if (mc.player.isMoving()) {
@@ -698,7 +687,6 @@ public class LongJump extends AbstractModule {
                     moveSpeed = mc.player.getBySprinting() * 2;
                 }
             } else {
-                //print(mc.player.motionY);
                 if(mc.player.motionY == 0.03196443960654492){
                     mc.player.motionY = -0.13;
                 }

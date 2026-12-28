@@ -14,8 +14,6 @@ import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.exploits.Damage;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.client.settings.KeyBinding;
-import net.minecraft.network.play.server.S08PacketPlayerPosLook;
-import net.minecraft.network.play.server.S27PacketExplosion;
 import org.lwjgl.input.Keyboard;
 
 public final class LegitSpeed extends AbstractModule {
@@ -35,10 +33,7 @@ public final class LegitSpeed extends AbstractModule {
     }
 
     public void onTick(TickUpdateEvent event) {
-        //if (mc.player != null && mc.world != null && mc.inGameHasFocus) {
-            KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), true);
-        //}
-
+        KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), true);
     }
 
 

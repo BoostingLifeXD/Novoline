@@ -78,7 +78,7 @@ public final class FBFly extends AbstractModule {
 
     /* state */
     private int oldSlot = -1, rotTicks, enabledTicks, ticks, delayTicks, swapDelayTicks;
-    private boolean started, swaped, slotSpoofed, s27, s12, start, done, fireballFound;
+    private boolean started, swaped, slotSpoofed, s27, s12, start;
     private int percentDisplay;
 
     public FBFly(@NonNull ModuleManager moduleManager) {
@@ -112,9 +112,7 @@ public final class FBFly extends AbstractModule {
         s27 = false;
         s12 = false;
         start = false;
-        done = false;
         percentDisplay = 0;
-        fireballFound = false;
         if (mc.player == null || !mc.player.onGround) {
             toggle();
             return;
@@ -140,7 +138,6 @@ public final class FBFly extends AbstractModule {
         percentDisplay = 0;
         started = false;
         start = false;
-        done = false;
         s27 = false;
         s12 = false;
         swaped = false;
@@ -223,7 +220,6 @@ public final class FBFly extends AbstractModule {
                     }
                     delayTicks = 1;
                     found = true;
-                    fireballFound = true;
                     break;
                 }
             }
@@ -300,7 +296,6 @@ public final class FBFly extends AbstractModule {
             if (ticks >= 1 && ticks <= 28) {
                 mc.player.motionY = 0.85D - ticks * 0.016D;
             } else if (ticks >= 35) {
-                done = true;
                 start = false;
             }
         }
@@ -345,7 +340,6 @@ public final class FBFly extends AbstractModule {
         } else if (t < 30) {
             mc.player.motionY = dyn(t, 0.1D);
         } else if (t >= 35) {
-            done = true;
             start = false;
         }
     }

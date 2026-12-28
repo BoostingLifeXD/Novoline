@@ -13,7 +13,6 @@ import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.ListProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
-import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -143,15 +142,6 @@ public final class NoSlow extends AbstractModule {
     public void onTick(TickUpdateEvent event) {
         setSuffix(this.mode.get());
     }
-
-    /*@EventTarget
-    public void onSetting(SettingEvent event) {
-        if (event.getSettingName().equals("NS_MODE") && !this.mode.get().equals("Hypixel")) {
-            novoline.getNotificationManager().pop(getDisplayName(),
-                    "Mode was set to HYPIXEL due to unstable " + this.mode.get() + " bypass", 3500, NotificationType.WARNING);
-            this.mode.set("Hypixel");
-        }
-    }*/
 
     @EventTarget
     public void onPacket(PacketEvent event) {

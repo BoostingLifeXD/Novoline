@@ -10,7 +10,6 @@ import cc.novoline.modules.exploits.Phase;
 import cc.novoline.modules.exploits.Teleport;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.init.Items;
-import net.minecraft.network.Packet;
 import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.client.C03PacketPlayer.C06PacketPlayerPosLook;
 import net.minecraft.network.play.client.C07PacketPlayerDigging;
@@ -22,27 +21,16 @@ import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-
 public class Freeze extends AbstractModule {
-
-/*    @Property("speed")
-    private DoubleProperty speed = PropertyFactory.createDouble(5.0).minimum(2.0).maximum(6.0);
-    @Property("jump-boost")
-    private IntProperty jump_boost = PropertyFactory.createInt(2).minimum(0).maximum(4);*/
 
     public Freeze(@NotNull ModuleManager novoline) {
         super(novoline, EnumModuleType.MOVEMENT, "Freeze", "Freeze");
-/*        Manager.put(new Setting("LJ_SPEED", "Speed", SettingType.SLIDER, this, speed, 0.2));
-        Manager.put(new Setting("LJ_JUMP_BOOST", "Jump Boost", SettingType.SLIDER, this, jump_boost, 1));*/
     }
 
-    private int tick, stage;
+    private int tick;
     private boolean shouldBoost, wait;
     private int originalSlot = -1;
     private double lastDist, baseSpeed, moveSpeed;
-    private List<Packet> packetList = new CopyOnWriteArrayList();
 
     private int bowSlot() {
         return mc.player.getSlotByItem(Items.bow);
@@ -55,11 +43,6 @@ public class Freeze extends AbstractModule {
             return;
         }
 
-        //if (bowSlot() == -1 || !mc.player.inventory.hasItem(Items.arrow)) {
-        //    novoline.getNotificationManager().pop(getDisplayName(), "You need bow in your hotbar and arrows", NotificationType.WARNING);
-        //    toggle();
-        //    return;
-        //}
         novoline.getNotificationManager().pop(getDisplayName(), "Enabled Freeze", NotificationType.SUCCESS);
         wait = true;
         setSuffix("");
@@ -73,7 +56,6 @@ public class Freeze extends AbstractModule {
         }
         originalSlot = -1;
         tick = 0;
-        stage = 0;
         wait = false;
         shouldBoost = false;
         lastDist = 0;
@@ -102,7 +84,6 @@ public class Freeze extends AbstractModule {
 
         if (mc.player.hurtResistantTime == 19) {
             wait = true;
-            stage = 1;
         }
     }
 
@@ -163,8 +144,6 @@ public class Freeze extends AbstractModule {
             return;
         }
 
-        double baseAmplifier = mc.player.isPotionActive(Potion.moveSpeed) ? mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() == 1 ? 1.86 : 1.34 : 1.34;
-        double jumpAmplifier = mc.player.isPotionActive(Potion.moveSpeed) ? mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() == 1 ? 1.69 : 2.35 : 2.2;
         if (wait) {
             event.setMoveSpeed(0);
         } else if (mc.player.isMoving()) {
