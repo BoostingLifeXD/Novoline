@@ -4,6 +4,8 @@ import cc.novoline.Novoline;
 import org.apache.commons.io.IOUtils;
 import org.lwjgl.opengl.*;
 
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
@@ -17,13 +19,11 @@ public abstract class Shader {
         int vertexShaderID, fragmentShaderID;
 
         try {
-            final InputStream vertexStream = getClass().getResourceAsStream("/assets/minecraft/liquidbounce/shader/vertex.vert");
-            vertexShaderID = createShader(IOUtils.toString(vertexStream), ARBVertexShader.GL_VERTEX_SHADER_ARB);
-            IOUtils.closeQuietly(vertexStream);
+            final String vertexPath = "/assets/minecraft/liquidbounce/shader/vertex.vert";
+            vertexShaderID = createShader(readResource(vertexPath), ARBVertexShader.GL_VERTEX_SHADER_ARB);
 
-            final InputStream fragmentStream = getClass().getResourceAsStream("/assets/minecraft/liquidbounce/shader/fragment/" + fragmentShader);
-            fragmentShaderID = createShader(IOUtils.toString(fragmentStream), ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
-            IOUtils.closeQuietly(fragmentStream);
+            final String fragmentPath = "/assets/minecraft/liquidbounce/shader/fragment/" + fragmentShader;
+            fragmentShaderID = createShader(readResource(fragmentPath), ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
         }catch(final Exception e) {
             e.printStackTrace();
             return;
@@ -44,6 +44,16 @@ public abstract class Shader {
         ARBShaderObjects.glValidateProgramARB(program);
 
         Novoline.getLogger().info("[Shader] Successfully loaded: " + fragmentShader);
+    }
+
+    private String readResource(String path) throws IOException {
+        try (InputStream inputStream = getClass().getResourceAsStream(path)) {
+            if (inputStream == null) {
+                throw new FileNotFoundException("Shader resource not found: " + path);
+            }
+
+            return IOUtils.toString(inputStream);
+        }
     }
 
     public void startShader() {
