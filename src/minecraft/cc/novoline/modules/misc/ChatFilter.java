@@ -27,14 +27,40 @@ ChatFilter extends AbstractModule {
             if (event.getPacket() instanceof C01PacketChatMessage) {
                 final C01PacketChatMessage packet = (C01PacketChatMessage) event.getPacket();
                 final String message = packet.getMessage();
-                final String[] split = message.split(" ");
-                final String command = split[0];
+                if (message == null || message.isEmpty()) {
+                    return;
+                }
+
+                final int commandEnd = message.indexOf(' ');
+                final String command = commandEnd < 0 ? message : message.substring(0, commandEnd);
 
                 if (message.startsWith("/") && Stream.of("/r", "/shout", "/msg", "/m", "/tell", "/whisper", "/w", "/ac", "/pc", "/gc").anyMatch(command::equalsIgnoreCase)) {
                     if (Stream.of("/r", "/shout", "/ac", "/pc", "/gc").anyMatch(command::equalsIgnoreCase)) {
-                        packet.setMessage(split[0] + " " + encrypt(String.join(" ", Arrays.copyOfRange(split, 1, split.length))));
-                    } else if (split.length > 1) {
-                        packet.setMessage(split[0] + " " + split[1] + " " + encrypt(String.join(" ", Arrays.copyOfRange(split, 2, split.length))));
+                        final String[] split = message.split(" ");
+                        if (split.length > 1) {
+                            packet.setMessage(command + " " + encrypt(String.join(" ", Arrays.copyOfRange(split, 1, split.length))));
+                        }
+                    } else if (commandEnd >= 0) {
+                        int targetStart = commandEnd + 1;
+                        while (targetStart < message.length() && message.charAt(targetStart) == ' ') {
+                            targetStart++;
+                        }
+
+                        if (targetStart < message.length()) {
+                            final int targetEnd = message.indexOf(' ', targetStart);
+                            if (targetEnd > targetStart) {
+                                final int bodyStart = targetEnd + 1;
+                                int bodyEnd = message.length();
+                                while (bodyEnd > bodyStart && message.charAt(bodyEnd - 1) == ' ') {
+                                    bodyEnd--;
+                                }
+
+                                if (bodyStart < bodyEnd) {
+                                    packet.setMessage(command + " " + message.substring(targetStart, targetEnd) + " "
+                                            + encrypt(message.substring(bodyStart, bodyEnd)));
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -46,7 +72,7 @@ ChatFilter extends AbstractModule {
         }
     }
 
-    private String encrypt(String string) {
+    static String encrypt(String string) {
         StringBuilder msg = new StringBuilder();
         char[] chars = string.toCharArray();
 
