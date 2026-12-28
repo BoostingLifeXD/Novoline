@@ -82,41 +82,49 @@ public class Flight extends AbstractModule {
     @Override
     public void onDisable() {
 
-        getModule(Disabler.class).getTimer().reset();
+        final Disabler disabler = getModule(Disabler.class);
+        if (disabler != null) {
+            disabler.getTimer().reset();
+        }
 
-        if (fly_mode.get().equals("Karhu")){
-            mc.player.motionX = 0;
-            mc.player.motionZ = 0;
-        }else if (fly_mode.get().equals("Vanilla")){
-            if (tick > 0) {
+        if (mc.player != null) {
+            if (fly_mode.get().equals("Karhu")) {
+                mc.player.motionX = 0;
+                mc.player.motionZ = 0;
+            } else if (fly_mode.get().equals("Vanilla") && tick > 0) {
                 mc.player.motionX = 0;
                 mc.player.motionZ = 0;
                 mc.player.motionY = -0.41999998688698;
-                mc.timer.timerSpeed = 1.0F;
+            } else if (fly_mode.get().equals("Damage")) {
+                mc.player.motionX = 0;
+                mc.player.motionZ = 0;
             }
-            wait = false;
-            tick = 0;
-
-        }else if (fly_mode.get().equals("Damage")){
-            mc.player.motionX = 0;
-            mc.player.motionZ = 0;
-            mc.timer.timerSpeed = 1.0F;
-            ncpDamaged = false;
-            ncpMoveSpeed = 0;
         }
+        wait = false;
+        tick = 0;
+        ticks = 0;
+        ncpDamaged = false;
+        ncpMoveSpeed = 0;
     }
 
 
     @Override
     public void onEnable() {
+        if (mc.player == null) {
+            toggle();
+            return;
+        }
+
         checkModule(Speed.class, Scaffold.class);
         setSuffix(fly_mode.get());
         novoline.getNotificationManager().pop("Enabled Flight.", NotificationType.SUCCESS);
         if (fly_mode.get().equals("Vanilla")) {
-            if (mc.player.onGround && pearl.get() && pearlSlot() != -1) {
-                wait = true;
-                throwPearl();
-                mc.player.motionY = mc.player.getBaseMotionY();
+            final int slot = pearlSlot();
+            if (mc.player.onGround && pearl.get() && slot != -1) {
+                if (throwPearl(slot)) {
+                    wait = true;
+                    mc.player.motionY = mc.player.getBaseMotionY();
+                }
             }
         }else if (fly_mode.get().equals("Karhu")){
             ticks = 0;
@@ -130,6 +138,10 @@ public class Flight extends AbstractModule {
     }
 
     public int pearlSlot() {
+        if (mc.player == null) {
+            return -1;
+        }
+
         for (int i = 0; i < 9; i++) {
             ItemStack stack = mc.player.inventory.getStackInSlot(i);
 
@@ -142,18 +154,28 @@ public class Flight extends AbstractModule {
         return -1;
     }
 
-    private void throwPearl() {
-        sendPacketNoEvent(new C09PacketHeldItemChange(pearlSlot()));
+    private boolean throwPearl(int pearlSlot) {
+        if (mc.player == null || pearlSlot < 0 || pearlSlot >= 9) {
+            return false;
+        }
+
+        final ItemStack pearlStack = mc.player.inventory.getStackInSlot(pearlSlot);
+        if (pearlStack == null) {
+            return false;
+        }
+
+        sendPacketNoEvent(new C09PacketHeldItemChange(pearlSlot));
         sendPacketNoEvent(new C03PacketPlayer.C05PacketPlayerLook(mc.player.rotationYaw, 90, mc.player.onGround));
-        sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.getHeldItem()));
+        sendPacketNoEvent(new C08PacketPlayerBlockPlacement(pearlStack));
         sendPacketNoEvent(new C03PacketPlayer.C05PacketPlayerLook(mc.player.rotationYaw, mc.player.rotationPitch, mc.player.onGround));
         sendPacketNoEvent(new C09PacketHeldItemChange(mc.player.inventory.currentItem));
+        return true;
     }
 
     @EventTarget
     public void onPacket(PacketEvent event) {
         if (fly_mode.get().equals("Vanilla")) {
-            if (event.getState().equals(PacketEvent.State.INCOMING)) {
+            if (event.getState() == PacketEvent.State.INCOMING) {
                 if (event.getPacket() instanceof S08PacketPlayerPosLook) {
                     if (wait) {
                         wait = false;
@@ -168,6 +190,10 @@ public class Flight extends AbstractModule {
 
     @EventTarget
     public void onTick(TickUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (fly_mode.get().equals("Vanilla")) {
             if (!wait && mc.player.isMoving()) {
                 tick++;
@@ -195,17 +221,19 @@ public class Flight extends AbstractModule {
 
     @EventTarget
     public void onPre(MotionUpdateEvent event) {
-        if (fly_mode.get().equals("Vanilla")) {
-            if (event.getState() == MotionUpdateEvent.State.PRE) {
-                mc.player.cameraYaw = view_bobbing.get() / 1000.0F;
+        if (mc.player == null || event.getState() != MotionUpdateEvent.State.PRE) {
+            return;
+        }
 
-                if (mc.player.movementInput().jump()) {
-                    mc.player.motionY = 1.8;
-                } else if (mc.player.movementInput().sneak()) {
-                    mc.player.motionY = -1.8;
-                } else if (!mc.player.onGround) {
-                    mc.player.motionY = 0.0;
-                }
+        if (fly_mode.get().equals("Vanilla")) {
+            mc.player.cameraYaw = view_bobbing.get() / 1000.0F;
+
+            if (mc.player.movementInput().jump()) {
+                mc.player.motionY = 1.8;
+            } else if (mc.player.movementInput().sneak()) {
+                mc.player.motionY = -1.8;
+            } else if (!mc.player.onGround) {
+                mc.player.motionY = 0.0;
             }
         }else if (fly_mode.get().equals("Karhu")){
             final float speed = 1;
@@ -268,7 +296,6 @@ public class Flight extends AbstractModule {
         ncpMoveSpeed = Math.max(baseSpeed, ncpMoveSpeed);
 
         if (event.getState() == MotionUpdateEvent.State.PRE) {
-            mc.timer.timerSpeed = 1.0F;
             if (mc.player.isMoving()) {
                 ncpSetSpeed(ncpMoveSpeed);
             }
@@ -279,6 +306,10 @@ public class Flight extends AbstractModule {
 
     @EventTarget
     public void onMove(MoveEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (fly_mode.get().equals("Vanilla")) {
             event.setMoveSpeed(wait ? 0 : speed.get());
         } else if (fly_mode.get().equals("Damage")) {

@@ -44,6 +44,10 @@ public final class LegitSpeed extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (mc.player.isMoving()) {
             if (mc.player.onGround) {
                 KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), true);
@@ -61,7 +65,11 @@ public final class LegitSpeed extends AbstractModule {
     }
     @Override
     public void onDisable() {
-        mc.timer.timerSpeed = 1.0F;
+        final int jumpKeyCode = mc.gameSettings.keyBindJump.getKeyCode();
+        final boolean physicallyDown = jumpKeyCode < 0
+                ? org.lwjgl.input.Mouse.isButtonDown(jumpKeyCode + 100)
+                : jumpKeyCode > 0 && org.lwjgl.input.Keyboard.isKeyDown(jumpKeyCode);
+        KeyBinding.setKeyBindState(jumpKeyCode, physicallyDown);
         novoline.getNotificationManager().pop("Disabled LegitSpeed.", NotificationType.ERROR);
     }
 }

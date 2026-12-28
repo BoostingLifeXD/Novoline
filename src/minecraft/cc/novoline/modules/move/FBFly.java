@@ -78,7 +78,7 @@ public final class FBFly extends AbstractModule {
 
     /* state */
     private int oldSlot = -1, rotTicks, enabledTicks, ticks, delayTicks, swapDelayTicks;
-    private boolean started, swaped, s27, s12, start, done, fireballFound;
+    private boolean started, swaped, slotSpoofed, s27, s12, start, done, fireballFound;
     private int percentDisplay;
 
     public FBFly(@NonNull ModuleManager moduleManager) {
@@ -100,6 +100,20 @@ public final class FBFly extends AbstractModule {
 
     @Override
     public void onEnable() {
+        oldSlot = -1;
+        rotTicks = 0;
+        enabledTicks = 0;
+        ticks = 0;
+        delayTicks = 0;
+        swapDelayTicks = 0;
+        started = false;
+        swaped = false;
+        slotSpoofed = false;
+        s27 = false;
+        s12 = false;
+        start = false;
+        done = false;
+        percentDisplay = 0;
         fireballFound = false;
         if (mc.player == null || !mc.player.onGround) {
             toggle();
@@ -114,6 +128,13 @@ public final class FBFly extends AbstractModule {
 
     @Override
     public void onDisable() {
+        if (oldSlot >= 0 && oldSlot < 9 && mc.player != null) {
+            if (slotSpoofed) {
+                sendPacketNoEvent(new C09PacketHeldItemChange(oldSlot));
+            } else {
+                mc.player.inventory.currentItem = oldSlot;
+            }
+        }
         enabledTicks = 0;
         ticks = 0;
         percentDisplay = 0;
@@ -123,6 +144,7 @@ public final class FBFly extends AbstractModule {
         s27 = false;
         s12 = false;
         swaped = false;
+        slotSpoofed = false;
         delayTicks = 0;
         swapDelayTicks = 0;
         oldSlot = -1;
@@ -190,7 +212,8 @@ public final class FBFly extends AbstractModule {
                 final ItemStack item = mc.player.inventory.getStackInSlot(i);
                 if (item != null && item.getItem() == Items.fire_charge) {
                     oldSlot = mc.player.inventory.currentItem;
-                    if (spoofItem.get()) {
+                    slotSpoofed = spoofItem.get();
+                    if (slotSpoofed) {
                         sendPacketNoEvent(new C09PacketHeldItemChange(i));
                     } else {
                         mc.player.inventory.currentItem = i;
@@ -224,12 +247,14 @@ public final class FBFly extends AbstractModule {
         if (swaped) {
             if (++swapDelayTicks >= swapDelay) {
                 if (oldSlot >= 0 && oldSlot <= 8) {
-                    if (spoofItem.get()) {
+                    if (slotSpoofed) {
                         sendPacketNoEvent(new C09PacketHeldItemChange(oldSlot));
                     } else {
                         mc.player.inventory.currentItem = oldSlot;
                     }
                 }
+                oldSlot = -1;
+                slotSpoofed = false;
                 swaped = false;
                 swapDelayTicks = 0;
             }

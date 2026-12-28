@@ -52,10 +52,10 @@ public final class KeepSprint extends AbstractModule {
         if (mc.player == null) {
             return false;
         }
-        if (groundOnly.get() && !mc.player.onGround) {
+        if (Boolean.TRUE.equals(groundOnly.get()) && !mc.player.onGround) {
             return false;
         }
-        if (reachOnly.get()) {
+        if (Boolean.TRUE.equals(reachOnly.get())) {
             if (mc.objectMouseOver == null || mc.objectMouseOver.hitVec == null) {
                 return false;
             }
@@ -73,7 +73,10 @@ public final class KeepSprint extends AbstractModule {
      * OpenMyau scales it to {@code 0.6 + 0.4 * (1 - slowdown / 100)}.
      */
     public double getSpeedMultiplier() {
-        return 0.6D + 0.4D * (1.0D - slowdown.get() / 100.0D);
+        final Integer configuredSlowdown = slowdown.get();
+        final int percentage = configuredSlowdown == null
+                ? 0 : Math.max(0, Math.min(100, configuredSlowdown));
+        return 0.6D + 0.4D * (1.0D - percentage / 100.0D);
     }
 
 }

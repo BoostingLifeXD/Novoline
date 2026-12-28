@@ -10,18 +10,36 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 
 public class FastSneak extends AbstractModule {
 
+    private boolean stoppedSneaking;
+
     public FastSneak(@NonNull ModuleManager novoline) {
         super(novoline, EnumModuleType.MOVEMENT, "FastSneak", "Fast Sneak");
     }
 
     @EventTarget
     public void onPre(MotionUpdateEvent event) {
-        if (mc.player.movementInput().sneak() && mc.player.isMoving()) {
-            if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-                sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.STOP_SNEAKING));
-            } else {
-                sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.START_SNEAKING));
-            }
+        if (mc.player == null || event.getState() == null
+                || (event.getState() != MotionUpdateEvent.State.PRE
+                && event.getState() != MotionUpdateEvent.State.POST)) {
+            return;
         }
+
+        if (event.getState() == MotionUpdateEvent.State.PRE) {
+            if (!stoppedSneaking && mc.player.movementInput().sneak() && mc.player.isMoving()) {
+                sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.STOP_SNEAKING));
+                stoppedSneaking = true;
+            }
+        } else if (stoppedSneaking) {
+            sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.START_SNEAKING));
+            stoppedSneaking = false;
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        if (stoppedSneaking && mc.player != null) {
+            sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.START_SNEAKING));
+        }
+        stoppedSneaking = false;
     }
 }
