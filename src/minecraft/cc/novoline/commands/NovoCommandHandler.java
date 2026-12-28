@@ -3,7 +3,16 @@ package cc.novoline.commands;
 import cc.novoline.Novoline;
 import cc.novoline.commands.impl.*;
 import net.minecraft.command.CommandHandler;
+import net.minecraft.command.ICommand;
+import net.minecraft.command.ICommandSender;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.EnumChatFormatting;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * @author xDelsy
@@ -34,5 +43,52 @@ public class NovoCommandHandler extends CommandHandler {
 		registerCommand(new RenameCommand(novoline));
 
 		registerCommand(new TestCommand(novoline));
+	}
+
+	@Override
+	public int executeCommand(ICommandSender sender, String rawCommand) {
+		if (sender == null) {
+			return 0;
+		}
+
+		if (rawCommand == null) {
+			sendHelp(sender);
+			return 0;
+		}
+
+		String command = rawCommand.trim();
+		if (command.startsWith(".")) {
+			command = command.substring(1).trim();
+		}
+
+		if (command.isEmpty()) {
+			sendHelp(sender);
+			return 0;
+		}
+
+		command = command.replaceAll("\\s+", " ");
+		String commandName = command.split(" ", 2)[0];
+		if (!getCommands().containsKey(commandName)) {
+			sendError(sender, "Unknown command: " + commandName + ". Type . to list commands.");
+			return 0;
+		}
+
+		return super.executeCommand(sender, command);
+	}
+
+	private void sendHelp(ICommandSender sender) {
+		List<String> commandNames = new ArrayList<String>();
+		for (ICommand command : getPossibleCommands(sender)) {
+			commandNames.add(command.getCommandName().toLowerCase(Locale.ROOT));
+		}
+		Collections.sort(commandNames);
+
+		sender.addChatMessage(new ChatComponentText("Available commands: ." + String.join(", .", commandNames)));
+	}
+
+	private void sendError(ICommandSender sender, String message) {
+		ChatComponentText component = new ChatComponentText(message);
+		component.getChatStyle().setColor(EnumChatFormatting.RED);
+		sender.addChatMessage(component);
 	}
 }

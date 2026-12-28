@@ -214,14 +214,17 @@ public abstract class NovoCommand extends CommandBase {
 
     @Override
     public final void processCommand(ICommandSender sender, String[] args) throws CommandException {
+        if (args == null) {
+            args = new String[0];
+        }
+
         try {
             process(args);
         } catch (CommandException e) {
-            getLogger().warn(e);
             throw e;
         } catch (Throwable t) {
-            getLogger().warn(t);
-            throw new CommandException("Unexpected error occurred while executing command", t);
+            getLogger().warn("Command " + name + " failed: " + t.getClass().getSimpleName());
+            throw new CommandException("Command ." + name + " failed. Check the arguments and try again.");
         }
     }
 
