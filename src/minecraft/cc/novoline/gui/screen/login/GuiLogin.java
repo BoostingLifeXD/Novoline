@@ -6,6 +6,7 @@ import cc.novoline.gui.button.HydraButton;
 import cc.novoline.gui.screen.login.textbox.UIDField;
 import cc.novoline.utils.RenderUtils;
 import cc.novoline.yuxiangll.BackGround.BackGround;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
@@ -195,6 +196,7 @@ public class GuiLogin extends GuiScreen {
                     protectionStarted = false;
                     falseError = true;
                     loggingIn = false;
+                    button.enabled = true;
                     lastAttemptAt = System.currentTimeMillis();
                     status = "Login failed. Please try again later.";
                 }
@@ -223,11 +225,19 @@ public class GuiLogin extends GuiScreen {
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
         if (nameField.isFocused() && isNameKey(typedChar, keyCode)) {
+            String previous = nameField.getText();
             nameField.textboxKeyTyped(typedChar, keyCode);
+            if (!previous.equals(nameField.getText())) {
+                resetLoginMessage();
+            }
         }
 
         if (field.isFocused() && isUidKey(typedChar, keyCode)) {
+            String previous = field.getText();
             field.textboxKeyTyped(typedChar, keyCode);
+            if (!previous.equals(field.getText())) {
+                resetLoginMessage();
+            }
         }
 
         if (keyCode == 64) {
@@ -271,63 +281,82 @@ public class GuiLogin extends GuiScreen {
     @Override
     protected void actionPerformed(GuiButton button) throws IOException {
         if (button.id == 0) {
-                //关闭按钮，防止多次
+            // 防刷屏：验证中 / 成功后 / 失败冷却中都不再发起新的登录
+            if (loggingIn || authenticated) {
                 button.enabled = false;
+                return;
+            }
 
-                    // 防刷屏：验证中 / 成功后 / 失败冷却中都不再发起新的登录
-                    if (loggingIn || authenticated
-                            || System.currentTimeMillis() - lastAttemptAt < LOGIN_COOLDOWN_MS) {
+            if (System.currentTimeMillis() - lastAttemptAt < LOGIN_COOLDOWN_MS) {
+                button.enabled = true;
+                return;
+            }
+
+            button.enabled = false;
+            resetLoginMessage();
+
+            final String username = nameField.getText().trim();
+            final String uid = field.getText().trim();
+
+            if (username.isEmpty()) {
+                falseError = true;
+                status = "Please enter your username.";
+                button.enabled = true;
+            } else if (uid.isEmpty()) {
+                falseError = true;
+                status = "Please enter your UID.";
+                button.enabled = true;
+            } else {
+                status = "Logging in";
+                loggingIn = true;
+                lastAttemptAt = System.currentTimeMillis();
+
+                // 验证走 HTTP（内网验证服务），放到后台线程避免卡住界面
+                final Thread thread = new Thread(() -> {
+                    boolean valid = false;
+
+                    try {
+                        valid = Novoline.isValidUser(username, uid);
+                    } catch (Exception ignored) {
+                        // Treat an unexpected verification failure like a rejected login.
+                    }
+
+                    final boolean loginValid = valid;
+                    Minecraft.getInstance().addScheduledTask(() -> {
+                        loggingIn = false;
                         button.enabled = true;
-                        return;
-                    }
 
-                    final String username = nameField.getText().trim();
-                    final String uid = field.getText().trim();
+                        if (loginValid) {
+                            Novoline.setLoggedInUser(username, uid);
+                            cc.novoline.auth.UserRoster.refreshNow();
+                            authenticated = true;
+                            protectionStarted = false;
+                            ticks = System.currentTimeMillis();
+                            status = "Logging in";
+                        } else {
+                            falseError = true;
+                            status = "An error occurred while logging in. Contact the admins.";
+                        }
+                    });
+                }, "novoline-auth");
 
-                    if (username.isEmpty()) {
-                        falseError = true;
-                        status = "Please enter your username.";
-                    } else if (uid.isEmpty()) {
-                        falseError = true;
-                        status = "Please enter your UID.";
-                    } else {
-                        status = "Logging in";
-                        loggingIn = true;
-                        lastAttemptAt = System.currentTimeMillis();
+                thread.setDaemon(true);
+                thread.start();
+            }
 
-                        // 验证走 HTTP（内网验证服务），放到后台线程避免卡住界面
-                        new Thread(() -> {
-                            final boolean valid = Novoline.isValidUser(username, uid);
-
-                            mc.addScheduledTask(() -> {
-                                loggingIn = false;
-
-                                if (valid) {
-                                    Novoline.setLoggedInUser(username, uid);
-                                    cc.novoline.auth.UserRoster.refreshNow();
-                                    authenticated = true;
-                                    protectionStarted = false;
-                                    ticks = System.currentTimeMillis();
-                                    status = "Logging in";
-                                } else {
-                                    falseError = true;
-                                    status = "An error occurred while logging in. Contact the admins.";
-                                }
-
-                                button.enabled = true;
-                            });
-                        }, "novoline-auth").start();
-                    }
-
-                    if (!loggingIn) {
-                        button.enabled = true;
-                    }
-
-                    mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("random.orb"), -1F));
-                    return;
+            mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("random.orb"), -1F));
+            return;
         }
 
         super.actionPerformed(button);
+    }
+
+    private void resetLoginMessage() {
+        falseError = false;
+
+        if (!loggingIn && !authenticated) {
+            status = "Idle";
+        }
     }
 
     private int interpolateColor(Color color1, Color color2, float fraction) {
