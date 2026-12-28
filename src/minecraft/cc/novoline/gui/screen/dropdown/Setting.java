@@ -108,13 +108,8 @@ public class Setting {
                 break;
 
             case SELECTBOX:
-                int h = 0;
-
-                for (String value : setting.getSelectBoxProperty().getAcceptableValues()) {
-                    h += 17;
-                }
-
-                h += 2;
+                final List<String> options = setting.getSelectBoxOptions();
+                int h = options.size() * 17 + 2;
 
                 Gui.drawRect(module.tab.getPosX() + 1, y + 3, module.tab.getPosX() + 99, y + 14 + (opened ? h : 0), new Color(0, 0, 0, 50).getRGB());
                 String displayName = setting.getDisplayName() + (opened ? "" : "");
@@ -123,10 +118,10 @@ public class Setting {
                 if (opened) {
                     int yS = y + 17;
 
-                    for (String value : setting.getSelectBoxProperty().getAcceptableValues()) {
-                        int rgb = setting.getSelectBox().contains(value) ? 0xffffffff : new Color(174, 174, 174, 150).getRGB();
+                    for (String value : options) {
+                        int rgb = setting.getSelectBoxProperty().contains(value) ? 0xffffffff : new Color(174, 174, 174, 150).getRGB();
                         SF_18.drawString(value, module.tab.getPosX() + 15, (float) (yS + 6), rgb, true);
-                        SF_26.drawString(".", module.tab.getPosX() + 9, yS, setting.getSelectBox().contains(value) ? 0xffffffff : new Color(174, 174, 174, 150).getRGB());
+                        SF_26.drawString(".", module.tab.getPosX() + 9, yS, rgb);
                         yS += 17;
                     }
                 }
@@ -248,7 +243,7 @@ public class Setting {
 
     public int getHeight() {
         if (setting.getSettingType() == SettingType.SELECTBOX) {
-            return opened ? 17 + setting.getSelectBoxProperty().getAcceptableValues().size() * 17 : 15;
+            return opened ? 17 + setting.getSelectBoxOptions().size() * 17 : 15;
         } else {
             return 15;
         }
@@ -266,24 +261,24 @@ public class Setting {
                     break;
                 case CHECKBOX:
                     if (mouseButton == 0) {
-                        setting.getCheckBoxProperty().invert();
-                        EventManager.call(new SettingEvent(module.getModule(), setting.getName(), setting.getDisplayName(), setting.getCheckBoxProperty()));
+                        setting.toggleCheckBox();
                     }
 
                     break;
                 case COMBOBOX:
                     if (mouseButton == 0) {
-                        setting.setComboBoxValue(setting.getComboBox().getAcceptableValues()
-                                .get(setting.getComboBox().getAcceptableValues()
-                                        .indexOf(setting.getComboBoxValue()) + 1 > setting.getComboBox()
-                                        .getAcceptableValues().size() - 1 ? 0 :
-                                        setting.getComboBox().getAcceptableValues()
-                                                .indexOf(setting.getComboBoxValue()) + 1));
-                        EventManager.call(new SettingEvent(module.getModule(), setting.getName(), setting.getComboBoxProperty()));
+                        final List<String> options = setting.getComboBoxProperty().getAcceptableValues();
+                        if (!options.isEmpty()) {
+                            final int next = (options.indexOf(setting.getComboBoxProperty().get()) + 1) % options.size();
+                            setting.selectComboBoxValue(options.get(next));
+                        }
                     }
                     break;
                 case SELECTBOX:
-                    if (mouseButton == 1 || mouseButton == 0) opened = !opened;
+                    if (mouseButton == 0 || mouseButton == 1) {
+                        opened = !opened;
+                        return;
+                    }
                     break;
                 case SLIDER:
                     if (mouseButton == 0) {
@@ -303,20 +298,14 @@ public class Setting {
         }
 
         if (setting.getSettingType() == SettingType.SELECTBOX) {
-            if (opened && mouseX >= module.tab.getPosX() && mouseX <= module.tab.getPosX() + 90) {
-                final List<String> acceptableValues = setting.getSelectBoxProperty().getAcceptableValues();
+            if (opened && (mouseButton == 0 || mouseButton == 1)
+                    && mouseX >= module.tab.getPosX() && mouseX <= module.tab.getPosX() + 90) {
+                final List<String> acceptableValues = setting.getSelectBoxOptions();
                 for (int i = 0; i < acceptableValues.size(); i++) {
                     final int v = getY() + 17 + i * 17;
-                    if (mouseY >= v && mouseY <= v + 17) {
-                        final String s = acceptableValues.get(i);
-
-                        if (setting.getSelectBoxProperty().contains(s)) {
-                            setting.getSelectBoxProperty().remove(s);
-                        } else {
-                            setting.getSelectBoxProperty().add(s);
-                        }
-
-                        EventManager.call(new SettingEvent(module.getModule(), setting.getName(), setting.getSelectBoxProperty()));
+                    if (mouseY >= v && mouseY < v + 17) {
+                        setting.toggleSelectBoxOption(acceptableValues.get(i));
+                        return;
                     }
                 }
             }
@@ -363,18 +352,6 @@ public class Setting {
         if (state == 0) dragging = false;
     }
 
-    private boolean areHovered(int mouseX, int mouseY) {
-        int yS = getY() + 17;
-
-        if (opened) {
-            for (String value : setting.getSelectBoxProperty().getAcceptableValues()) {
-                yS += 17;
-            }
-        }
-
-        return mouseX <= module.tab.getPosX() && mouseY <= yS && mouseX >= module.tab.getPosX() + 90 && mouseY <= yS + 17;
-    }
-
     public boolean isHovered(int mouseX, int mouseY) {
         int y = getY();
         switch (setting.getSettingType()) {
@@ -388,6 +365,11 @@ public class Setting {
             case BINDABLE:
                 String key = "[" + Keyboard.getKeyName(setting.getKeyBindValue().get().getKey()) + "]";
                 return mouseX >= module.tab.getPosX() + 97.5f - SF_18.stringWidth(key) && mouseX <= module.tab.getPosX() + 97.5f && mouseY >= y + 4 && mouseY <= y + 14;
+            case COMBOBOX:
+            case SELECTBOX:
+                int headerHeight = setting.getSettingType() == SettingType.SELECTBOX && opened ? 17 : 15;
+                return mouseX >= module.tab.getPosX() && mouseX <= module.tab.getPosX() + 90
+                        && mouseY >= y && mouseY < y + headerHeight;
             default:
                 return mouseX >= module.tab.getPosX() && mouseY >= y && mouseX <= module.tab
                         .getPosX() + 90 && mouseY <= y + 17;

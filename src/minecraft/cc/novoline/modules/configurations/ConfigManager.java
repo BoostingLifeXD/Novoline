@@ -7,7 +7,6 @@ import cc.novoline.modules.configurations.holder.CreatingModuleHolder;
 import cc.novoline.modules.configurations.holder.ModuleHolder;
 import cc.novoline.modules.configurations.property.Property;
 import cc.novoline.modules.configurations.property.mapper.PropertyMapperFactory;
-import cc.novoline.modules.exceptions.OutdatedConfigException;
 import cc.novoline.modules.exceptions.ReadConfigException;
 import cc.novoline.modules.serializers.ConfigSerializer;
 import cc.novoline.modules.serializers.ModuleMapSerializer;
@@ -27,6 +26,8 @@ import java.io.BufferedWriter;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,7 +38,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static cc.novoline.Novoline.getLogger;
-import static java.nio.file.Files.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.COPY_ATTRIBUTES;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 
 public final class ConfigManager {
@@ -58,31 +62,14 @@ public final class ConfigManager {
         load(path, disable);
     }
 
-    public void load(@NotNull Path path, boolean disable) throws IOException, ObjectMappingException {
-        if (notExists(path)) {
-            throw new FileNotFoundException("file doesn't exist");
+    public synchronized void load(@NotNull Path path, boolean disable) throws IOException, ObjectMappingException {
+        if (Files.notExists(path)) {
+            throw new FileNotFoundException(path.toString());
         }
 
-        final ConfigurationOptions options = defaultOptions();
-        final HoconConfigurationLoader loader = HoconConfigurationLoader.builder().setDefaultOptions(options).setPath(path).build();
-        final ConfigurationNode node;
-
-        try {
-            node = loader.load(options);
-        } catch (IOException e) {
-            throw new ReadConfigException(e);
-        }
-
-        final ClientConfig value = node.getValue(TypeToken.of(ClientConfig.class));
-
-        if (value == null) {
-            return;
-        }
-
-        if (value.getConfigVersion() != this.configVersion) {
-            throw new OutdatedConfigException();
-        }
-
+        final HoconConfigurationLoader loader = HoconConfigurationLoader.builder()
+                .setDefaultOptions(defaultOptions()).setPath(path).build();
+        final ClientConfig value = ClientConfig.read(readConfig(loader, path), this.configVersion);
         final ModuleArrayMap destModulesMap = this.moduleManager.getModuleManager();
 
         if (disable) {
@@ -91,120 +78,105 @@ public final class ConfigManager {
             }
         }
 
-        CreatingModuleHolder<?> destHolder;
-
+        ObjectMappingException failure = null;
         for (final Map.Entry<String, ModuleHolder<?>> moduleEntry : value.getModules().entrySet()) {
             final String moduleName = moduleEntry.getKey();
             final ModuleHolder<?> srcHolder = moduleEntry.getValue();
+            final CreatingModuleHolder<?> destHolder = (CreatingModuleHolder<?>) destModulesMap.get(moduleName);
 
-            if ((destHolder = (CreatingModuleHolder<?>) destModulesMap.get(moduleName)) != null) {
-                int success = 0, error = 0;
+            if (destHolder == null) continue;
 
-                for (final Map.Entry<String, CreatingModuleHolder.PropertyFieldData> propertyEntry : destHolder.getFields().entrySet()) {
-                    final String propertyName = propertyEntry.getKey();
-                    final CreatingModuleHolder.PropertyFieldData propertyFieldData = propertyEntry.getValue();
-
-                    try {
-                        propertyFieldData.copyValue(srcHolder.getModule(), destHolder.getModule(), disable);
-                        // System.out.println("copied value " + propertyName + " - " + moduleName);
-
-                        success++;
-                    } catch (Throwable t) {
-                        getLogger().warn("An error occurred while updating property: value: " + propertyName + ", module: " + destHolder.getName(), t);
-                        error++;
+            for (final Map.Entry<String, CreatingModuleHolder.PropertyFieldData> property : destHolder.getFields().entrySet()) {
+                try {
+                    property.getValue().copyValue(srcHolder.getModule(), destHolder.getModule(), disable);
+                } catch (IllegalAccessException | RuntimeException e) {
+                    if (failure == null) {
+                        failure = new ObjectMappingException("Could not apply all properties from " + path);
                     }
+                    failure.addSuppressed(new ObjectMappingException(moduleName + "." + property.getKey(), e));
                 }
-
-				/*if(success + error > 0) {
-					getLogger().info("Loaded " + (success + error) + " properties for " + moduleName + " (" + success + " successes, " + error + " errors)");
-				}*/
             }
+        }
+        if (failure != null) throw failure;
+    }
+
+    private static ConfigurationNode readConfig(HoconConfigurationLoader loader, Path path) throws ReadConfigException {
+        try {
+            return loader.load();
+        } catch (IOException e) {
+            throw new ReadConfigException("Cannot read config " + path, e);
         }
     }
 
-    public String saveToString(@NotNull String name) throws IOException, ObjectMappingException {
+    public synchronized String saveToString(@NotNull String name) throws IOException, ObjectMappingException {
         final Path path = getConfigPath(name);
+        final StringWriter config = new StringWriter();
+        final HoconConfigurationLoader loader = HoconConfigurationLoader.builder()
+                .setDefaultOptions(defaultOptions()).setPath(path)
+                .setSink(() -> new BufferedWriter(config)).build();
 
-        StringWriter config = new StringWriter();
-
-        final ConfigurationOptions options = defaultOptions();
-        final HoconConfigurationLoader loader = HoconConfigurationLoader.builder().setDefaultOptions(options)
-                .setPath(path)
-                .setSink(() -> new BufferedWriter(config))
-                .build();
-        final ConfigurationNode node;
-
-        try {
-            node = loader.load(options);
-        } catch (IOException e) {
-            throw new ReadConfigException(e);
-        }
-
-        final ClientConfig value = ClientConfig.of(this, name);
-        node.setValue(TypeToken.of(ClientConfig.class), value);
-
+        // Configurate supplies an empty node for new files and preserves existing headers.
+        final ConfigurationNode node = readConfig(loader, path);
+        node.setValue(TypeToken.of(ClientConfig.class), ClientConfig.of(this, name));
         loader.save(node);
         return config.toString();
     }
 
-    public boolean save(@NotNull String name) throws ReadConfigException, IOException, ObjectMappingException {
+    public synchronized boolean save(@NotNull String name) throws IOException, ObjectMappingException {
         final Path path = getConfigPath(name);
+        getConfigsFolder();
+        final String config = saveToString(name);
 
-        final ConfigurationOptions options = defaultOptions();
-        final HoconConfigurationLoader loader = HoconConfigurationLoader.builder().setDefaultOptions(options)
-                .setPath(path).build();
-        final ConfigurationNode node;
-
+        // Configurate's atomic writer leaves its temporary file behind if a lock blocks the move.
+        final Path temporary = Files.createTempFile(path.getParent(), "config-", ".tmp");
         try {
-            node = loader.load(options);
+            if (Files.exists(path)) {
+                // Preserve file attributes without creating a read-only temporary file.
+                if (!Files.isWritable(path)) throw new AccessDeniedException(path.toString());
+                Files.copy(path, temporary, COPY_ATTRIBUTES, REPLACE_EXISTING);
+            }
+            Files.write(temporary, config.getBytes(UTF_8));
+            Files.move(temporary, path, ATOMIC_MOVE, REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new ReadConfigException(e);
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException cleanup) {
+                e.addSuppressed(cleanup);
+            }
+            throw e;
         }
-
-        final ClientConfig value = ClientConfig.of(this, name);
-        node.setValue(TypeToken.of(ClientConfig.class), value);
-
-        loader.save(node);
         return true;
     }
 
-    public boolean delete(@NotNull String name) throws IOException {
+    public synchronized boolean delete(@NotNull String name) throws IOException {
         final Path path = getConfigPath(name);
 
-        if (Files.notExists(path)) {
-            throw new FileNotFoundException();
-            // NotificationManager.pop("Config does not exist!", 5_000, NotificationType.ERROR);
-            // return false;
+        if (!Files.deleteIfExists(path)) {
+            throw new FileNotFoundException(path.toString());
         }
 
-        Files.deleteIfExists(path);
         return true;
     }
 
     @NotNull
     public List<@NotNull String> getConfigs() {
-        Stream<Path> filesStream;
-
-        try {
-            filesStream = walk(getConfigsFolder());
-        } catch (IOException e) {
+        try (Stream<Path> files = Files.walk(getConfigsFolder())) {
+            return files.filter(Files::isRegularFile)
+                    .map(Path::getFileName)
+                    .map(Path::toString)
+                    .filter(s -> s.endsWith(EXTENSION))
+                    .map(s -> s.substring(0, s.length() - EXTENSION.length()))
+                    .collect(Collectors.toCollection(ObjectArrayList::new));
+        } catch (IOException | UncheckedIOException e) {
             getLogger().error("An I/O error occurred while getting contents of configs folder", e);
             return Collections.emptyList();
         }
-
-        return filesStream // @off
-                .filter(Files::isRegularFile)
-                .map(Path::getFileName)
-                .map(Path::toString)
-                .filter(s -> s.endsWith(EXTENSION))
-                .map(s -> s.substring(0, s.length() - EXTENSION.length()))
-                .collect(Collectors.toCollection(ObjectArrayList::new)); // @on
     }
 
     @NotNull
     public Path getConfigPath(@NotNull String name) {
         Checks.notBlank(name, "name");
-        final Path configsFolder = getConfigsFolder().toAbsolutePath().normalize();
+        final Path configsFolder = configsFolderPath().toAbsolutePath().normalize();
         final Path configPath = configsFolder.resolve(name + EXTENSION).normalize();
 
         if (!configPath.startsWith(configsFolder)) {
@@ -224,47 +196,32 @@ public final class ConfigManager {
         return this.configVersion;
     }
 
+    private Path configsFolderPath() {
+        return this.moduleManager.getNovoline().getDataFolder().resolve("configs");
+    }
+
     @NotNull
-    public Path getConfigsFolder() {
-        final Path path = this.moduleManager.getNovoline().getDataFolder();
-        final Path configsFolder = path.resolve("configs");
-
-        if (isRegularFile(configsFolder)) {
-            boolean b = false;
-
-            for (int i = 1; i < Integer.MAX_VALUE; i++) {
+    public synchronized Path getConfigsFolder() throws IOException {
+        final Path folder = configsFolderPath();
+        if (Files.isRegularFile(folder)) {
+            for (int i = 1; ; i++) {
                 try {
-                    move(configsFolder, path.resolve("configs-" + i));
-
-                    b = true;
+                    Files.move(folder, folder.resolveSibling("configs-" + i));
                     break;
-                } catch (FileAlreadyExistsException ignored) {
-                } catch (IOException e) {
-                    getLogger().error("An I/O error occurred while creating configs folder", e);
+                } catch (FileAlreadyExistsException occupied) {
+                    // Preserve existing backups and try the next suffix.
                 }
             }
-
-            if (!b) getLogger().error("User created 2.147.483.648 configs-# files. Cannot create configs folder");
         }
-
-        if (notExists(configsFolder)) {
-            try {
-                createDirectories(configsFolder);
-            } catch (IOException e) {
-                getLogger().error("An I/O error occurred while creating configs folder", e);
-                e.printStackTrace();
-            }
-        }
-
-        return configsFolder;
+        return Files.createDirectories(folder);
     }
 
     //endregion
     //region Hocon-loader options
-    private static ConfigurationOptions DEFAULT_OPTIONS;
+    private ConfigurationOptions options;
 
     private @NotNull ConfigurationOptions defaultOptions() {
-        if (DEFAULT_OPTIONS == null) {
+        if (this.options == null) {
             ConfigurationOptions options = ConfigurationOptions.defaults()
                     .setObjectMapperFactory(new PropertyMapperFactory());
             TypeSerializerCollection serializers = TypeSerializers.newCollection();
@@ -286,10 +243,9 @@ public final class ConfigManager {
             serializers = TypeSerializers.getDefaultSerializers().and(serializers);
             options = options.setSerializers(serializers);
 
-            return DEFAULT_OPTIONS = options;
-        } else {
-            return DEFAULT_OPTIONS;
+            this.options = options;
         }
+        return this.options;
     }
 
     private static final String EXTENSION = ".novoline";

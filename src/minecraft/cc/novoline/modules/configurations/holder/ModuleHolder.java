@@ -1,6 +1,7 @@
 package cc.novoline.modules.configurations.holder;
 
 import cc.novoline.modules.AbstractModule;
+import cc.novoline.utils.java.Checks;
 import com.google.common.reflect.TypeToken;
 import org.jetbrains.annotations.NotNull;
 
@@ -11,13 +12,12 @@ public abstract class ModuleHolder<Module extends AbstractModule> implements Clo
 
 	/* fields */
 	protected final String name;
-	protected Module module;
-
-	protected TypeToken<Module> typeToken;
+	protected volatile Module module;
 
 	/* constructors */
 	public ModuleHolder(@NotNull String name, @NotNull Module module) {
-		this.name = name;
+		this.name = Checks.notBlank(name, "name");
+		Checks.notNull(module, "module");
 		this.module = module;
 	}
 
@@ -34,7 +34,8 @@ public abstract class ModuleHolder<Module extends AbstractModule> implements Clo
 
 	@SuppressWarnings("unchecked")
 	public @NotNull TypeToken<Module> getTypeToken() {
-		return typeToken != null ? typeToken : (this.typeToken = (TypeToken<Module>) TypeToken.of(module.getClass()));
+		// A storing holder can replace its module with another concrete subtype.
+		return TypeToken.of((Class<Module>) module.getClass());
 	}
 
 	@Override

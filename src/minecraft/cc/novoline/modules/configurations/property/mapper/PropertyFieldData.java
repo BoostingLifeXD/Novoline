@@ -1,10 +1,14 @@
 package cc.novoline.modules.configurations.property.mapper;
 
 import cc.novoline.modules.configurations.property.Property;
-import cc.novoline.modules.configurations.property.object.*;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import cc.novoline.modules.configurations.property.object.BooleanProperty;
+import cc.novoline.modules.configurations.property.object.DoubleProperty;
+import cc.novoline.modules.configurations.property.object.FloatProperty;
+import cc.novoline.modules.configurations.property.object.IntProperty;
+import cc.novoline.modules.configurations.property.object.ListProperty;
+import cc.novoline.modules.configurations.property.object.LongProperty;
+import cc.novoline.modules.configurations.property.object.StringProperty;
 import ninja.leaping.configurate.ConfigurationNode;
-import ninja.leaping.configurate.ValueType;
 import ninja.leaping.configurate.objectmapping.ObjectMapper;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import ninja.leaping.configurate.objectmapping.serialize.TypeSerializer;
@@ -12,8 +16,8 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.lang.reflect.Field;
+import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * @author xDelsy
@@ -22,100 +26,47 @@ public final class PropertyFieldData extends ObjectMapper.SampleFieldData {
 
     public PropertyFieldData(Field field, String comment) {
         super(field, comment);
-        // System.out.println("created new field data");
+        field.setAccessible(true);
     }
 
     @Override
     protected void deserializeAndSet(Object container, ConfigurationNode node,
                                      TypeSerializer<?> serial) throws ObjectMappingException {
         try {
-            if (node.getValueType() == ValueType.LIST) {
-                final Property<?> propertyFromContainer = getPropertyFromContainer(this.field, container);
-                final List<?> value = (List<?>) node.getValue();
-                final ObjectArrayList<?> newValue = value != null ?
-                        new ObjectArrayList<>(value) :
-                        new ObjectArrayList<>();
-
-                updatePropertyValue(propertyFromContainer, newValue);
+            final Property<?> saved = node.isVirtual() ? null : (Property<?>) serial.deserialize(this.fieldType, node);
+            final Property<?> property = (Property<?>) this.field.get(container);
+            if (saved == null) {
+                if (property != null) serializeTo(container, node);
+            } else if (property == null) {
+                throw new ObjectMappingException("Uninitialized property field " + this.field.getName());
             } else {
-                final Object newVal = node.isVirtual() ? null : serial.deserialize(this.fieldType, node);
-
-                if (newVal == null) {
-                    final Object existingVal = this.field.get(container);
-                    if (existingVal != null) serializeTo(container, node);
-                } else {
-                    set(container, this.field, newVal);
-                }
+                updatePropertyValue(property, saved.get());
             }
-        } catch (IllegalAccessException e) {
+        } catch (IllegalAccessException | RuntimeException e) {
             throw new ObjectMappingException("Unable to deserialize field " + this.field.getName(), e);
         }
     }
 
-    private Property<?> getPropertyFromContainer(@NonNull Field field,
-                                                 @NonNull Object container) throws IllegalAccessException {
-        return (Property<?>) field.get(container);
-    }
-
-    private void set(@NonNull Object container, @NonNull Field field,
-                     Object newVal) throws ObjectMappingException, IllegalAccessException {
-        // System.out.println("set \"" + newVal + "\" to \"" + field.getName() + "\"");
-
-        final Property<?> property = getPropertyFromContainer(field, container);
-        final Object newValue = ((Property<?>) newVal).get();
-
-        // An old config may hold a number for a property that is now a boolean
-        // (e.g. a slider turned into a checkbox). Generics are erased here, so an
-        // Integer would be stored as-is and blow up later when it is unboxed.
-        if (property instanceof BooleanProperty && newValue != null && !(newValue instanceof Boolean)) {
-            try {
-                castAndUpdatePropertyValue(property, newValue);
-                return;
-            } catch (Throwable t) {
-                throw new ObjectMappingException("Cannot update value", t);
-            }
+    @SuppressWarnings("unchecked")
+    private void updatePropertyValue(@NonNull Property<?> property, @Nullable Object value) throws ObjectMappingException {
+        // Convert legacy values before calling the setter so a failure inside it is never retried.
+        if (property instanceof IntProperty && value instanceof Number) {
+            value = ((Number) value).intValue();
+        } else if (property instanceof DoubleProperty && value instanceof Number) {
+            value = ((Number) value).doubleValue();
+        } else if (property instanceof FloatProperty && value instanceof Number) {
+            value = ((Number) value).floatValue();
+        } else if (property instanceof LongProperty && value instanceof Number) {
+            value = ((Number) value).longValue();
+        } else if (property instanceof StringProperty && value != null) {
+            value = value.toString();
+        } else if (property instanceof ListProperty<?> && value != null && !(value instanceof List<?>)) {
+            value = Collections.singletonList(value);
+        } else if (property instanceof BooleanProperty && value instanceof List<?>) {
+            throw new ObjectMappingException("Cannot load a list into boolean field " + this.field.getName());
         }
 
-        try {
-            updatePropertyValue(property, newValue);
-        } catch (ClassCastException e) {
-            try {
-                castAndUpdatePropertyValue(property, Objects.requireNonNull(newValue));
-            } catch (Throwable t) {
-                throw new ObjectMappingException("Cannot update value", t);
-            }
-        } catch (Throwable e) {
-            throw new ObjectMappingException("Cannot update value", e);
-        }
-    }
-
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private void updatePropertyValue(@NonNull Property property, @Nullable Object newValue) {
-        property.set(newValue);
-    }
-
-    @SuppressWarnings("rawtypes")
-    private void castAndUpdatePropertyValue(@NonNull Property property, @NonNull Object newValue) throws Throwable {
-        if (property instanceof IntProperty) {
-            updatePropertyValue(property, ((Number) newValue).intValue());
-        } else if (property instanceof DoubleProperty) {
-            updatePropertyValue(property, ((Number) newValue).doubleValue());
-        } else if (property instanceof FloatProperty) {
-            updatePropertyValue(property, ((Number) newValue).floatValue());
-        } else if (property instanceof LongProperty) {
-            updatePropertyValue(property, ((Number) newValue).longValue());
-        } else if (property instanceof StringProperty) {
-            updatePropertyValue(property, newValue.toString());
-        } else if (property instanceof ListProperty) {
-            updatePropertyValue(property, new ObjectArrayList<>(new Object[]{newValue}));
-        } else if (property instanceof BooleanProperty) {
-            if (newValue instanceof Number) {
-                updatePropertyValue(property, ((Number) newValue).shortValue() > 0);
-                return;
-            }
-
-            throw new ObjectMappingException();
-        }
+        ((Property<Object>) property).setFromConfig(value);
     }
 
 }

@@ -165,10 +165,7 @@ public class Module {
                         gay += 15;
                         break;
                     case SELECTBOX:
-                        if (setting.opened)
-                            gay += 15 + setting.setting.getSelectBoxProperty().getAcceptableValues().size() * 17;
-                        else
-                            gay += 15;
+                        gay += setting.getHeight();
                 }
             }
             return tab.modules.indexOf(this) == tab.modules.size() - 1 ? gay : gay;

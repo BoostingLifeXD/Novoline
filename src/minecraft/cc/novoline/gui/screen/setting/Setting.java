@@ -5,7 +5,16 @@ import cc.novoline.events.events.SettingEvent;
 import cc.novoline.gui.screen.click.DiscordGUI;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.configurations.property.AbstractNumberProperty;
-import cc.novoline.modules.configurations.property.object.*;
+import cc.novoline.modules.configurations.property.object.BooleanProperty;
+import cc.novoline.modules.configurations.property.object.ColorProperty;
+import cc.novoline.modules.configurations.property.object.DoubleProperty;
+import cc.novoline.modules.configurations.property.object.FloatProperty;
+import cc.novoline.modules.configurations.property.object.IntProperty;
+import cc.novoline.modules.configurations.property.object.KeyBindProperty;
+import cc.novoline.modules.configurations.property.object.ListProperty;
+import cc.novoline.modules.configurations.property.object.LongProperty;
+import cc.novoline.modules.configurations.property.object.PropertyFactory;
+import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.visual.ClickGUI;
 import cc.novoline.utils.RenderUtils;
 import cc.novoline.utils.Timer;
@@ -14,12 +23,14 @@ import net.minecraft.util.MathHelper;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.lwjgl.input.Keyboard;
 
-import java.awt.*;
+import java.awt.Color;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -76,16 +87,13 @@ public class Setting {
     /* color picker */
     private ColorPickerMode colorPickerMode = ColorPickerMode.HUE;
     private boolean colorPickerRainbow;
-    private long colorPickerLastClickTime;
     private ColorProperty color;
     private float separatorHue, separatorSaturation, separatorBrightness;
     private Set<ColorPickerMode> colorPickedDisabledModes;
 
     /* keybindable */
     private KeyBindProperty keyBindValue;
-    private int key;
     private boolean listening;
-    //
 
     public void update() {
         final DiscordGUI discordGUI = getInstance().getDiscordGUI();
@@ -105,26 +113,22 @@ public class Setting {
         this.displayName = displayName;
         this.settingType = settingType;
         this.parentModule = module;
-        this.checkBoxProperty = property;
+        this.checkBoxProperty = Objects.requireNonNull(property, "checkbox property");
     }
 
     public Setting(String name, String displayName, SettingType settingType, AbstractModule module,
                    BooleanProperty property, Supplier<Boolean> supplier) {
-        this.name = name;
-        this.displayName = displayName;
-        this.settingType = settingType;
-        this.parentModule = module;
-        this.checkBoxProperty = property;
+        this(name, displayName, settingType, module, property);
         this.supplier = supplier;
     }
 
     public Setting(String name, String displayName, SettingType settingType, AbstractModule module,
-                   boolean selectBoxValue) {
+                   boolean checkBoxValue) {
         this.name = name;
         this.displayName = displayName;
         this.settingType = settingType;
         this.parentModule = module;
-        this.checkBoxProperty = createBoolean(selectBoxValue);
+        this.checkBoxProperty = createBoolean(checkBoxValue);
     }
 
     /* combobox */
@@ -133,26 +137,14 @@ public class Setting {
         this.displayName = displayName;
         this.settingType = settingType;
         this.parentModule = module;
-        this.comboBoxValue = value;
+        this.comboBoxValue = Objects.requireNonNull(value, "combobox property");
     }
 
     public Setting(String name, String displayName, SettingType settingType, AbstractModule module,
                    StringProperty value, Supplier<Boolean> supplier) {
-        this.name = name;
-        this.displayName = displayName;
-        this.settingType = settingType;
-        this.parentModule = module;
-        this.comboBoxValue = value;
+        this(name, displayName, settingType, module, value);
         this.supplier = supplier;
     }
-
-	/*public Setting(String name, String displayName, SettingType settingType, AbstractModule module, String comboValue, List<String> options) {
-		this.name = name;
-		this.displayName = displayName;
-		this.settingType = settingType;
-		this.parentModule = module;
-		this.comboBoxValue = new StringProperty(comboValue).acceptableValues(options);
-	}*/
 
     /* slider */
     public Setting(String name, String displayName, SettingType settingType, AbstractModule module,
@@ -193,16 +185,12 @@ public class Setting {
         this.displayName = displayName;
         this.settingType = settingType;
         this.parentModule = module;
-        this.selectBox = selectedOptions;
+        this.selectBox = Objects.requireNonNull(selectedOptions, "selectbox property");
     }
 
     public Setting(String name, String displayName, SettingType settingType, AbstractModule module,
                    ListProperty<String> selectedOptions, Supplier<Boolean> supplier) {
-        this.name = name;
-        this.displayName = displayName;
-        this.settingType = settingType;
-        this.parentModule = module;
-        this.selectBox = selectedOptions;
+        this(name, displayName, settingType, module, selectedOptions);
         this.supplier = supplier;
     }
 
@@ -329,7 +317,7 @@ public class Setting {
                     SFTHIN_17.drawString(this.displayName, this.x, this.y, 0xFFFFFFFF);
                     drawBorderedRect(this.widthm - 70, this.y - 2, this.widthm, this.y + 8, 1, col1,
                             isMaterial ? new Color(22, 23, 26).getRGB() : 0xFF2F2F2F);
-                    SFTHIN_16.drawCenteredString(this.comboBoxValue.get(), this.widthm - 35, this.y, 0xFFFFFFFF);
+                    SFTHIN_16.drawCenteredString(getComboBoxValue(), this.widthm - 35, this.y, 0xFFFFFFFF);
 
 
                     if (this.opened) {
@@ -342,7 +330,7 @@ public class Setting {
                         for (String option : acceptableValues) {
                             SFTHIN_16.drawCenteredString(option, this.widthm - 35,
                                     this.y + 13 + acceptableValues.indexOf(option) * 11,
-                                    getComboBoxValue().equalsIgnoreCase(option) ? oColor : 0xFFFFFFFF);
+                                    this.comboBoxValue.equalsIgnoreCase(option) ? oColor : 0xFFFFFFFF);
                         }
                     }
                     break;
@@ -364,7 +352,7 @@ public class Setting {
                     }
 
                     if (this.opened) {
-                        final List<String> acceptableValues = this.selectBox.getAcceptableValues();
+                        final List<String> acceptableValues = getSelectBoxOptions();
                         drawBorderedRect(this.widthm - 70, this.y + 10, this.widthm,
                                 this.y + 10 + acceptableValues.size() * 11, 1, 0x64000000,
                                 isMaterial ? new Color(22, 23, 26).getRGB() : 0xFF2F2F2F);
@@ -522,7 +510,6 @@ public class Setting {
                             break;
                     }
 
-                    // Gui.drawRect(x + 70, y + 20, x + 140, y + 40, this.color);
                     break;
                 }
                 default: {
@@ -533,8 +520,6 @@ public class Setting {
             t.printStackTrace();
         }
     }
-
-    private Timer timer = new Timer();
 
     public boolean mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton == 0) {
@@ -548,13 +533,13 @@ public class Setting {
                             && mouseX >= this.widthm - 70 // minimum x
                             && mouseX <= this.widthm // maximum x
                     ) {
-                        for (int i = 0; i < this.comboBoxValue.getAcceptableValues().size(); i++) {
+                        final List<String> acceptableValues = this.comboBoxValue.getAcceptableValues();
+                        for (int i = 0; i < acceptableValues.size(); i++) {
                             final int v = this.y + 10 + i * 11;
 
-                            if (mouseY >= v && mouseY <= v + 11) {
-                                this.comboBoxValue.set(this.comboBoxValue.getAcceptableValues().get(i));
+                            if (mouseY >= v && mouseY < v + 11) {
                                 this.opened = false;
-                                EventManager.call(new SettingEvent(parentModule, this.getName(), comboBoxValue));
+                                selectComboBoxValue(acceptableValues.get(i));
                                 return true;
                             }
                         }
@@ -568,20 +553,13 @@ public class Setting {
                             && mouseX >= this.widthm - 70 // minimum x
                             && mouseX <= this.widthm // maximum x
                     ) {
-                        final List<String> acceptableValues = this.selectBox.getAcceptableValues();
+                        final List<String> acceptableValues = getSelectBoxOptions();
 
                         for (int i = 0; i < acceptableValues.size(); i++) {
                             final int v = this.y + 10 + i * 11;
 
-                            if (mouseY >= v && mouseY <= v + 11) {
-                                final String s = acceptableValues.get(i);
-
-                                if (this.selectBox.contains(s)) {
-                                    this.selectBox.remove(s);
-                                } else {
-                                    this.selectBox.add(s);
-                                }
-                                EventManager.call(new SettingEvent(parentModule, this.getName(), selectBox));
+                            if (mouseY >= v && mouseY < v + 11) {
+                                toggleSelectBoxOption(acceptableValues.get(i));
                                 return true;
                             }
                         }
@@ -591,8 +569,7 @@ public class Setting {
 
                 case CHECKBOX:
                     if (isHovered(mouseX, mouseY)) {
-                        this.checkBoxProperty.invert();
-                        EventManager.call(new SettingEvent(parentModule, this.getName(), this.getDisplayName(), checkBoxProperty));
+                        toggleCheckBox();
                     }
 
                     break;
@@ -612,18 +589,6 @@ public class Setting {
 
                 case COLOR_PICKER:
                     if (isHovered(mouseX, mouseY)) {
-						/*if(this.colorPickerMode == ColorPickerMode.HUE) {
-							val systemTime = Minecraft.getSystemTime();
-
-							if(systemTime - this.colorPickerLastClickTime <= 250) {
-								this.colorPickerRainbow = true;
-							} else {
-								this.colorPickerLastClickTime = systemTime;
-								this.colorPickerRainbow = false;
-								this.dragging = true;
-							}
-						} else {}*/
-
                         this.dragging = true;
                     }
 
@@ -665,7 +630,7 @@ public class Setting {
         if (this.opened = !this.opened) {
             Manager.getSettingList().stream() //
                     .filter(setting -> (setting.settingType == SettingType.COMBOBOX || setting.settingType == SettingType.SELECTBOX) //
-                            && !setting.name.equals(this.name)) //
+                            && setting != this) //
                     .forEach(setting -> setting.opened = false);
         }
 
@@ -807,6 +772,15 @@ public class Setting {
         return this.checkBoxProperty.get();
     }
 
+    public void setCheckBoxValue(boolean value) {
+        this.checkBoxProperty.set(value);
+    }
+
+    public void toggleCheckBox() {
+        this.checkBoxProperty.invert();
+        EventManager.call(new SettingEvent(this.parentModule, this.name, this.displayName, this.checkBoxProperty));
+    }
+
     public double getDouble() {
         return Math.round(((Number) this.sliderNumber.get()).doubleValue() / this.increment) * this.increment;
     }
@@ -824,7 +798,8 @@ public class Setting {
     }
 
     public String getComboBoxValue() {
-        return this.comboBoxValue.get();
+        final String value = this.comboBoxValue.get();
+        return value != null ? value : "";
     }
 
     public StringProperty getComboBoxProperty() {
@@ -834,6 +809,13 @@ public class Setting {
 
     public void setComboBoxValue(String comboBoxValue) {
         this.comboBoxValue.set(comboBoxValue);
+    }
+
+    public void selectComboBoxValue(String value) {
+        if (!Objects.equals(this.comboBoxValue.get(), value)) {
+            setComboBoxValue(value);
+            EventManager.call(new SettingEvent(this.parentModule, this.name, this.comboBoxValue));
+        }
     }
 
     public StringProperty getComboBox() {
@@ -853,16 +835,29 @@ public class Setting {
         }
     }
 
-    public void setSelectBoxValue(boolean selectBoxValue) {
-        this.checkBoxProperty.set(selectBoxValue);
+    public void setSelectBoxValue(List<String> values) {
+        this.selectBox.set(values);
     }
 
     public List<String> getSelectBox() {
-        return this.selectBox.get();
+        final List<String> values = this.selectBox.get();
+        return values != null ? values : Collections.emptyList();
+    }
+
+    public List<String> getSelectBoxOptions() {
+        final List<String> options = this.selectBox.getAcceptableValues();
+        return options != null ? options : Collections.emptyList();
     }
 
     public ListProperty<String> getSelectBoxProperty() {
         return this.selectBox;
+    }
+
+    public void toggleSelectBoxOption(String option) {
+        final boolean changed = this.selectBox.contains(option) ? this.selectBox.remove(option) : this.selectBox.add(option);
+        if (changed) {
+            EventManager.call(new SettingEvent(this.parentModule, this.name, this.selectBox));
+        }
     }
 
     public int getOffset() {

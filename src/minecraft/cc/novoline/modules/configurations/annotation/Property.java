@@ -12,6 +12,6 @@ import java.lang.annotation.Target;
 @Target(ElementType.FIELD)
 public @interface Property {
 
-    String value();
+    String value() default "";
 
 }

@@ -6,10 +6,16 @@ public abstract class AbstractProperty<Type> implements Property<Type> {
 
 	/* fields */
 	protected Type value;
+	private boolean initializing;
 
 	/* constructors */
 	protected AbstractProperty(@Nullable Type value) {
-		set(value);
+		initializing = true;
+		try {
+			set(value);
+		} finally {
+			initializing = false;
+		}
 	}
 
 	protected AbstractProperty() {
@@ -35,6 +41,10 @@ public abstract class AbstractProperty<Type> implements Property<Type> {
 	 */
 	protected Object coerce(@Nullable Object value) {
 		return value;
+	}
+
+	protected final boolean isInitializing() {
+		return initializing;
 	}
 
 	@Override

@@ -3,9 +3,11 @@ package cc.novoline.modules.configurations.property.mapper;
 import cc.novoline.modules.configurations.annotation.Property;
 import ninja.leaping.configurate.objectmapping.ObjectMapper;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
+import ninja.leaping.configurate.objectmapping.Setting;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Map;
 
 /**
@@ -20,31 +22,34 @@ public final class PropertyMapper<T> extends ObjectMapper<T> {
     @Override
     protected void collectFields(Map<String, FieldData> cachedFields,
                                  @NonNull Class<? super T> clazz) throws ObjectMappingException {
-        boolean b = false;
-
         for (final Field field : clazz.getDeclaredFields()) {
-            if (cc.novoline.modules.configurations.property.Property.class.isAssignableFrom(field.getType()) && field
-                    .isAnnotationPresent(Property.class)) {
-                b = true;
+            final int modifiers = field.getModifiers();
+            if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers) || field.isSynthetic()) continue;
 
+            final Property property = field.getAnnotation(Property.class);
+            final Setting setting = field.getAnnotation(Setting.class);
+            final boolean isProperty = property != null
+                    && cc.novoline.modules.configurations.property.Property.class.isAssignableFrom(field.getType());
+            if (!isProperty && setting == null) continue;
+
+            final String path = isProperty ? mapPropertyPath(field, property) : setting.value();
+            if (path.isEmpty()) {
+                throw new ObjectMappingException("Empty path for field " + field.getName());
+            }
+
+            // ObjectMapper visits subclasses first, so a child can override an inherited path.
+            if (!cachedFields.containsKey(path)) {
                 field.setAccessible(true);
-                final FieldData data = new PropertyFieldData(field, null);
-
-                final Property property = field.getAnnotation(Property.class);
-                final String path = mapPropertyPath(field, property);
-
-                if (!cachedFields.containsKey(path)) {
-                    cachedFields.put(path, data);
-                }
+                cachedFields.put(path, isProperty ? new PropertyFieldData(field, null)
+                        : new SampleFieldData(field, setting.comment()));
             }
         }
-
-        if (!b) super.collectFields(cachedFields, clazz);
     }
 
     @NonNull
     public static String mapPropertyPath(@NonNull Field field, @NonNull Property annotation) {
-        return annotation.value();
+        final String value = annotation.value();
+        return value.isEmpty() ? field.getName() : value;
     }
 
 }

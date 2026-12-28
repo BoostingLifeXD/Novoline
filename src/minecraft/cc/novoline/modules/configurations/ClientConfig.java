@@ -1,7 +1,12 @@
 package cc.novoline.modules.configurations;
 
 import cc.novoline.modules.ModuleArrayMap;
+import cc.novoline.modules.exceptions.OutdatedConfigException;
 import cc.novoline.utils.java.Checks;
+import com.google.common.reflect.TypeToken;
+import ninja.leaping.configurate.ConfigurationNode;
+import ninja.leaping.configurate.Types;
+import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import ninja.leaping.configurate.objectmapping.Setting;
 import ninja.leaping.configurate.objectmapping.serialize.ConfigSerializable;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -41,6 +46,29 @@ public final class ClientConfig {
     }
 
     /* methods */
+    static ClientConfig read(ConfigurationNode node, int expectedVersion) throws ObjectMappingException {
+        // The mapper defaults missing numbers to zero. Startup deletes outdated configs.
+        final Integer version = Types.asInt(node.getNode("config-version").getValue());
+        final ConfigurationNode modules = node.getNode("modules");
+        if (version == null || !modules.hasMapChildren()) {
+            throw new ObjectMappingException("Expected a config version and a modules map");
+        }
+        if (version != expectedVersion) {
+            throw new OutdatedConfigException();
+        }
+        for (ConfigurationNode module : modules.getChildrenMap().values()) {
+            if (!module.hasMapChildren()) {
+                throw new ObjectMappingException("Expected settings for module " + module.getKey());
+            }
+        }
+
+        final ClientConfig config = node.getValue(TypeToken.of(ClientConfig.class));
+        if (config == null || config.modules == null || config.modules.isEmpty()) {
+            throw new ObjectMappingException("Config contains no loadable modules");
+        }
+        return config;
+    }
+
     //region Lombok
     public ModuleArrayMap getModules() {
         return this.modules;

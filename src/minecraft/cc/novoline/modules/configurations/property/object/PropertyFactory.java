@@ -1,10 +1,12 @@
 package cc.novoline.modules.configurations.property.object;
 
-import cc.novoline.modules.binds.*;
+import cc.novoline.modules.binds.ModuleKeybind;
 import cc.novoline.utils.java.Checks;
 import java.util.Collection;
 import java.util.List;
-import org.jetbrains.annotations.*;
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public final class PropertyFactory {
 

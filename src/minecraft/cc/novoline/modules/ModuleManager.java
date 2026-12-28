@@ -4,7 +4,6 @@ import cc.novoline.Novoline;
 import cc.novoline.modules.binds.BindManager;
 import cc.novoline.modules.configurations.ConfigManager;
 import cc.novoline.modules.configurations.holder.CreatingModuleHolder;
-import cc.novoline.modules.exceptions.UnregisteredModuleException;
 import cc.novoline.utils.java.Checks;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -17,7 +16,8 @@ public final class ModuleManager {
     /* fields */
     private final Novoline novoline;
     private final ConfigManager configManager;
-    private final ModuleArrayMap moduleManager = new ModuleArrayMap();
+    // Publish complete maps so readers can iterate in registration order without locking.
+    private volatile ModuleArrayMap moduleManager = new ModuleArrayMap();
     private final BindManager bindManager;
 
     private final List<AbstractModule> abstractModules = new CopyOnWriteArrayList<>();
@@ -42,43 +42,39 @@ public final class ModuleManager {
         return moduleManager.getByCategory(enumModuleType);
     }
 
-    @SuppressWarnings("unchecked")
     public <Module extends AbstractModule> void register(@NotNull String name, @NotNull ModuleCreator<Module> moduleCreator) {
         Checks.notBlank(name, "name");
+        moduleManager.checkKeyAvailable(name);
 
-        synchronized (moduleManager) {
-            if (moduleManager.containsKey(name)) {
-                throw new IllegalStateException("module name may not be registered twice: " + name);
+        final CreatingModuleHolder<Module> holder = CreatingModuleHolder.of(this, name, moduleCreator);
+        final Class<? extends AbstractModule> moduleClass = holder.getModule().getClass();
+
+        synchronized (this) {
+            // Another registration may have completed while the creator ran.
+            moduleManager.checkKeyAvailable(name);
+            if (isRegistered(moduleClass)) {
+                throw new IllegalStateException("Module class already registered: " + moduleClass.getName());
             }
 
-            CreatingModuleHolder<Module> holder = CreatingModuleHolder.of(this, name, moduleCreator);
-
-            if (isRegistered((Class<? extends Module>) holder.getTypeToken().getRawType())) {
-                throw new IllegalStateException("module may not be registered twice");
-            }
-
-            moduleManager.put(name, holder);
+            final ModuleArrayMap updated = new ModuleArrayMap(moduleManager);
+            updated.put(name, holder);
+            moduleManager = updated;
         }
     }
 
     public boolean isRegistered(@Nullable Class<? extends AbstractModule> moduleClass) {
-        if (moduleClass == null) {
-            return false;
-        }
+        return moduleClass != null && moduleManager.findByClass(moduleClass) != null;
+    }
 
-        try {
-            moduleManager.getByClass(moduleClass);
-            return true;
-        } catch (UnregisteredModuleException e) {
-            return false;
-        }
+    /** The map is a snapshot. Its holders still refer to the live modules. */
+    public @NotNull ModuleArrayMap getModuleManager() {
+        return new ModuleArrayMap(moduleManager);
     }
 
     //region Lombok
     public @NotNull Novoline getNovoline() { return novoline; }
     public @NotNull ConfigManager getConfigManager() { return configManager; }
     public @NotNull BindManager getBindManager() { return bindManager; }
-    public @NotNull ModuleArrayMap getModuleManager() { return moduleManager; }
     public @NotNull List<AbstractModule> getAbstractModules() { return abstractModules; }
     //endregion
 

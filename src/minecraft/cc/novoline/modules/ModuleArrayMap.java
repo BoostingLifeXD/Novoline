@@ -51,6 +51,13 @@ public final class ModuleArrayMap extends Object2ObjectArrayMap<@NotNull String,
         return normalizeKey((String) key);
     }
 
+    void checkKeyAvailable(@NotNull String name) {
+        Checks.notBlank(name, "module name");
+        if (containsKey(name)) {
+            throw new IllegalStateException("Module key already registered: " + name);
+        }
+    }
+
     @Override
     public synchronized @Nullable ModuleHolder<?> put(@NotNull String key, @NotNull ModuleHolder<?> value) {
         Checks.notBlank(key, "module name");
@@ -139,6 +146,22 @@ public final class ModuleArrayMap extends Object2ObjectArrayMap<@NotNull String,
         }
 
         return snapshot.object2ObjectEntrySet();
+    }
+
+    @SuppressWarnings("unchecked")
+    <Module extends AbstractModule> @Nullable Module findByClass(@NotNull Class<? extends Module> moduleClass) {
+        Checks.notNull(moduleClass, "module class");
+
+        synchronized (this) {
+            for (ModuleHolder<?> holder : super.values()) {
+                AbstractModule module = holder.getModule();
+                if (module != null && module.getClass() == moduleClass) {
+                    return (Module) module;
+                }
+            }
+        }
+
+        return null;
     }
 
     @SuppressWarnings("unchecked")

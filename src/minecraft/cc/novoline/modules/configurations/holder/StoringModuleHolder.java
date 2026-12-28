@@ -17,9 +17,6 @@ public final class StoringModuleHolder<Module extends AbstractModule> extends Mo
     @NonNull
     public static <Module extends AbstractModule> StoringModuleHolder<Module> of(@NonNull String name,
                                                                                  @NonNull Module module) {
-        Checks.notBlank(name, "name");
-        Checks.notNull(module, "module");
-
         return new StoringModuleHolder<>(name, module);
     }
 

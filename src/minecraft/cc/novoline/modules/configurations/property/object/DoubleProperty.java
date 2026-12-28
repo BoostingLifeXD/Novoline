@@ -28,40 +28,49 @@ public final class DoubleProperty extends AbstractNumberProperty<DoubleProperty,
 
     /* methods */
     @Override
+    public DoubleProperty minimum(@Nullable Double minimum) {
+        if (minimum != null && (!Double.isFinite(minimum) || maximum != null && minimum > maximum)) {
+            throw new IllegalArgumentException("Invalid minimum: " + minimum);
+        }
+        return super.minimum(minimum);
+    }
+
+    @Override
+    public DoubleProperty maximum(@Nullable Double maximum) {
+        if (maximum != null && (!Double.isFinite(maximum) || minimum != null && minimum > maximum)) {
+            throw new IllegalArgumentException("Invalid maximum: " + maximum);
+        }
+        return super.maximum(maximum);
+    }
+
+    @Override
     protected void add(@Nullable Double number) {
-        this.value += number;
+        if (number != null) {
+            set((value != null ? value : 0.0D) + number);
+        }
     }
 
     @Override
     protected void subtract(@Nullable Double number) {
-        this.value -= number;
+        if (number != null) {
+            set((value != null ? value : 0.0D) - number);
+        }
     }
 
     @Override
     protected boolean greaterThan(@Nullable Double number) {
-        if (number == null) {
-            return value != null;
-        } else if (value == null) {
-            return true;
-        } else {
-            return value > number;
-        }
+        return value != null && number != null && value > number;
     }
 
     @Override
     protected boolean lessThan(@Nullable Double number) {
-        if (number == null) {
-            return false;
-        } else if (value == null) {
-            return true;
-        } else {
-            return value < number;
-        }
+        return value != null && number != null && value < number;
     }
 
     @Override
     protected boolean inLimits(@NotNull Double number) {
-        return (minimum == null || number >= minimum) && (maximum == null || number <= maximum);
+        return Double.isFinite(number) && (minimum == null || number >= minimum)
+                && (maximum == null || number <= maximum);
     }
 
     @Override

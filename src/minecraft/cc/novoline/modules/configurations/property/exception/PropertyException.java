@@ -1,6 +1,7 @@
 package cc.novoline.modules.configurations.property.exception;
 
 import cc.novoline.modules.configurations.property.Property;
+import java.util.Objects;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
 /**
@@ -14,22 +15,22 @@ public class PropertyException extends RuntimeException {
 
     /* constructors */
     public PropertyException(@NonNull Property<?> property) {
-        this.property = property;
+        this.property = Objects.requireNonNull(property, "property");
     }
 
     public PropertyException(String message, @NonNull Property<?> property) {
         super(message);
-        this.property = property;
+        this.property = Objects.requireNonNull(property, "property");
     }
 
     public PropertyException(String message, Throwable cause, @NonNull Property<?> property) {
         super(message, cause);
-        this.property = property;
+        this.property = Objects.requireNonNull(property, "property");
     }
 
     public PropertyException(Throwable cause, @NonNull Property<?> property) {
         super(cause);
-        this.property = property;
+        this.property = Objects.requireNonNull(property, "property");
     }
 
     /* methods */

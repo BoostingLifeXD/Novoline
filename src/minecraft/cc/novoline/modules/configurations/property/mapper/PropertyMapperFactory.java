@@ -4,6 +4,7 @@ import cc.novoline.utils.java.Checks;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
+import com.google.common.util.concurrent.UncheckedExecutionException;
 import ninja.leaping.configurate.objectmapping.ObjectMapperFactory;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -39,12 +40,11 @@ public final class PropertyMapperFactory implements ObjectMapperFactory {
 
         try {
             return (PropertyMapper<T>) this.mapperCache.get(type);
-        } catch (ExecutionException e) {
+        } catch (ExecutionException | UncheckedExecutionException e) {
             if (e.getCause() instanceof ObjectMappingException) {
                 throw (ObjectMappingException) e.getCause();
-            } else {
-                throw new ObjectMappingException(e);
             }
+            throw new ObjectMappingException("Unable to create mapper for " + type.getName(), e.getCause());
         }
     }
 

@@ -25,48 +25,48 @@ public class IntProperty extends AbstractNumberProperty<IntProperty, Integer> {
 
     /* methods */
     @Override
+    public IntProperty minimum(@Nullable Integer minimum) {
+        if (minimum != null && maximum != null && minimum > maximum) {
+            throw new IllegalArgumentException("Invalid minimum: " + minimum);
+        }
+        return super.minimum(minimum);
+    }
+
+    @Override
+    public IntProperty maximum(@Nullable Integer maximum) {
+        if (minimum != null && maximum != null && minimum > maximum) {
+            throw new IllegalArgumentException("Invalid maximum: " + maximum);
+        }
+        return super.maximum(maximum);
+    }
+
+    @Override
     protected boolean inLimits(@NotNull Integer number) {
         return (minimum == null || number >= minimum) && (maximum == null || number <= maximum);
     }
 
     @Override
     public void add(@Nullable Integer number) {
-        if (value == null) {
-            this.value = number;
-        } else if (number != null) {
-            set(value + number);
+        if (number != null) {
+            set(Math.addExact(value != null ? value : 0, number));
         }
     }
 
     @Override
     public void subtract(@Nullable Integer number) {
-        if (value == null) {
-            this.value = number;
-        } else if (number != null) {
-            set(value - number);
+        if (number != null) {
+            set(Math.subtractExact(value != null ? value : 0, number));
         }
     }
 
     @Override
     public boolean greaterThan(@Nullable Integer number) {
-        if (number == null) {
-            return value != null;
-        } else if (value == null) {
-            return true;
-        } else {
-            return value > number;
-        }
+        return value != null && number != null && value > number;
     }
 
     @Override
     public boolean lessThan(@Nullable Integer number) {
-        if (number == null) {
-            return false;
-        } else if (value == null) {
-            return true;
-        } else {
-            return value < number;
-        }
+        return value != null && number != null && value < number;
     }
 
     @Override

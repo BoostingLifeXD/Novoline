@@ -1,7 +1,6 @@
 package cc.novoline.modules.serializers;
 
 import cc.novoline.modules.configurations.property.Property;
-import cc.novoline.modules.configurations.property.object.ListProperty;
 import com.google.common.reflect.TypeToken;
 import ninja.leaping.configurate.ConfigurationNode;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
@@ -10,7 +9,6 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.util.Collection;
-import java.util.List;
 
 import static cc.novoline.modules.configurations.property.object.PropertyFactory.*;
 
@@ -35,9 +33,8 @@ public final class PropertySerializer implements TypeSerializer<Property<?>> {
                                    @NonNull ConfigurationNode node) throws ObjectMappingException {
         switch (node.getValueType()) {
             case LIST:
-                return createList(
-                        (Collection<ListProperty<?>>) node.getList(new TypeToken<List<ListProperty<?>>>() {
-                        }));
+                // Only the list is a property. Copy its unwrapped values into a mutable selection.
+                return createList((Collection<?>) node.getValue());
 
             case SCALAR:
                 final Object value = node.getValue();

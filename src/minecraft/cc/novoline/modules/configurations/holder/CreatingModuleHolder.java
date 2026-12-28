@@ -10,8 +10,9 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.Collections;
 import java.util.Map;
-import java.util.function.BiFunction;
 
 import static cc.novoline.modules.configurations.property.mapper.PropertyMapper.mapPropertyPath;
 
@@ -35,7 +36,7 @@ public final class CreatingModuleHolder<Module extends AbstractModule> extends M
         super(name, creator.create(moduleManager));
         this.moduleManager = moduleManager;
         this.creator = creator;
-        this.fields = collectFields();
+        this.fields = Collections.unmodifiableMap(collectFields(module.getClass()));
     }
 
     @NonNull
@@ -51,45 +52,38 @@ public final class CreatingModuleHolder<Module extends AbstractModule> extends M
 
     /* methods */
     @NonNull
-    private Map<@NonNull String, @NonNull PropertyFieldData> collectFields() {
-        final Map<@NonNull String, @NonNull PropertyFieldData> fields = new Object2ObjectArrayMap<>();
-        final Class<? extends AbstractModule> moduleClass = this.module.getClass();
+    private Map<@NonNull String, @NonNull PropertyFieldData> collectFields(Class<?> type) {
+        final Map<String, PropertyFieldData> fields = type == AbstractModule.class
+                ? new Object2ObjectArrayMap<>() : collectFields(type.getSuperclass());
 
-        for (final Field field : AbstractModule.class.getDeclaredFields()) {
-            collectField(fields, field, (s, field1) -> {
-                if (s.equalsIgnoreCase("enabled")) {
-                    return new EnabledPropertyFieldData(s, field1);
-                } else {
-                    return new PropertyFieldData(s, field1);
-                }
-            });
-        }
+        for (final Field field : type.getDeclaredFields()) {
+            final int modifiers = field.getModifiers();
+            if (Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers) || field.isSynthetic()
+                    || !Property.class.isAssignableFrom(field.getType())) continue;
 
-        for (final Field field : moduleClass.getDeclaredFields()) {
-            collectField(fields, field, PropertyFieldData::new);
+            final cc.novoline.modules.configurations.annotation.Property annotation = field
+                    .getAnnotation(cc.novoline.modules.configurations.annotation.Property.class);
+            if (annotation == null) continue;
+
+            final String path = mapPropertyPath(field, annotation);
+            // As in PropertyMapper, the first field in the most specific class wins.
+            final PropertyFieldData previous = fields.get(path);
+            if (previous != null && previous.field.getDeclaringClass() == type) continue;
+
+            field.setAccessible(true);
+            fields.put(path, type == AbstractModule.class && path.equalsIgnoreCase("enabled")
+                    ? new EnabledPropertyFieldData(path, field) : new PropertyFieldData(path, field));
         }
 
         return fields;
     }
 
-    private void collectField(Map<@NonNull String, @NonNull PropertyFieldData> fields, @NonNull Field field,
-                              @NonNull BiFunction<String, Field, PropertyFieldData> constructor) {
-        final cc.novoline.modules.configurations.annotation.Property annotation = field
-                .getAnnotation(cc.novoline.modules.configurations.annotation.Property.class);
-
-        if (annotation != null) {
-            field.setAccessible(true);
-
-            final String path = mapPropertyPath(field, annotation);
-            final PropertyFieldData data = constructor.apply(path, field);
-
-            fields.put(path, data);
-        }
-    }
-
     @NonNull
     public Module createNew() {
-        return this.creator.create(this.moduleManager);
+        final Module created = this.creator.create(this.moduleManager);
+        Checks.notNull(created, "module");
+        Checks.check(created.getClass() == module.getClass(), "module creator returned a different class for %s", name);
+        return created;
     }
 
     @NonNull
@@ -120,7 +114,7 @@ public final class CreatingModuleHolder<Module extends AbstractModule> extends M
             final Property srcProperty = (Property) this.field.get(src);
             final Property destProperty = (Property) this.field.get(dest);
 
-            destProperty.set(srcProperty.get());
+            destProperty.setFromConfig(srcProperty.get());
         }
 
     }
