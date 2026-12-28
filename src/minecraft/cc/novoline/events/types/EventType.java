@@ -6,7 +6,10 @@ package cc.novoline.events.types;
  * @author DarkMagician6
  * @since August 27, 2013
  */
-public class EventType {
+public final class EventType {
+
+    private EventType() {
+    }
 
     /**
      * Used to define the type of a typed event.
