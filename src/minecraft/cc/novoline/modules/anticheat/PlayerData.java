@@ -28,6 +28,7 @@ public class PlayerData {
         }
 
         final int ticksExisted = entityPlayer.ticksExisted;
+        // Respawns can reset the entity tick count, so discard counters from the old entity.
         if (hasObservedTick && ticksExisted < lastObservedTick) {
             resetForNewEntity();
         }
