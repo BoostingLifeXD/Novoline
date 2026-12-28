@@ -6,6 +6,7 @@ import cc.novoline.utils.ServerUtils;
 import cc.novoline.utils.notifications.NotificationType;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
+import static cc.novoline.utils.messages.MessageFactory.usage;
 
 public class StatusCommand extends NovoCommand {
 
@@ -17,11 +18,16 @@ public class StatusCommand extends NovoCommand {
     @Override
     public void process(String[] args) {
         if (args.length != 0) {
+            sendHelp( // @off
+                    "Status help:", ".status",
+                    usage("", "shows AutoBypass status")
+            ); // @on
             return;
         }
 
-        String status = "Status: " + (ServerUtils.isHypixel() ? "Enabled" : "Disabled");
-        NotificationType type = ServerUtils.isHypixel() ? NotificationType.SUCCESS : NotificationType.ERROR;
+        boolean enabled = ServerUtils.isHypixel();
+        String status = "Status: " + (enabled ? "Enabled" : "Disabled");
+        NotificationType type = enabled ? NotificationType.SUCCESS : NotificationType.ERROR;
 
         notifyClient("AutoBypass", status, 5000, type);
     }

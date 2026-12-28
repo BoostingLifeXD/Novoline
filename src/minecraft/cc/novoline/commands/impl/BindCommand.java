@@ -50,14 +50,8 @@ public final class BindCommand extends NovoCommand {
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args.length < 2) {
-            sendHelp( // @off
-                    "Binds help:", ".bind",
-                    usage("(module) (key)", "sets keyBind to module")
-            ); // @on
-
-            sendEmpty();
-            send(text("TIP: ", GRAY).append("Use ").append("\"none\"", YELLOW).append(" to unbind!"));
+        if (args.length != 2) {
+            sendHelp();
             return;
         }
 
@@ -86,6 +80,16 @@ public final class BindCommand extends NovoCommand {
 
         setKeybind(module, keyBind);
         notify("Module " + module.getName() + " was " + (key != 0 ? "bound to " + keyArg : "unbound"));
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "Binds help:", ".bind",
+                usage("(module) (key)", "sets keyBind to module")
+        ); // @on
+
+        sendEmpty();
+        send(text("TIP: ", GRAY).append("Use ").append("\"none\"", YELLOW).append(" to unbind!"));
     }
 
     @Override
