@@ -32,8 +32,8 @@ public final class HypixelProfileFactory {
 
         String rank = tagCompound.getString("rank", "Default");
         int level = tagCompound.getInteger("level", 1);
-        String guild = tagCompound.getString("rank", null);
-        int achievementPoints = tagCompound.getInteger("ap", 0);
+        String guild = tagCompound.getString("guild", null);
+        int achievementPoints = tagCompound.getInteger("achievement_points", tagCompound.getInteger("ap", 0));
         int quests = tagCompound.getInteger("quests", 0);
         int friends = tagCompound.getInteger("friends", 0);
         Long firstLogin = tagCompound.getLong("first_login", null);

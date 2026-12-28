@@ -2,7 +2,6 @@ package cc.novoline.gui.screen.alt.repository.credential;
 
 import cc.novoline.utils.java.Checks;
 import java.util.Objects;
-import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,7 +17,7 @@ public class AltCredential {
 		Checks.notBlank(login, "login");
 
 		this.login = login.trim();
-		this.password = StringUtils.isNotBlank(password) ? password : null;
+		this.password = password != null && !password.isEmpty() ? password : null;
 	}
 
 	//region Lombok
@@ -47,7 +46,7 @@ public class AltCredential {
 
 	@Override
 	public String toString() {
-		return login + (password != null ? ":" + password : "");
+		return "AltCredential{credentials=<redacted>}";
 	}
 	//endregion
 

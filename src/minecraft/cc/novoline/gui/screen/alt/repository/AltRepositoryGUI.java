@@ -808,7 +808,7 @@ public class AltRepositoryGUI extends GuiScreen {
                 try {
                     alt = Alt.fromNBT(this, altListTag.getCompoundTagAt(i));
                 } catch (Throwable t) {
-                    this.logger.error("Failed to parse account: " + altListTag.getCompoundTagAt(i).toString(), t);
+                    this.logger.error("Failed to parse account at index " + i, t);
                     continue;
                 }
 

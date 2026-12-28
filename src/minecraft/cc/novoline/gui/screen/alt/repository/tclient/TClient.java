@@ -4,15 +4,15 @@ import cc.novoline.gui.screen.alt.repository.hypixel.HypixelProfile;
 import cc.novoline.gui.screen.alt.repository.hypixel.HypixelProfileFactory;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import org.apache.commons.io.IOUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
@@ -34,109 +34,84 @@ public final class TClient {
 
 	/* methods */
 	public @Nullable HypixelProfile find(@NotNull UUID uuid) {
-		HttpURLConnection connection;
+		if (uuid == null) return null;
 
+		HttpURLConnection connection = null;
 		try {
-            logger.info("Opening connection with TClient");
+			logger.info("Opening connection with TClient");
 			connection = (HttpURLConnection) new URL(
-					"https://tclient.club/Modules/api/hypixel?cmd=stats&lang=ENG&service=other&no_images=1&args=" + uuid).openConnection();
-		} catch(IOException e) {
-            logger.error("An I/O error occurred while opening connection", e);
-			return null;
-		}
-
-		connection.setConnectTimeout(5_000);
-		connection.setRequestProperty("User-Agent", USER_AGENT);
-		connection.setRequestProperty("Content-Type", CONTENT_TYPE);
-		connection.setRequestProperty("license-key", LICENSE_KEY);
-		connection.setUseCaches(false);
-		connection.setDoInput(true);
-		connection.setDoOutput(true);
-
-		JsonElement jsonElement;
-		byte[] byteArray = new byte[0];
-
-		try {
+					"https://tclient.club/Modules/api/hypixel?cmd=stats&lang=ENG&service=other&no_images=1&args="
+							+ uuid.toString()).openConnection();
+			connection.setRequestMethod("GET");
+			connection.setConnectTimeout(TIMEOUT);
+			connection.setReadTimeout(TIMEOUT);
+			connection.setRequestProperty("User-Agent", USER_AGENT);
+			connection.setRequestProperty("Content-Type", CONTENT_TYPE);
+			connection.setRequestProperty("license-key", LICENSE_KEY);
+			connection.setUseCaches(false);
+			connection.setDoInput(true);
+			connection.setDoOutput(false);
 			connection.connect();
 
 			int status = connection.getResponseCode();
-
-			if(status < 200 || status >= 300) {
-                logger.error("Server returned code " + status);
+			if (status < 200 || status >= 300) {
+				logger.error("Server returned code " + status);
 				return null;
 			}
 
-			byteArray = IOUtils.toByteArray(connection.getInputStream());
-			InputStream in = new ByteArrayInputStream(byteArray);
-
-			jsonElement = parser.parse(new InputStreamReader(in));
-		} catch(IOException e) {
-			try {
-                logger.error("An I/O error occurred while reading response: {}",
-						IOUtils.readLines(new InputStreamReader(new ByteArrayInputStream(byteArray))), e);
-			} catch(IOException ex) {
-                logger.error("An I/O error occurred while reading response", e);
+			try (InputStream input = connection.getInputStream();
+				 InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
+				return parseProfile(parser.parse(reader));
 			}
-
+		} catch (IOException e) {
+			logger.error("An I/O error occurred while reading the TClient response", e);
+			return null;
+		} catch (JsonParseException | IllegalStateException | IllegalArgumentException | ArithmeticException e) {
+			logger.error("TClient returned an invalid response", e);
 			return null;
 		} finally {
-			connection.disconnect();
+			if (connection != null) connection.disconnect();
 		}
+	}
 
-		if(!jsonElement.isJsonObject()) {
-			return null;
-		}
+	private @Nullable HypixelProfile parseProfile(@Nullable JsonElement jsonElement) {
+		if (jsonElement == null || !jsonElement.isJsonObject()) return null;
 
 		JsonObject jsonObject = jsonElement.getAsJsonObject();
 		JsonElement okElement = jsonObject.get("ok");
-
-		if(okElement == null || !okElement.isJsonPrimitive() || !okElement.getAsBoolean()) return null;
+		if (okElement == null || !okElement.isJsonPrimitive()
+				|| !okElement.getAsJsonPrimitive().isBoolean() || !okElement.getAsBoolean()) return null;
 
 		JsonElement contentElement = jsonObject.get("response");
-		if(contentElement == null || !contentElement.isJsonObject()) return null;
-		JsonObject contentObject = contentElement.getAsJsonObject();
-
-		JsonElement statsElement = contentObject.get("stats");
-		if(statsElement == null || !statsElement.isJsonObject()) return null;
+		if (contentElement == null || !contentElement.isJsonObject()) return null;
+		JsonElement statsElement = contentElement.getAsJsonObject().get("stats");
+		if (statsElement == null || !statsElement.isJsonObject()) return null;
 		JsonObject statsObject = statsElement.getAsJsonObject();
 
 		JsonElement rankElement = statsObject.get("privilege");
-		if(rankElement == null || !rankElement.isJsonPrimitive()) return null;
-		String rank = rankElement.getAsString();
-
 		JsonElement levelElement = statsObject.get("level");
-		if(levelElement == null || !levelElement.isJsonPrimitive()) return null;
-		int level = levelElement.getAsInt();
-
 		JsonElement guildElement = statsObject.get("guild");
-		if(guildElement == null || !guildElement.isJsonPrimitive()) return null;
-		String guild = guildElement.getAsString();
-
 		JsonElement achievementPointsElement = statsObject.get("achievementPoints");
-		if(achievementPointsElement == null || !achievementPointsElement.isJsonPrimitive()) return null;
-		int achievementPoints = achievementPointsElement.getAsInt();
-
 		JsonElement questsElement = statsObject.get("quests");
-		if(questsElement == null || !questsElement.isJsonPrimitive()) return null;
-		int quests = questsElement.getAsInt();
-
 		JsonElement friendsElement = statsObject.get("friends");
-		if(friendsElement == null || !friendsElement.isJsonPrimitive()) return null;
-		int friends = friendsElement.getAsInt();
-
 		JsonElement firstLoginElement = statsObject.get("firstLogin_timestamp");
-		if(firstLoginElement == null || !firstLoginElement.isJsonPrimitive()) return null;
-		long firstLogin = firstLoginElement.getAsLong();
-
 		JsonElement lastLoginElement = statsObject.get("lastLogin_timestamp");
-		if(lastLoginElement == null || !lastLoginElement.isJsonPrimitive()) return null;
-		long lastLogin = lastLoginElement.getAsLong();
-
 		JsonElement cachedElement = statsObject.get("cached_timestamp");
-		if(cachedElement == null || !cachedElement.isJsonPrimitive()) return null;
-		long cached = cachedElement.getAsLong() * 1_000;
 
-		return HypixelProfileFactory.hypixelProfile(rank, level, guild, achievementPoints, quests, friends, firstLogin, lastLogin, cached);
+		if (!isPrimitive(rankElement) || !isPrimitive(levelElement) || !isPrimitive(guildElement)
+				|| !isPrimitive(achievementPointsElement) || !isPrimitive(questsElement) || !isPrimitive(friendsElement)
+				|| !isPrimitive(firstLoginElement) || !isPrimitive(lastLoginElement) || !isPrimitive(cachedElement)) {
+			return null;
+		}
+
+		long cached = Math.multiplyExact(cachedElement.getAsLong(), 1_000L);
+		return HypixelProfileFactory.hypixelProfile(rankElement.getAsString(), levelElement.getAsInt(),
+				guildElement.getAsString(), achievementPointsElement.getAsInt(), questsElement.getAsInt(),
+				friendsElement.getAsInt(), firstLoginElement.getAsLong(), lastLoginElement.getAsLong(), cached);
+	}
+
+	private static boolean isPrimitive(@Nullable JsonElement element) {
+		return element != null && element.isJsonPrimitive();
 	}
 
 }

@@ -19,6 +19,7 @@ public class AlteningAltCredential extends AltCredential {
     public AlteningAltCredential(@NonNull String login, @NonNull String name, @NonNull AccountDetails details) {
         super(login, null);
         this.name = Checks.notBlank(name, "name");
+        Checks.notNull(details, "details");
         this.details = details;
     }
 
