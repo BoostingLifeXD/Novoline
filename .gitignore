@@ -1,0 +1,15 @@
+# 编译产物
+out/
+*.class
+
+# 依赖 / 库（体积大，用 IDE 的 libs 目录或单独分发）
+libs/
+
+# IDE 配置
+.idea/
+*.iml
+
+# 本地 / 临时
+*.log
+.DS_Store
+Thumbs.db
