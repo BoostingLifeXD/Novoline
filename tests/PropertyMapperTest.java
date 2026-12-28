@@ -1,5 +1,6 @@
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.AbstractProperty;
+import cc.novoline.modules.configurations.property.mapper.PropertyFieldData;
 import cc.novoline.modules.configurations.property.mapper.PropertyMapperFactory;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.IntProperty;
@@ -12,6 +13,8 @@ import ninja.leaping.configurate.objectmapping.ObjectMapper;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import ninja.leaping.configurate.objectmapping.Setting;
 import ninja.leaping.configurate.objectmapping.serialize.TypeSerializers;
+
+import java.lang.reflect.Field;
 
 /** Standalone regression test for module property discovery and updates. */
 public final class PropertyMapperTest {
@@ -33,8 +36,12 @@ public final class PropertyMapperTest {
         @Property("missing") private final StringProperty missing = null;
     }
 
-    private static final class InvalidPath {
-        @Property("") private final StringProperty invalid = StringProperty.create();
+    private static final class DefaultName {
+        @Property private final StringProperty derivedName = StringProperty.of("derived");
+    }
+
+    private static final class InvalidSettingPath {
+        @Setting("") private final String invalid = "invalid";
     }
 
     private static final class Failing {
@@ -55,6 +62,7 @@ public final class PropertyMapperTest {
                         new TypeToken<cc.novoline.modules.configurations.property.Property<?>>() {},
                         new PropertySerializer()));
         checkFields(options);
+        checkDefaultNameAndFieldAccess(options);
         checkFailures(options);
     }
 
@@ -104,7 +112,7 @@ public final class PropertyMapperTest {
             if (!expected.getMessage().contains("missing")) throw expected;
         }
         try {
-            options.getObjectMapperFactory().getMapper(InvalidPath.class);
+            options.getObjectMapperFactory().getMapper(InvalidSettingPath.class);
             throw new AssertionError("Accepted an empty property path");
         } catch (ObjectMappingException expected) {
             if (!expected.getMessage().contains("invalid")) throw expected;
@@ -116,6 +124,22 @@ public final class PropertyMapperTest {
             throw new AssertionError("Swallowed a property setter failure");
         } catch (ObjectMappingException expected) {
             if (expected.getCause() != failing.failure || !expected.getMessage().contains("broken")) throw expected;
+        }
+    }
+
+    private static void checkDefaultNameAndFieldAccess(ConfigurationOptions options) throws Exception {
+        DefaultName value = new DefaultName();
+        SimpleCommentedConfigurationNode mapped = SimpleCommentedConfigurationNode.root(options);
+        options.getObjectMapperFactory().getMapper(DefaultName.class).bind(value).serialize(mapped);
+        if (!"derived".equals(mapped.getNode("derivedName").getString())) {
+            throw new AssertionError("Did not derive a property path from the field name");
+        }
+
+        Field field = DefaultName.class.getDeclaredField("derivedName");
+        SimpleCommentedConfigurationNode direct = SimpleCommentedConfigurationNode.root(options);
+        new PropertyFieldData(field, null).serializeTo(value, direct);
+        if (!"derived".equals(direct.getString())) {
+            throw new AssertionError("PropertyFieldData could not access a private field");
         }
     }
 }

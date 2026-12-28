@@ -26,6 +26,7 @@ public final class PropertyFieldData extends ObjectMapper.SampleFieldData {
 
     public PropertyFieldData(Field field, String comment) {
         super(field, comment);
+        field.setAccessible(true);
     }
 
     @Override

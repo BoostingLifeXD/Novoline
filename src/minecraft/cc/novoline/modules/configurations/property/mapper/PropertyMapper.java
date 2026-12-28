@@ -48,7 +48,8 @@ public final class PropertyMapper<T> extends ObjectMapper<T> {
 
     @NonNull
     public static String mapPropertyPath(@NonNull Field field, @NonNull Property annotation) {
-        return annotation.value();
+        final String value = annotation.value();
+        return value.isEmpty() ? field.getName() : value;
     }
 
 }
