@@ -3,6 +3,7 @@ package cc.novoline.modules.move;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.MotionUpdateEvent;
 import cc.novoline.events.events.PacketEvent;
+import cc.novoline.events.events.SettingEvent;
 import cc.novoline.events.events.TickUpdateEvent;
 import cc.novoline.gui.screen.setting.Manager;
 import cc.novoline.gui.screen.setting.Setting;
@@ -17,13 +18,12 @@ import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.network.play.client.C0BPacketEntityAction;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.input.Keyboard;
-
-import static net.minecraft.network.play.client.C0BPacketEntityAction.Action.START_SPRINTING;
-import static net.minecraft.network.play.client.C0BPacketEntityAction.Action.STOP_SPRINTING;
+import org.lwjgl.input.Mouse;
 
 public final class Sprint extends AbstractModule {
 
     private boolean sprinting;
+    private boolean forcedSprintKey;
     @Property("mode")
     private final StringProperty Sprint_mode = PropertyFactory.createString("Legit").acceptableValues("Legit", "AllDirection");
 
@@ -36,6 +36,10 @@ public final class Sprint extends AbstractModule {
 
     @EventTarget
     public void onPacket(PacketEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         switch (Sprint_mode.get()) {
             case "AllDirection": {
                 if (event.getState().equals(PacketEvent.State.OUTGOING)) {
@@ -63,17 +67,17 @@ public final class Sprint extends AbstractModule {
     /* events */
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
+        if (mc.player == null || event.getState() != MotionUpdateEvent.State.PRE) {
+            return;
+        }
+
         switch (Sprint_mode.get()) {
             case "AllDirection": {
-                if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-                    mc.player.setSprinting(mc.player.isMoving());
+                mc.player.setSprinting(mc.player.isMoving());
 
-                    if (mc.player.onGround && !isEnabled(Scaffold.class)) {
-                        if (mc.player.isSprinting() != sprinting) {
-                            //C0BPacketEntityAction packetEntity = new C0BPacketEntityAction(mc.player, mc.player.isSprinting() ? START_SPRINTING : STOP_SPRINTING);
-                            //sendPacketNoEvent(packetEntity);
-                            sprinting = mc.player.isSprinting();
-                        }
+                if (mc.player.onGround && !isEnabled(Scaffold.class)) {
+                    if (mc.player.isSprinting() != sprinting) {
+                        sprinting = mc.player.isSprinting();
                     }
                 }
                 break;
@@ -82,13 +86,45 @@ public final class Sprint extends AbstractModule {
     }
     @EventTarget
     public void onTick(TickUpdateEvent event){
-        switch (Sprint_mode.get()){
-            case "Legit":{
-                if (mc.player != null && mc.world != null && mc.inGameHasFocus) {
-                    KeyBinding.setKeyBindState(mc.gameSettings.keyBindSprint.getKeyCode(), true);
-                }
-                break;
-            }
+        if (Sprint_mode.get().equals("Legit") && mc.player != null && mc.world != null
+                && mc.gameSettings != null && mc.inGameHasFocus) {
+            KeyBinding.setKeyBindState(mc.gameSettings.keyBindSprint.getKeyCode(), true);
+            forcedSprintKey = true;
+        } else {
+            restoreForcedSprintKey();
         }
+    }
+
+    @EventTarget
+    public void onSetting(SettingEvent event) {
+        if (event.getSettingName().equals("SPRINT_MODE") && !Sprint_mode.get().equals("Legit")) {
+            restoreForcedSprintKey();
+        }
+    }
+
+    @Override
+    public void onEnable() {
+        sprinting = false;
+        forcedSprintKey = false;
+    }
+
+    @Override
+    public void onDisable() {
+        restoreForcedSprintKey();
+        sprinting = false;
+    }
+
+    private void restoreForcedSprintKey() {
+        if (!forcedSprintKey || mc.gameSettings == null) {
+            forcedSprintKey = false;
+            return;
+        }
+
+        final int keyCode = mc.gameSettings.keyBindSprint.getKeyCode();
+        final boolean physicallyDown = keyCode < 0
+                ? Mouse.isButtonDown(keyCode + 100)
+                : keyCode > 0 && Keyboard.isKeyDown(keyCode);
+        KeyBinding.setKeyBindState(keyCode, physicallyDown);
+        forcedSprintKey = false;
     }
 }

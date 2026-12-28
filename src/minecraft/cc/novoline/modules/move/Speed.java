@@ -24,11 +24,13 @@ import net.minecraft.network.play.server.S27PacketExplosion;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.MathHelper;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 public final class Speed extends AbstractModule {
 
     /* fields */
     private boolean shouldBoost, expBoost;
+    private boolean forcedJumpKey, forcedForwardKey;
     private double moveSpeed, lastDist, baseSpeed, boostSpeed;
 
     /* LowHop (Tenacity's Speed -> Watchdog -> Low Hop) */
@@ -65,6 +67,10 @@ public final class Speed extends AbstractModule {
 
     @EventTarget
     public void onJump(JumpEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         switch (Speed_mode.get()) {
             case "NewNCP": {
                 if (mc.player.isMoving()) {
@@ -78,14 +84,17 @@ public final class Speed extends AbstractModule {
 
     @EventTarget
     public void onTick(TickUpdateEvent event) {
-        switch (Speed_mode.get()){
-            case "Strafe":{
-                if (mc.player != null && mc.world != null && mc.inGameHasFocus) {
-                    KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), true);
-                    KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(),true);
-                }
-                break;
+        if (Speed_mode.get().equals("Strafe")) {
+            if (mc.player != null && mc.world != null && mc.gameSettings != null && mc.inGameHasFocus) {
+                KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), true);
+                KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(), true);
+                forcedJumpKey = true;
+                forcedForwardKey = true;
+            } else {
+                restoreForcedKeys();
             }
+        } else {
+            restoreForcedKeys();
         }
         setSuffix(Speed_mode.get());
     }
@@ -93,7 +102,12 @@ public final class Speed extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
+
         switch (Speed_mode.get()) {
+            case "Strafe":
             case "NewNCP": {
                 lastDist = mc.player.getLastTickDistance();
                 baseSpeed = mc.player.getBaseMoveSpeed(0.16) * (mc.player.isInLiquid() ? 0.5 : mc.player.movementInput().sneak() && !isEnabled(FastSneak.class) ? 0.8 : 1.0);
@@ -104,40 +118,50 @@ public final class Speed extends AbstractModule {
     }
     @EventTarget
     public void onSetting(SettingEvent event) {
-        if (event.getSettingName().equals("SPEED_TIMER_BOOST") && !timerboost.get()) {
+        if (event.getSettingName().equals("SPEED_MODE")) {
+            if (!Speed_mode.get().equals("Strafe")) {
+                restoreForcedKeys();
+            }
+            if (!Speed_mode.get().equals("LowHop")) {
+                mc.timer.timerSpeed = 1.0F;
+                lowHopAirTicks = 0;
+                lowHopSpeed = 1.5F;
+            }
+        } else if (event.getSettingName().equals("SPEED_TIMER_BOOST") && !timerboost.get()
+                && !Speed_mode.get().equals("LowHop")) {
             mc.timer.timerSpeed = 1.0F;
         }
     }
 
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
+        if (mc.player == null || event.getState() != MotionUpdateEvent.State.PRE) {
+            return;
+        }
+
         switch (Speed_mode.get()) {
             case "NewNCP" :{
-                if (event.getState() == MotionUpdateEvent.State.PRE) {
-                    if (ServerUtils.isHypixel()) {
-                        if (mc.player.getLastTickDistance() > 0) {
-                            if (!isEnabled(Scaffold.class)) {
-                                if (MathHelper.round(event.getY(), 3) % 1 % 0.125 == 0) {
-                                    event.setY(MathHelper.round(event.getY(), 3));
-                                    event.setOnGround(true);
-                                }
-
-                            } else if (mc.player.onGround) {
-                                event.setY(event.getY() + 0.015625);
+                if (ServerUtils.isHypixel()) {
+                    if (mc.player.getLastTickDistance() > 0) {
+                        if (!isEnabled(Scaffold.class)) {
+                            if (MathHelper.round(event.getY(), 3) % 1 % 0.125 == 0) {
+                                event.setY(MathHelper.round(event.getY(), 3));
+                                event.setOnGround(true);
                             }
+
+                        } else if (mc.player.onGround) {
+                            event.setY(event.getY() + 0.015625);
                         }
                     }
                 }
                 break;
             }
             case "LowHop": {
-                if (event.getState() == MotionUpdateEvent.State.PRE) {
-                    // Tenacity's Speed applies its Timer setting every move event.
-                    mc.timer.timerSpeed = lowhop_timer.get();
+                // Tenacity's Speed applies its Timer setting every move event.
+                mc.timer.timerSpeed = lowhop_timer.get();
 
-                    if (mc.player.isMoving() && mc.player.fallDistance < 1.0F && mc.player.onGround) {
-                        mc.player.jump();
-                    }
+                if (mc.player.isMoving() && mc.player.fallDistance < 1.0F && mc.player.onGround) {
+                    mc.player.jump();
                 }
                 break;
             }
@@ -153,6 +177,10 @@ public final class Speed extends AbstractModule {
 
     @EventTarget
     public void onMove(MoveEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (Speed_mode.get().equals("LowHop")) {
             onLowHopMove(event);
             return;
@@ -170,7 +198,8 @@ public final class Speed extends AbstractModule {
 
             } else {
                 setTimer(ServerUtils.serverIs(Servers.SW) || ServerUtils.serverIs(Servers.LOBBY) ? 1.2F : 1.1F);
-                moveSpeed = lastDist - lastDist / bunnyDivFriction;
+                moveSpeed = bunnyDivFriction > 0.0D
+                        ? lastDist - lastDist / bunnyDivFriction : baseSpeed;
             }
 
             if (dmg_boost.get() && expBoost && !mc.player.isPotionActive(Potion.poison) && !mc.player.isBurning()) {
@@ -180,6 +209,8 @@ public final class Speed extends AbstractModule {
 
             event.setMoveSpeed(Math.max(moveSpeed, baseSpeed));
             shouldBoost = mc.player.onGround;
+        } else {
+            setTimer(1.0F);
         }
     }
 
@@ -216,7 +247,7 @@ public final class Speed extends AbstractModule {
         final TargetStrafe targetStrafe = getModule(TargetStrafe.class);
         final KillAura killAura = getModule(KillAura.class);
 
-        return targetStrafe.isEnabled() && killAura.isEnabled()
+        return targetStrafe != null && killAura != null && targetStrafe.isEnabled() && killAura.isEnabled()
                 && killAura.getTarget() != null && killAura.shouldAttack()
                 && targetStrafe.shouldTarget();
     }
@@ -294,7 +325,7 @@ public final class Speed extends AbstractModule {
 
     @EventTarget
     public void onReceive(PacketEvent event) {
-        if (event.getState().equals(PacketEvent.State.INCOMING)) {
+        if (event.getState() == PacketEvent.State.INCOMING) {
             if (lag_back.get() && event.getPacket() instanceof S08PacketPlayerPosLook) {
                 checkModule(getClass());
             }
@@ -304,7 +335,7 @@ public final class Speed extends AbstractModule {
                 checkModule(getClass());
             }
 
-            if (event.getPacket() instanceof S27PacketExplosion) {
+            if (mc.player != null && event.getPacket() instanceof S27PacketExplosion) {
                 S27PacketExplosion explosion = (S27PacketExplosion) event.getPacket();
 
                 if (explosion.getAffectedBlockPositions().isEmpty()) {
@@ -319,10 +350,18 @@ public final class Speed extends AbstractModule {
     public void onEnable() {
         checkModule(Flight.class, Damage.class);
         novoline.getNotificationManager().pop("Enabled Speed.", NotificationType.SUCCESS);
+        shouldBoost = false;
+        expBoost = false;
+        boostSpeed = 0.0D;
+        lastDist = 0.0D;
+        baseSpeed = 0.0D;
         lowHopSpeed = 1.5F;
         lowHopAirTicks = 0;
-        if (mc.player != null){
-            moveSpeed = mc.player.getBaseMoveSpeed();
+        forcedJumpKey = false;
+        forcedForwardKey = false;
+        if (mc.player != null && mc.world != null) {
+            baseSpeed = mc.player.getBaseMoveSpeed(0.16) * (mc.player.isInLiquid() ? 0.5 : mc.player.movementInput().sneak() && !isEnabled(FastSneak.class) ? 0.8 : 1.0);
+            moveSpeed = baseSpeed;
             mc.player.resetLastTickDistance();
         }
 
@@ -331,8 +370,40 @@ public final class Speed extends AbstractModule {
     @Override
     public void onDisable() {
         mc.timer.timerSpeed = 1.0F;
+        restoreForcedKeys();
+        shouldBoost = false;
+        expBoost = false;
+        boostSpeed = 0.0D;
+        moveSpeed = 0.0D;
+        lastDist = 0.0D;
+        baseSpeed = 0.0D;
         lowHopSpeed = 1.5F;
         lowHopAirTicks = 0;
         novoline.getNotificationManager().pop("Disabled Speed.", NotificationType.ERROR);
+    }
+
+    private void restoreForcedKeys() {
+        if (mc.gameSettings == null) {
+            forcedJumpKey = false;
+            forcedForwardKey = false;
+            return;
+        }
+
+        if (forcedJumpKey) {
+            restoreKey(mc.gameSettings.keyBindJump);
+            forcedJumpKey = false;
+        }
+        if (forcedForwardKey) {
+            restoreKey(mc.gameSettings.keyBindForward);
+            forcedForwardKey = false;
+        }
+    }
+
+    private void restoreKey(KeyBinding keyBinding) {
+        final int keyCode = keyBinding.getKeyCode();
+        final boolean physicallyDown = keyCode < 0
+                ? Mouse.isButtonDown(keyCode + 100)
+                : keyCode > 0 && Keyboard.isKeyDown(keyCode);
+        KeyBinding.setKeyBindState(keyCode, physicallyDown);
     }
 }

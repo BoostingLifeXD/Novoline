@@ -8,7 +8,6 @@ import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.exploits.Phase;
 import cc.novoline.utils.ServerUtils;
-import cc.novoline.utils.Timer;
 import net.minecraft.network.play.client.C03PacketPlayer.C04PacketPlayerPosition;
 import net.minecraft.network.play.client.C0BPacketEntityAction;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -18,7 +17,6 @@ import static cc.novoline.modules.EnumModuleType.MOVEMENT;
 public class Step extends AbstractModule {
 
     private boolean resetTimer;
-    private Timer timer = new Timer();
 
     public Step(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "Step", MOVEMENT, "");
@@ -26,13 +24,17 @@ public class Step extends AbstractModule {
 
     @Override
     public void onEnable() {
+        resetTimer = false;
         setSuffix("Watchdog");
     }
 
     @Override
     public void onDisable() {
         mc.timer.timerSpeed = 1.0F;
-        mc.player.stepHeight = 0.625F;
+        resetTimer = false;
+        if (mc.player != null) {
+            mc.player.stepHeight = 0.625F;
+        }
     }
 
     @EventTarget
@@ -42,20 +44,27 @@ public class Step extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
-        //     if (timer.delay(400)) {
-        mc.player.stepHeight = mc.player.isInLiquid() || mc.player.isOnLiquid() || isEnabled(Speed.class) ||
-                isEnabled(Phase.class) || !mc.player.onGround ? 0.625F : 1.0F;
-        //   }
-
         if (resetTimer) {
             mc.timer.timerSpeed = 1.0F;
             resetTimer = false;
         }
+
+        if (mc.player == null) {
+            return;
+        }
+
+        mc.player.stepHeight = mc.player.isInLiquid() || mc.player.isOnLiquid() || isEnabled(Speed.class) ||
+                isEnabled(Phase.class) || !mc.player.onGround ? 0.625F : 1.0F;
+
     }
 
 
     @EventTarget
     public void onStepConfirm(StepConfirmEvent event) {
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
+
         double diffY = mc.player.getEntityBoundingBox().minY - mc.player.posY;
         double posX = mc.player.posX, posY = mc.player.posY, posZ = mc.player.posZ;
 

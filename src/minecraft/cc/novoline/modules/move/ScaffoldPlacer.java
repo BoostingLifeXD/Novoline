@@ -45,6 +45,10 @@ public final class ScaffoldPlacer {
      * face that touches {@code blockPos}.
      */
     public static ScaffoldPlacer createScaffoldPlacer2(BlockPos blockPos) {
+        if (blockPos == null || Minecraft.getInstance().world == null) {
+            return null;
+        }
+
         if (checkBlockPos(blockPos.add(0, -1, 0))) {
             return new ScaffoldPlacer(blockPos.add(0, -1, 0), EnumFacing.UP);
         }
