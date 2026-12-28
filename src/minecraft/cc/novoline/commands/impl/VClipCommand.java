@@ -23,9 +23,25 @@ public final class VClipCommand extends NovoCommand {
         }
 
         final EntityPlayerSP p = Minecraft.getInstance().player;
+        if (p == null) {
+            notifyError("You must be in a world to use vclip!");
+            return;
+        }
+
         final double height = getDouble(args[0]);
 
-        p.setPositionAndUpdate(p.posX, p.posY + height, p.posZ);
+        if (Double.isNaN(height) || Double.isInfinite(height)) {
+            notifyError("Height must be a finite number!");
+            return;
+        }
+
+        final double targetY = p.posY + height;
+        if (Double.isNaN(targetY) || Double.isInfinite(targetY)) {
+            notifyError("Target position must be a finite number!");
+            return;
+        }
+
+        p.setPositionAndUpdate(p.posX, targetY, p.posZ);
     }
 
 }

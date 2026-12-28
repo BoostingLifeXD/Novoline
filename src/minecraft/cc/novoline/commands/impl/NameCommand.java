@@ -18,6 +18,7 @@ import java.net.HttpURLConnection;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
@@ -31,7 +32,8 @@ public final class NameCommand extends NovoCommand {
 
     /* fields */
     private final Cache<String, Player> cache = CacheBuilder.newBuilder().expireAfterAccess(5, TimeUnit.MINUTES).build();
-    private final SimpleDateFormat dateFormatter = new SimpleDateFormat("dd.MM.yyyy");
+    private final ThreadLocal<SimpleDateFormat> dateFormatter =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("dd.MM.yyyy"));
 
     /* constructors */
     public NameCommand(@NonNull Novoline novoline) {
@@ -41,7 +43,7 @@ public final class NameCommand extends NovoCommand {
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args.length < 1) {
+        if (args.length != 1 || args[0].trim().isEmpty()) {
             notifyError("Use .name (name)");
             return;
         }
@@ -75,7 +77,7 @@ public final class NameCommand extends NovoCommand {
     public NameCommand.Player getPlayer(@NonNull String name) throws ExecutionException {
         Checks.notBlank(name, "name");
 
-        return this.cache.get(name.toLowerCase(), () -> {
+        return this.cache.get(name.toLowerCase(Locale.ROOT), () -> {
             HttpURLConnection connection = createConnection("https://api.mojang.com/users/profiles/minecraft/" + name);
             JsonElement element = parseConnectionInput(connection, con -> {
                 try {
@@ -137,7 +139,7 @@ public final class NameCommand extends NovoCommand {
 
     @NonNull
     private String formatTimestamp(final long timestamp) {
-        return this.dateFormatter.format(new Date(timestamp));
+        return this.dateFormatter.get().format(new Date(timestamp));
     }
 
     private static class Player {

@@ -15,6 +15,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import static cc.novoline.modules.PlayerManager.EnumPlayerType.FRIEND;
@@ -39,7 +40,8 @@ public final class TargetCommand extends NovoCommand {
                     "Targets help:", ".target",
                     usage("add (name)", "adds target"),
                     usage("remove (name)", "removes target"),
-                    usage("list", "shows targets")
+                    usage("list", "shows targets"),
+                    usage("clear", "removes all targets")
             ); // @on
             return;
         }
@@ -47,7 +49,7 @@ public final class TargetCommand extends NovoCommand {
         if (args.length == 1) {
             final String arg = args[0];
 
-            switch (arg.toLowerCase()) {
+            switch (arg.toLowerCase(Locale.ROOT)) {
                 case "list":
                 case "l":
                     final List<String> friends = this.novoline.getPlayerManager().whoHas(TARGET);
@@ -66,12 +68,29 @@ public final class TargetCommand extends NovoCommand {
                     break;
 
                 case "clear":
-                    if (this.novoline.getPlayerManager().removeType(TARGET, e -> true)) {
+                    final PlayerManager manager = this.novoline.getPlayerManager();
+
+                    if (manager.removeType(TARGET, e -> e.getValue() == TARGET)) {
                         notify("Target list was cleared");
+
+                        try {
+                            manager.getConfig().save();
+                        } catch (IOException e) {
+                            notifyError("Can't save to file");
+                            manager.getLogger().warn("An error occurred while saving targets list", e);
+                        }
                     } else {
                         notify("Target list is empty");
                     }
 
+                    break;
+
+                case "add":
+                case "remove":
+                case "delete":
+                case "del":
+                case "rem":
+                    sendHelp();
                     break;
 
                 default:
@@ -85,42 +104,34 @@ public final class TargetCommand extends NovoCommand {
 
                     break;
             }
-        } else {
-            try {
-                final String action = args[0], // @off
-                        name = args[1]; // @on
-
-                switch (action.toLowerCase()) {
-                    case "clear": {
-                        this.novoline.getPlayerManager().removeType(TARGET, e -> true);
-                        break;
-                    }
-
-                    case "add": {
-                        add(name);
-                        break;
-                    }
-
-                    case "remove":
-                    case "delete":
-                    case "del":
-                    case "rem": {
-                        remove(name);
-                        break;
-                    }
-
-                    default:
-                        notifyError("Illegal command specified: " + args[0] + "!");
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
+        } else if (args.length == 2) {
+            final String action = args[0], name = args[1];
+            if (name == null || name.trim().isEmpty()) {
+                notifyError("Player name may not be blank!");
+                return;
             }
+
+            switch (action.toLowerCase(Locale.ROOT)) {
+                case "add":
+                    add(name);
+                    break;
+                case "remove":
+                case "delete":
+                case "del":
+                case "rem":
+                    remove(name);
+                    break;
+                default:
+                    notifyError("Illegal command specified: " + args[0] + "!");
+            }
+        } else {
+            sendHelp();
         }
     }
 
     public void add(String name) {
         Checks.notBlank(name, "name");
-        final String lowercase = name.toLowerCase();
+        final String lowercase = name.toLowerCase(Locale.ROOT);
 
         final PlayerManager manager = this.novoline.getPlayerManager();
         final PlayerManager.EnumPlayerType type = manager.getType(lowercase);
@@ -155,7 +166,7 @@ public final class TargetCommand extends NovoCommand {
 
     public void remove(String name) {
         Checks.notBlank(name, "name");
-        final String lowercase = name.toLowerCase();
+        final String lowercase = name.toLowerCase(Locale.ROOT);
 
         final PlayerManager manager = this.novoline.getPlayerManager();
 
@@ -184,7 +195,7 @@ public final class TargetCommand extends NovoCommand {
     public @Nullable List<String> completeTabOptions(String[] args) {
         switch (args.length) { // @off
             case 1:
-                return completeTab(Stream.of("add", "remove", "list"), args[0], true);
+                return completeTab(Stream.of("add", "remove", "list", "clear"), args[0], true);
             case 2:
                 final PlayerManager playerManager = this.novoline.getPlayerManager();
 

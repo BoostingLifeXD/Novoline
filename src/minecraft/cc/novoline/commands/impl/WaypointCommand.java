@@ -7,6 +7,7 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Locale;
 
 import static cc.novoline.utils.messages.MessageFactory.usage;
 import static cc.novoline.utils.notifications.NotificationType.ERROR;
@@ -40,15 +41,31 @@ public final class WaypointCommand extends NovoCommand {
 
         final String action = args[0];
 
-        switch (action.toLowerCase()) {
-            case "add":
+        switch (action.toLowerCase(Locale.ROOT)) {
+            case "add": {
                 if (args.length != 5) {
                     sendHelp();
                     return;
                 }
 
-                module.addWaypoint(Waypoints.Waypoint
-                        .of(args[4], Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3])));
+                final int x;
+                final int y;
+                final int z;
+                try {
+                    x = Integer.parseInt(args[1]);
+                    y = Integer.parseInt(args[2]);
+                    z = Integer.parseInt(args[3]);
+                } catch (NumberFormatException e) {
+                    notifyError("Waypoint coordinates must be valid integers!");
+                    return;
+                }
+
+                if (args[4] == null || args[4].trim().isEmpty()) {
+                    notifyError("Waypoint name may not be blank!");
+                    return;
+                }
+
+                module.addWaypoint(Waypoints.Waypoint.of(args[4], x, y, z));
 
                 try {
                     module.getConfig().save();
@@ -59,12 +76,18 @@ public final class WaypointCommand extends NovoCommand {
                 }
 
                 break;
+            }
 
             case "remove":
             case "delete":
             case "del":
                 if (args.length != 2) {
                     sendHelp();
+                    return;
+                }
+
+                if (args[1] == null || args[1].trim().isEmpty()) {
+                    notifyError("Waypoint name may not be blank!", 5_000);
                     return;
                 }
 
@@ -89,8 +112,21 @@ public final class WaypointCommand extends NovoCommand {
                     return;
                 }
 
-                if (!module.getWaypointsList().isEmpty()) {
-                    module.getWaypointsList().clear();
+                if (module.getWaypointsList().isEmpty()) {
+                    notify("Waypoint list is empty");
+                    break;
+                }
+
+                while (!module.getWaypointsList().isEmpty()) {
+                    module.removeWaypoint(module.getWaypointsList().get(0).getName());
+                }
+
+                try {
+                    module.getConfig().save();
+                    notify("Waypoint list cleared!", 5_000);
+                } catch (IOException e) {
+                    notifyError("Can't save to file", 5_000);
+                    module.getLogger().warn("An error occurred while saving waypoints list", e);
                 }
 
                 break;
@@ -103,12 +139,20 @@ public final class WaypointCommand extends NovoCommand {
 
                 send("Waypoints:");
 
+                if (module.getWaypointsList().isEmpty()) {
+                    send(" - (empty)");
+                    break;
+                }
+
                 for (Waypoints.Waypoint waypoint : module.getWaypointsList()) {
                     send(" - name: \u00A73" + waypoint.getName() + "\u00A7r, " +
                             "coordinates: \u00A78X:\u00A7r " + waypoint.getX() + " \u00A78Y:\u00A7r " + waypoint.getY() + " \u00A78Z:\u00A7r " + waypoint.getZ());
                 }
 
                 break;
+
+            default:
+                sendHelp();
         }
     }
 

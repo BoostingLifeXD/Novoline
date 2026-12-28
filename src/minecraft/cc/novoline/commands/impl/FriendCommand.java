@@ -14,6 +14,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import static cc.novoline.modules.PlayerManager.EnumPlayerType.FRIEND;
@@ -35,7 +36,8 @@ public final class FriendCommand extends NovoCommand {
                 "Friends help:", ".friend",
                 usage("add (name)", "adds friend"),
                 usage("remove (name)", "removes friend"),
-                usage("list", "shows friends")
+                usage("list", "shows friends"),
+                usage("clear", "removes all friends")
         ); // @on
     }
 
@@ -50,7 +52,7 @@ public final class FriendCommand extends NovoCommand {
         if (args.length == 1) {
             final String arg = args[0];
 
-            switch (arg.toLowerCase()) {
+            switch (arg.toLowerCase(Locale.ROOT)) {
                 case "l":
                 case "list": {
                     final List<String> friends = this.novoline.getPlayerManager().whoHas(FRIEND);
@@ -70,14 +72,31 @@ public final class FriendCommand extends NovoCommand {
                 }
 
                 case "clear": {
-                    if (this.novoline.getPlayerManager().removeType(FRIEND, e -> true)) {
+                    final PlayerManager manager = this.novoline.getPlayerManager();
+
+                    if (manager.removeType(FRIEND, e -> e.getValue() == FRIEND)) {
                         notify("Friend list was cleared");
+
+                        try {
+                            manager.getConfig().save();
+                        } catch (IOException e) {
+                            notifyError("Can't save to file");
+                            manager.getLogger().warn("An error occurred while saving friends list", e);
+                        }
                     } else {
                         notify("Friend list is empty");
                     }
 
                     break;
                 }
+
+                case "add":
+                case "remove":
+                case "delete":
+                case "del":
+                case "rem":
+                    sendHelp();
+                    break;
 
                 default: {
                     final PlayerManager.EnumPlayerType type = this.novoline.getPlayerManager().getType(arg);
@@ -92,36 +111,36 @@ public final class FriendCommand extends NovoCommand {
                 }
             }
         } else {
-            try {
-                final String action = args[0], // @off
-                        name = args[1]; // @on
+            if (args.length != 2) {
+                sendHelp();
+                return;
+            }
 
-                switch (action.toLowerCase()) {
-                    case "add": {
-                        add(name);
-                        break;
-                    }
+            final String action = args[0], name = args[1];
+            if (name == null || name.trim().isEmpty()) {
+                notifyError("Player name may not be blank!");
+                return;
+            }
 
-                    case "remove":
-                    case "delete":
-                    case "del":
-                    case "rem": {
-                        remove(name);
-                        break;
-                    }
-
-                    default:
-                        notifyError("Illegal command specified: " + args[0] + "!");
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
+            switch (action.toLowerCase(Locale.ROOT)) {
+                case "add":
+                    add(name);
+                    break;
+                case "remove":
+                case "delete":
+                case "del":
+                case "rem":
+                    remove(name);
+                    break;
+                default:
+                    notifyError("Illegal command specified: " + args[0] + "!");
             }
         }
     }
 
     public void add(String name) {
         Checks.notBlank(name, "name");
-        final String lowercase = name.toLowerCase();
+        final String lowercase = name.toLowerCase(Locale.ROOT);
 
         final PlayerManager manager = this.novoline.getPlayerManager();
         final PlayerManager.EnumPlayerType type = manager.getType(lowercase);
@@ -158,7 +177,7 @@ public final class FriendCommand extends NovoCommand {
 
     public void remove(String name) {
         Checks.notBlank(name, "name");
-        final String lowercase = name.toLowerCase();
+        final String lowercase = name.toLowerCase(Locale.ROOT);
 
         final PlayerManager manager = this.novoline.getPlayerManager();
 
@@ -187,7 +206,7 @@ public final class FriendCommand extends NovoCommand {
     public @Nullable List<String> completeTabOptions(String[] args) {
         switch (args.length) { // @off
             case 1:
-                return completeTab(Stream.of("add", "remove", "list"), args[0], true);
+                return completeTab(Stream.of("add", "remove", "list", "clear"), args[0], true);
             case 2:
                 if (args[0].equalsIgnoreCase("add")) {
                     return completeTab(NetHandlerPlayClient.playerInfoMap.values().stream().map(NetworkPlayerInfo::getGameProfile).map(GameProfile::getName).filter(s -> !this.novoline.getPlayerManager().hasType(s, FRIEND)), args[1], true);
