@@ -120,7 +120,7 @@ public final class CreatingModuleHolder<Module extends AbstractModule> extends M
             final Property srcProperty = (Property) this.field.get(src);
             final Property destProperty = (Property) this.field.get(dest);
 
-            destProperty.set(srcProperty.get());
+            destProperty.setFromConfig(srcProperty.get());
         }
 
     }

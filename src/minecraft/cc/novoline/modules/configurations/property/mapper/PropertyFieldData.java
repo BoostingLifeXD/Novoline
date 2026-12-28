@@ -79,7 +79,7 @@ public final class PropertyFieldData extends ObjectMapper.SampleFieldData {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void updatePropertyValue(@NonNull Property property, @Nullable Object newValue) {
-        property.set(newValue);
+        property.setFromConfig(newValue);
     }
 
     @SuppressWarnings("rawtypes")

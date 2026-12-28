@@ -26,28 +26,29 @@ public final class ListProperty<Type> extends AbstractProperty<List<Type>> {
     }
 
     public ListProperty(@NotNull Collection<Type> values) {
-        this(new ObjectArrayList<>(values));
+        this();
+        value.addAll(values);
     }
 
     @SafeVarargs
     public ListProperty(@NotNull Type... values) {
-        this(new ObjectArrayList<>(values));
+        this(asList(values));
     }
 
     public ListProperty(@Nullable Type value) {
-        this(new ObjectArrayList<>(Collections.singletonList(value)));
+        this(Collections.singletonList(value));
     }
 
     public ListProperty(@Nullable Type value1, @Nullable Type value2) {
-        this(new ObjectArrayList<>(asList(value1, value2)));
+        this(asList(value1, value2));
     }
 
     public ListProperty(@Nullable Type value1, @Nullable Type value2, @Nullable Type value3) {
-        this(new ObjectArrayList<>(asList(value1, value2, value3)));
+        this(asList(value1, value2, value3));
     }
 
     public ListProperty() {
-        this(new ObjectArrayList<>());
+        this(Collections.emptyList());
     }
 
     public static @NotNull <Type> ListProperty<Type> of(@NotNull List<Type> values) {
@@ -55,7 +56,7 @@ public final class ListProperty<Type> extends AbstractProperty<List<Type>> {
     }
 
     public static @NotNull <Type> ListProperty<Type> of(@NotNull Collection<Type> value) {
-        return new ListProperty<>(new ObjectArrayList<>(value));
+        return new ListProperty<>(value);
     }
 
     @SafeVarargs
@@ -83,23 +84,30 @@ public final class ListProperty<Type> extends AbstractProperty<List<Type>> {
     /* methods */
     @Override
     public void set(@Nullable List<Type> value) {
-        if (value == null || inLimits(value)) {
-            super.set(value);
-        } else {
+        if (value != null && hasLimits() && !acceptableValues.containsAll(value)) {
             throw new UnacceptableValueException(
                     "Unable to set " + value + " as it contains unacceptable value(s): " + Collections2
                             .filter(value, input -> !acceptableValues.contains(input)), this);
         }
+        super.set(mutableCopy(value));
     }
 
-    private boolean inLimits(@NotNull List<Type> value) {
-        if (acceptableValues == null || value.isEmpty() || acceptableValues.isEmpty()) return true;
-
-        for (Type srcElement : value) {
-            if (!acceptableValues.contains(srcElement)) return false;
+    @Override
+    public void setFromConfig(@Nullable List<Type> value) {
+        // Filter the saved selection in place on a copy to preserve order and duplicates.
+        List<Type> selected = mutableCopy(value);
+        if (selected != null && hasLimits()) {
+            selected.retainAll(acceptableValues);
         }
+        super.set(selected);
+    }
 
-        return true;
+    private @Nullable List<Type> mutableCopy(@Nullable List<Type> value) {
+        return value == null ? null : new ObjectArrayList<>(value);
+    }
+
+    private boolean hasLimits() {
+        return acceptableValues != null && !acceptableValues.isEmpty();
     }
 
     public ListProperty<Type> acceptableValues(@NotNull Collection<Type> values) {
@@ -130,8 +138,8 @@ public final class ListProperty<Type> extends AbstractProperty<List<Type>> {
     }
 
     public boolean add(@Nullable Type element) {
-        if (acceptableValues != null && !acceptableValues.contains(element)) return false;
-        if (value == null) set(new ObjectArrayList<>());
+        if (hasLimits() && !acceptableValues.contains(element)) return false;
+        if (value == null) set(Collections.emptyList());
 
         return value.add(element);
     }

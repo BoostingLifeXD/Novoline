@@ -6,9 +6,9 @@ import cc.novoline.modules.serializers.PropertySerializer;
 import com.google.common.reflect.TypeToken;
 import ninja.leaping.configurate.ConfigurationNode;
 import ninja.leaping.configurate.ConfigurationOptions;
+import ninja.leaping.configurate.SimpleConfigurationNode;
 import ninja.leaping.configurate.hocon.HoconConfigurationLoader;
 import ninja.leaping.configurate.objectmapping.ObjectMapper;
-import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import ninja.leaping.configurate.objectmapping.serialize.TypeSerializers;
 
 import java.io.BufferedReader;
@@ -26,18 +26,20 @@ public final class SelectboxSerializationTest {
             .acceptableValues("Night Vision", "Blindness", "Nausea");
 
     public static void main(String[] args) throws Exception {
-        roundTrip("Nausea", "Night Vision");
-        roundTrip("Night Vision");
-        roundTrip();
-    }
-
-    private static void roundTrip(String... selected) throws Exception {
         ConfigurationOptions options = ConfigurationOptions.defaults()
                 .setObjectMapperFactory(PropertyMapperFactory.getInstance())
                 .setSerializers(TypeSerializers.newCollection().registerType(
                         new TypeToken<Property<?>>() {}, new PropertySerializer()));
         ObjectMapper<SelectboxSerializationTest> mapper = options.getObjectMapperFactory()
                 .getMapper(SelectboxSerializationTest.class);
+        roundTrip(options, mapper, "Nausea", "Night Vision");
+        roundTrip(options, mapper, "Night Vision");
+        roundTrip(options, mapper);
+        checkConfigUpdates(SimpleConfigurationNode.root(options), mapper);
+    }
+
+    private static void roundTrip(ConfigurationOptions options, ObjectMapper<SelectboxSerializationTest> mapper,
+                                  String... selected) throws Exception {
         StringWriter text = new StringWriter();
         HoconConfigurationLoader loader = HoconConfigurationLoader.builder()
                 .setSink(() -> new BufferedWriter(text))
@@ -70,13 +72,40 @@ public final class SelectboxSerializationTest {
         if (!gui.add("Blindness")) {
             throw new AssertionError("Cannot edit the restored selection");
         }
+    }
+
+    private static void checkConfigUpdates(ConfigurationNode loaded, ObjectMapper<SelectboxSerializationTest> mapper)
+            throws Exception {
+        SelectboxSerializationTest target = new SelectboxSerializationTest();
+        ListProperty<String> gui = target.effects;
+        ConfigurationNode node = loaded.getNode("effects");
+
+        node.setValue(Arrays.asList("Nausea", "Obsolete", "Night Vision", "Nausea"));
+        mapper.bind(target).populate(loaded);
+        if (!gui.get().equals(Arrays.asList("Nausea", "Night Vision", "Nausea"))) {
+            throw new AssertionError("Expected only current selections in saved order");
+        }
 
         node.setValue(Collections.singletonList("Obsolete"));
+        mapper.bind(target).populate(loaded);
+        if (!gui.isEmpty() || !gui.add("Blindness") || gui.add("Obsolete")) {
+            throw new AssertionError("Expected an editable empty selection with the original choices");
+        }
+
+        node.setValue("Night Vision");
+        mapper.bind(target).populate(loaded);
+        if (!gui.get().equals(Collections.singletonList("Night Vision"))) {
+            throw new AssertionError("Failed to restore a legacy scalar");
+        }
+        node.setValue("Obsolete");
+        mapper.bind(target).populate(loaded);
+        if (!gui.isEmpty()) throw new AssertionError("Kept an obsolete legacy scalar");
+
         try {
-            mapper.bind(target).populate(loaded);
-            throw new AssertionError("Accepted an obsolete option");
-        } catch (ObjectMappingException expected) {
-            if (!(expected.getCause() instanceof UnacceptableValueException)) throw expected;
+            gui.set(Arrays.asList("Blindness", "Obsolete"));
+            throw new AssertionError("Direct updates should still reject obsolete options");
+        } catch (UnacceptableValueException expected) {
+            if (!gui.isEmpty()) throw new AssertionError("Invalid update changed the selection");
         }
     }
 }
