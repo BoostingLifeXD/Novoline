@@ -34,14 +34,14 @@ public final class TabSetting {
                 break;
             }
             case SELECTBOX: {
-                for (String string : setting.getSelectBoxProperty().getAcceptableValues()) {
+                for (String string : setting.getSelectBoxOptions()) {
                     this.values.add(new TabValue(this, string));
                 }
 
                 break;
             }
             case COMBOBOX: {
-                for (String string : setting.getComboBox().getAcceptableValues()) {
+                for (String string : setting.getComboBoxProperty().getAcceptableValues()) {
                     this.values.add(new TabValue(this, string));
                 }
 

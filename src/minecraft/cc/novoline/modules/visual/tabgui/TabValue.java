@@ -67,7 +67,7 @@ public final class TabValue {
                         129 + this.setting.getModule().getLongest() + this.setting.getLongestS() + getLong(), ey, setting.getModule().getType().getTabGUI().getColor());
                 Minecraft.getInstance().fontRendererCrack.drawString(this.value,
                         114 + i + this.setting.getModule().getLongest() + this.setting.getLongestS(), y + 3,
-                        this.setting.getSetting().getComboBoxValue().equalsIgnoreCase(this.value) ?
+                        this.setting.getSetting().getComboBoxProperty().equalsIgnoreCase(this.value) ?
                                 new Color(255,255,255).getRGB() :
                                 new Color(163, 163, 163, 255).getRGB(),true);
                 break;
@@ -106,7 +106,7 @@ public final class TabValue {
                 return Minecraft.getInstance().fontRendererCrack.getStringWidth(gay);
             }
             case COMBOBOX: {
-                for (String string : this.setting.getSetting().getComboBox().getAcceptableValues()) {
+                for (String string : this.setting.getSetting().getComboBoxProperty().getAcceptableValues()) {
                     if (Minecraft.getInstance().fontRendererCrack.getStringWidth(string) > longest) {
                         longest = Minecraft.getInstance().fontRendererCrack.getStringWidth(string);
                     }
@@ -115,7 +115,7 @@ public final class TabValue {
                 break;
             }
             case SELECTBOX: {
-                for (String string : this.setting.getSetting().getSelectBoxProperty().getAcceptableValues()) {
+                for (String string : this.setting.getSetting().getSelectBoxOptions()) {
                     if (Minecraft.getInstance().fontRendererCrack.getStringWidth(string) > longest) {
                         longest = Minecraft.getInstance().fontRendererCrack.getStringWidth(string);
                     }

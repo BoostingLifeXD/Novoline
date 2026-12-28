@@ -78,23 +78,20 @@ public class TabGUI extends AbstractModule {
             case Keyboard.KEY_RETURN:
                 if (isTypeOpened) {
                     if (selectedModuleOpened) {
-                        if (Objects.requireNonNull(setting).getSettingType() == SettingType.CHECKBOX) {
-                            setting.getCheckBoxProperty().invert();
+                        if (setting == null) break;
+                        if (setting.getSettingType() == SettingType.CHECKBOX) {
+                            setting.toggleCheckBox();
                         } else {
                             final TabValue selectedValue = selectedSetting.getSelectedValue();
+                            if (selectedValue == null) break;
 
                             switch (setting.getSettingType()) {
                                 case COMBOBOX: {
-                                    setting.setComboBoxValue(selectedValue.getValue());
+                                    setting.selectComboBoxValue(selectedValue.getValue());
                                     break;
                                 }
                                 case SELECTBOX: {
-                                    if (setting.getSelectBox().contains(selectedValue.getValue())) {
-                                        setting.getSelectBox().remove(selectedValue.getValue());
-                                    } else {
-                                        setting.getSelectBox().add(selectedValue.getValue());
-                                    }
-
+                                    setting.toggleSelectBoxOption(selectedValue.getValue());
                                     break;
                                 }
                             }
@@ -130,7 +127,7 @@ public class TabGUI extends AbstractModule {
                         } else {
                             if (Objects.requireNonNull(setting).getSettingType() == SettingType.SLIDER) {
                                 setting.setSliderValue(setting.getDouble() + setting.getIncrement());
-                            } else {
+                            } else if (!selectedSetting.getValues().isEmpty()) {
                                 if (this.valueN == 0) {
                                     this.valueN = selectedSetting.getValues().size() - 1;
                                 } else {
@@ -165,7 +162,7 @@ public class TabGUI extends AbstractModule {
                         } else {
                             if (setting.getSettingType() == SettingType.SLIDER) {
                                 setting.setSliderValue(setting.getDouble() - setting.getIncrement());
-                            } else {
+                            } else if (!selectedSetting.getValues().isEmpty()) {
                                 if (this.valueN == selectedSetting.getValues().size() - 1) {
                                     this.valueN = 0;
                                 } else {
