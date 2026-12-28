@@ -109,7 +109,11 @@ public abstract class RendererLivingEntity<T extends EntityLivingBase> extends R
 
         if (!Reflector.RenderLivingEvent_Pre_Constructor.exists() || !Reflector.postForgeBusEvent(Reflector.RenderLivingEvent_Pre_Constructor, entity, this, x, y, z)) {
 
-            EventManager.call(new RenderEntityEvent(entity, RenderEntityEvent.State.PRE));
+            try {
+                EventManager.call(new RenderEntityEvent(entity, RenderEntityEvent.State.PRE));
+            } catch (RuntimeException ignored) {
+                // Keep a dispatcher failure from aborting entity rendering.
+            }
 
             GlStateManager.pushMatrix();
             GlStateManager.disableCull();
@@ -240,8 +244,12 @@ public abstract class RendererLivingEntity<T extends EntityLivingBase> extends R
             if (Reflector.RenderLivingEvent_Post_Constructor.exists()) {
                 Reflector.postForgeBusEvent(Reflector.RenderLivingEvent_Post_Constructor, entity, this, x, y, z);
             }
+            try {
+                EventManager.call(new RenderEntityEvent(entity, RenderEntityEvent.State.POST));
+            } catch (RuntimeException ignored) {
+                // Keep a dispatcher failure from aborting later entity rendering.
+            }
         }
-        EventManager.call(new RenderEntityEvent(entity, RenderEntityEvent.State.POST));
     }
 
     protected boolean setScoreTeamColor(EntityLivingBase entityLivingBaseIn) {
@@ -361,27 +369,31 @@ public abstract class RendererLivingEntity<T extends EntityLivingBase> extends R
             if (chams.isEnabled() && chams.isValid(entityLivingBase) && chams.isColored().get()) {
                 int sexyHidden = chams.getHidden().getAwtColor().getRGB();
 
-                GL11.glPushAttrib(GL11.GL_ALL_CLIENT_ATTRIB_BITS);
-                GlStateManager.enableBlend();
-                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                GlStateManager.disableTexture2D();
-                GlStateManager.disableLighting(!chams.isMaterial().get());
-                GL11.glColor4f((sexyHidden >> 16 & 0xFF) / 255.0F, (sexyHidden >> 8 & 0xFF) / 255.0F,
-                        (sexyHidden & 0xFF) / 255.0F, Math.max(30 / 255F, chams.getVisibleAlpha() / 255F));
+                GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
+                try {
+                    GlStateManager.enableBlend();
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    GlStateManager.disableTexture2D();
+                    GlStateManager.disableLighting(!chams.isMaterial().get());
+                    GL11.glColor4f((sexyHidden >> 16 & 0xFF) / 255.0F, (sexyHidden >> 8 & 0xFF) / 255.0F,
+                            (sexyHidden & 0xFF) / 255.0F, Math.max(30 / 255F, chams.getVisibleAlpha() / 255F));
 
-                OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 240.0f);
-                GlStateManager.disableDepth();
-                this.mainModel.render(entityLivingBase, p_77036_2_, p_77036_3_, p_77036_4_, p_77036_5_, p_77036_6_, p_77036_7_);
-                GlStateManager.enableDepth();
-                sexyHidden = chams.getVisible().getAwtColor().getRGB();
-                GL11.glColor4f((sexyHidden >> 16 & 0xFF) / 255.0F, (sexyHidden >> 8 & 0xFF) / 255.0F,
-                        (sexyHidden & 0xFF) / 255.0F, Math.max(30 / 255F, chams.getVisibleAlpha() / 255F));
-                this.mainModel.render(entityLivingBase, p_77036_2_, p_77036_3_, p_77036_4_, p_77036_5_, p_77036_6_, p_77036_7_);
+                    OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240.0f, 240.0f);
+                    GlStateManager.disableDepth();
+                    this.mainModel.render(entityLivingBase, p_77036_2_, p_77036_3_, p_77036_4_, p_77036_5_, p_77036_6_, p_77036_7_);
+                    GlStateManager.enableDepth();
+                    sexyHidden = chams.getVisible().getAwtColor().getRGB();
+                    GL11.glColor4f((sexyHidden >> 16 & 0xFF) / 255.0F, (sexyHidden >> 8 & 0xFF) / 255.0F,
+                            (sexyHidden & 0xFF) / 255.0F, Math.max(30 / 255F, chams.getVisibleAlpha() / 255F));
+                    this.mainModel.render(entityLivingBase, p_77036_2_, p_77036_3_, p_77036_4_, p_77036_5_, p_77036_6_, p_77036_7_);
 
-                GlStateManager.enableLighting(!chams.isMaterial().get());
-                GlStateManager.enableTexture2D();
-                GlStateManager.disableBlend();
-                GL11.glPopAttrib();
+                } finally {
+                    GlStateManager.enableLighting(!chams.isMaterial().get());
+                    GlStateManager.enableTexture2D();
+                    GlStateManager.disableBlend();
+                    GlStateManager.enableDepth();
+                    GL11.glPopAttrib();
+                }
             } else {
                 this.mainModel.render(entityLivingBase, p_77036_2_, p_77036_3_, p_77036_4_, p_77036_5_, p_77036_6_, p_77036_7_);
             }
@@ -635,7 +647,11 @@ public abstract class RendererLivingEntity<T extends EntityLivingBase> extends R
 
     public void renderName(T entity, double x, double y, double z) {
         final RenderNameTagEvent renderNameTagEvent = new RenderNameTagEvent(entity);
-        EventManager.call(renderNameTagEvent);
+        try {
+            EventManager.call(renderNameTagEvent);
+        } catch (RuntimeException ignored) {
+            // Keep a dispatcher failure from suppressing the vanilla name tag.
+        }
 
         if (renderNameTagEvent.isCancelled()) return;
 

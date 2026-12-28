@@ -337,7 +337,11 @@ public class GuiIngame extends Gui {
             this.overlayPlayerList.renderPlayerList(i, scoreboard, scoreobjective1);
         }
 
-        EventManager.call(new Render2DEvent(scaledresolution, partialTicks));
+        try {
+            EventManager.call(new Render2DEvent(scaledresolution, partialTicks));
+        } catch (RuntimeException ignored) {
+            // Keep a dispatcher failure from aborting the HUD render.
+        }
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.disableLighting();
         GlStateManager.enableAlpha();
@@ -542,7 +546,11 @@ public class GuiIngame extends Gui {
             ++k;
             ScorePlayerTeam scoreplayerteam1 = scoreboard.getPlayersTeam(((Score) score1).getPlayerName());
             String s1 = ScorePlayerTeam.formatPlayerName(scoreplayerteam1, ((Score) score1).getPlayerName());
-            EventManager.call(new ScoreBoardEvent(k, s1));
+            try {
+                EventManager.call(new ScoreBoardEvent(k, s1));
+            } catch (RuntimeException ignored) {
+                // Keep a dispatcher failure from skipping this scoreboard line.
+            }
 
             if (k == 1) {
                 // OpenNovoline hides the server address by replacing the address line
