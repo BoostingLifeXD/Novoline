@@ -1,5 +1,8 @@
 package cc.novoline.auth;
 
+import cc.novoline.Novoline;
+import cc.novoline.modules.ModuleManager;
+import cc.novoline.modules.misc.IrcChat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -136,7 +139,12 @@ public final class IrcClient {
 
     /** Sends {@code text} to the channel in the background. */
     public static void send(String text) {
-        final String username = cc.novoline.Novoline.getLocalUsername();
+        if (!isIrcSendingAllowed()) {
+            print("§8[§bIRC§8] §cSending via .irc is disabled.");
+            return;
+        }
+
+        final String username = Novoline.getLocalUsername();
 
         final Thread thread = new Thread(() -> {
             try {
@@ -236,11 +244,13 @@ public final class IrcClient {
 
                 lastId = maxId;
 
-                if (!lines.isEmpty()) {
+                if (!lines.isEmpty() && shouldShowIrcMessages()) {
                     final Minecraft mc = Minecraft.getInstance();
                     mc.addScheduledTask(() -> {
-                        for (String line : lines) {
-                            print(line);
+                        if (shouldShowIrcMessages()) {
+                            for (String line : lines) {
+                                print(line);
+                            }
                         }
                     });
                 }
@@ -265,6 +275,30 @@ public final class IrcClient {
 
     private static boolean isMuted(String username) {
         return username != null && MUTED_USERS.contains(normalizeUsername(username));
+    }
+
+    private static boolean shouldShowIrcMessages() {
+        final IrcChat module = getIrcChatModule();
+        return module == null || module.isEnabled() && module.shouldShowMessages();
+    }
+
+    private static boolean isIrcSendingAllowed() {
+        final IrcChat module = getIrcChatModule();
+        return module == null || module.canSendMessages();
+    }
+
+    private static IrcChat getIrcChatModule() {
+        final Novoline novoline = Novoline.getInstance();
+        if (novoline == null) {
+            return null;
+        }
+
+        final ModuleManager moduleManager = novoline.getModuleManager();
+        if (moduleManager == null || !moduleManager.isRegistered(IrcChat.class)) {
+            return null;
+        }
+
+        return moduleManager.getModule(IrcChat.class);
     }
 
     private static String normalizeUsername(String username) {
