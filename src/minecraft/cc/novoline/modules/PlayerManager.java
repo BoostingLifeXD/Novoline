@@ -60,7 +60,14 @@ public final class PlayerManager {
                 }
 
                 name = name.toLowerCase(Locale.ROOT);
-                int ordinal = entry.getValue().getInt(-1);
+                ConfigurationNode node = entry.getValue();
+
+                if (node == null) {
+                    logger.warn("Ignoring player entry with null value: " + name);
+                    continue;
+                }
+
+                int ordinal = node.getInt(-1);
 
                 if (ordinal < 0 || ordinal >= types.length) {
                     logger.warn("Ignoring player entry with invalid type: " + name + " = " + ordinal);

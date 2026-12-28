@@ -15,6 +15,7 @@ import cc.novoline.modules.configurations.property.object.KeyBindProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exceptions.LoadConfigException;
+import cc.novoline.modules.exceptions.UnregisteredModuleException;
 import cc.novoline.modules.serializers.ConfigSerializer;
 import cc.novoline.modules.visual.ClickGUI;
 import cc.novoline.modules.visual.HUD;
@@ -41,6 +42,7 @@ import org.lwjgl.input.Keyboard;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -229,7 +231,13 @@ public abstract class AbstractModule {
         try {
             return (Module) moduleCache.get(moduleClass, () -> moduleManager.getModule(moduleClass));
         } catch (ExecutionException e) {
-            throw new RuntimeException(e);
+            Throwable cause = e.getCause();
+
+            if (cause instanceof UnregisteredModuleException) {
+                throw (UnregisteredModuleException) cause;
+            }
+
+            throw new RuntimeException("Unable to resolve module " + moduleClass.getCanonicalName(), cause);
         }
     }
 
@@ -369,7 +377,7 @@ public abstract class AbstractModule {
 
     public void setSuffix(String suffix) {
         if (suffix != null && !suffix.isEmpty()) {
-            switch (getModule(HUD.class).getSuffixType().get().toLowerCase()) {
+            switch (getModule(HUD.class).getSuffixType().get().toLowerCase(Locale.ROOT)) {
                 case "simple":
                     this.suffix = "\u00A77 " + suffix;
                     break;

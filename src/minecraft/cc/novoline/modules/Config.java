@@ -4,6 +4,7 @@ import cc.novoline.modules.configurations.property.Property;
 import cc.novoline.modules.configurations.property.mapper.PropertyMapperFactory;
 import cc.novoline.modules.exceptions.LoadConfigException;
 import cc.novoline.modules.serializers.PropertySerializer;
+import cc.novoline.utils.java.Checks;
 import com.google.common.reflect.TypeToken;
 import com.typesafe.config.ConfigException;
 import java.io.IOException;
@@ -30,6 +31,7 @@ public final class Config {
 
     /* constructors */
     private Config(@NotNull Path path) {
+        Checks.notNull(path, "path");
         this.file = path;
         this.loader = HoconConfigurationLoader.builder().setDefaultOptions(defaultOptions()).setPath(file).build();
     }
@@ -52,13 +54,11 @@ public final class Config {
     }
 
     public @NotNull ConfigurationNode getNode(String version) {
-        ConfigurationNode rootNode = getRootNode();
-
         if (version == null || version.trim().isEmpty()) {
             throw new IllegalArgumentException("version may not be blank!");
         }
 
-        return rootNode.getNode(version);
+        return getRootNode().getNode(version);
     }
 
     public void load() throws LoadConfigException {
@@ -146,6 +146,7 @@ public final class Config {
     }
 
     public void setRootNode(@NotNull ConfigurationNode rootNode) {
+        Checks.notNull(rootNode, "root node");
         this.rootNode = rootNode;
     }
     //endregion

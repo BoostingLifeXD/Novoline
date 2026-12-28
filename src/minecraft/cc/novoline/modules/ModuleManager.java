@@ -30,7 +30,7 @@ public final class ModuleManager {
     }
 
     /* methods */
-    public <Module extends AbstractModule> @NotNull Module getModule(Class<? extends Module> moduleClass) {
+    public <Module extends AbstractModule> @NotNull Module getModule(@NotNull Class<? extends Module> moduleClass) {
         return moduleManager.getByClass(moduleClass);
     }
 
@@ -38,7 +38,7 @@ public final class ModuleManager {
         return moduleManager.getByNameIgnoreCase(name);
     }
 
-    public @NotNull List<AbstractModule> getModuleListByCategory(EnumModuleType enumModuleType) {
+    public @NotNull List<AbstractModule> getModuleListByCategory(@NotNull EnumModuleType enumModuleType) {
         return moduleManager.getByCategory(enumModuleType);
     }
 

@@ -6,6 +6,9 @@ import cc.novoline.utils.java.Checks;
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectArraySet;
+import it.unimi.dsi.fastutil.objects.ObjectCollection;
+import it.unimi.dsi.fastutil.objects.ObjectSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -87,14 +90,67 @@ public final class ModuleArrayMap extends Object2ObjectArrayMap<@NotNull String,
         super.clear();
     }
 
+    @Override
+    public synchronized int size() {
+        return super.size();
+    }
+
+    @Override
+    public synchronized boolean isEmpty() {
+        return super.isEmpty();
+    }
+
+    @Override
+    public synchronized boolean containsValue(@Nullable Object value) {
+        return super.containsValue(value);
+    }
+
+    /**
+     * Return snapshots so callers can iterate without racing a registration or clear operation.
+     */
+    @Override
+    public synchronized @NotNull ObjectSet<String> keySet() {
+        ObjectArraySet<String> keys = new ObjectArraySet<>(super.size());
+
+        for (String key : super.keySet()) {
+            keys.add(key);
+        }
+
+        return keys;
+    }
+
+    @Override
+    public synchronized @NotNull ObjectCollection<ModuleHolder<?>> values() {
+        ObjectArrayList<ModuleHolder<?>> values = new ObjectArrayList<>(super.size());
+
+        for (ModuleHolder<?> holder : super.values()) {
+            values.add(holder);
+        }
+
+        return values;
+    }
+
+    @Override
+    public synchronized @NotNull Object2ObjectMap.FastEntrySet<String, ModuleHolder<?>> object2ObjectEntrySet() {
+        Object2ObjectArrayMap<String, ModuleHolder<?>> snapshot = new Object2ObjectArrayMap<>(super.size());
+
+        for (Object2ObjectMap.Entry<String, ModuleHolder<?>> entry : super.object2ObjectEntrySet()) {
+            snapshot.put(entry.getKey(), entry.getValue());
+        }
+
+        return snapshot.object2ObjectEntrySet();
+    }
+
     @SuppressWarnings("unchecked")
     public <Module extends AbstractModule> @NotNull Module getByClass(@NotNull Class<? extends Module> moduleClass) {
         Checks.notNull(moduleClass, "module class");
 
         synchronized (this) {
             for (ModuleHolder<?> holder : super.values()) {
-                if (holder.getModule().getClass() == moduleClass) {
-                    return (Module) holder.getModule();
+                AbstractModule module = holder.getModule();
+
+                if (module != null && module.getClass() == moduleClass) {
+                    return (Module) module;
                 }
             }
         }
@@ -108,8 +164,10 @@ public final class ModuleArrayMap extends Object2ObjectArrayMap<@NotNull String,
 
         synchronized (this) {
             for (ModuleHolder<?> holder : super.values()) {
-                if (holder.getModule().getType() == enumModuleType) {
-                    modules.add(holder.getModule());
+                AbstractModule module = holder.getModule();
+
+                if (module != null && module.getType() == enumModuleType) {
+                    modules.add(module);
                 }
             }
         }
@@ -124,7 +182,9 @@ public final class ModuleArrayMap extends Object2ObjectArrayMap<@NotNull String,
 
         synchronized (this) {
             for (ModuleHolder<?> holder : super.values()) {
-                if (holder.getModule().getClass() == moduleClass) {
+                AbstractModule module = holder.getModule();
+
+                if (module != null && module.getClass() == moduleClass) {
                     //noinspection CastToConcreteClass
                     return (ModuleHolder<Module>) holder;
                 }
@@ -141,16 +201,22 @@ public final class ModuleArrayMap extends Object2ObjectArrayMap<@NotNull String,
         }
 
         synchronized (this) {
-            for (Map.Entry<String, ModuleHolder<?>> entry : super.entrySet()) {
+            for (Object2ObjectMap.Entry<String, ModuleHolder<?>> entry : super.object2ObjectEntrySet()) {
                 ModuleHolder<?> holder = entry.getValue();
-                String moduleName = holder.getModule().getName();
+                AbstractModule module = holder.getModule();
+
+                if (module == null) {
+                    continue;
+                }
+
+                String moduleName = module.getName();
                 String key = entry.getKey();
                 boolean matches = ignoreCase
                         ? key.equalsIgnoreCase(name) || moduleName.equalsIgnoreCase(name)
                         : key.equals(name) || moduleName.equals(name);
 
                 if (matches) {
-                    return (Module) holder.getModule();
+                    return (Module) module;
                 }
             }
         }
