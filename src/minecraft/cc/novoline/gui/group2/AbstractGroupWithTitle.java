@@ -28,6 +28,8 @@ public abstract class AbstractGroupWithTitle extends AbstractGroup implements Gr
     public void onDraw(int mouseX, int mouseY) {
         drawRect(this.x, this.y, this.width, this.height, this.color);
 
+        updateTitlePositionIfPresent();
+
         if (this.title != null) {
             this.title.draw(mouseX, mouseY);
         }
@@ -60,7 +62,7 @@ public abstract class AbstractGroupWithTitle extends AbstractGroup implements Gr
         updateTitlePositionIfPresent();
     }
 
-    private void updateTitlePositionIfPresent() {
+    protected final void updateTitlePositionIfPresent() {
         if (this.title != null) {
             updateTitlePosition();
         }

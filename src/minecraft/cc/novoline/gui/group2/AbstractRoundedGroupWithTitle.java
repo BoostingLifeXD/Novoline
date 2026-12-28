@@ -27,6 +27,8 @@ public abstract class AbstractRoundedGroupWithTitle extends AbstractGroupWithTit
     public void onDraw(int mouseX, int mouseY) {
         drawRoundedRect(this.x, this.y, this.width, this.height, this.radius, this.color);
 
+        updateTitlePositionIfPresent();
+
         if (this.title != null) {
             this.title.draw(mouseX, mouseY);
         }
