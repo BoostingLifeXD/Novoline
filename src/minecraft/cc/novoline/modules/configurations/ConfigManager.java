@@ -106,7 +106,6 @@ public final class ConfigManager {
 
                     try {
                         propertyFieldData.copyValue(srcHolder.getModule(), destHolder.getModule(), disable);
-                        // System.out.println("copied value " + propertyName + " - " + moduleName);
 
                         success++;
                     } catch (Throwable t) {
@@ -250,7 +249,6 @@ public final class ConfigManager {
                 createDirectories(configsFolder);
             } catch (IOException e) {
                 getLogger().error("An I/O error occurred while creating configs folder", e);
-                e.printStackTrace();
             }
         }
 

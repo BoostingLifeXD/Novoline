@@ -22,7 +22,6 @@ public final class PropertyFieldData extends ObjectMapper.SampleFieldData {
 
     public PropertyFieldData(Field field, String comment) {
         super(field, comment);
-        // System.out.println("created new field data");
     }
 
     @Override
@@ -59,8 +58,6 @@ public final class PropertyFieldData extends ObjectMapper.SampleFieldData {
 
     private void set(@NonNull Object container, @NonNull Field field,
                      Object newVal) throws ObjectMappingException, IllegalAccessException {
-        // System.out.println("set \"" + newVal + "\" to \"" + field.getName() + "\"");
-
         final Property<?> property = getPropertyFromContainer(field, container);
         final Object newValue = ((Property<?>) newVal).get();
 

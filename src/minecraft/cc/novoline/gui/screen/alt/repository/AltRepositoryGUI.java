@@ -499,7 +499,6 @@ public class AltRepositoryGUI extends GuiScreen {
 
     private void setScrolled(int value) {
         this.scrolled = MathHelper.clamp_int(value, 0, Math.max(0, this.alts.size() - this.visibleAltsCount));
-        // System.out.println("setting value " + scrolled + " (" + value + ")");
     }
 
     private void updateVisibleAlts() {

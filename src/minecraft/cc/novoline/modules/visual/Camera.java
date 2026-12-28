@@ -74,7 +74,7 @@ public class Camera extends AbstractModule {
 			try {
 				mc.entityRenderer.loadCustomShader();
 			} catch(IOException e) {
-				e.printStackTrace();
+				// Shader loading is retried on the next render event.
 			}
 		}
 	}

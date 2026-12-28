@@ -34,7 +34,6 @@ public abstract class NovoGuiScreen extends GuiScreen {
     /* methods */
     protected void register(@NonNull Element element) {
         elements.add(element);
-        // System.out.println("Registered an element: " + element.getClass().getSimpleName());
     }
 
     private long lastMessageTimestamp;

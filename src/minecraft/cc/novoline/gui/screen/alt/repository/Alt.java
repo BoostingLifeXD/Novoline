@@ -456,8 +456,8 @@ public class Alt {
                 renderManager.setRenderShadow(false);
                 renderManager.renderEntityWithPosYaw(player, 0.0D, 0.0D, 0.0D, 0.0F, 1.0F);
                 renderManager.setRenderShadow(true);
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
+                // Skip this player preview and continue drawing the account list.
             }
 
             GL11.glDisable(GL11.GL_DEPTH_TEST);
