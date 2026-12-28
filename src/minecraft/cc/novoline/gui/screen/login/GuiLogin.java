@@ -64,6 +64,10 @@ public class GuiLogin extends GuiScreen {
     public void initGui() {
         Display.setTitle("Novoline - GuiLogin");
         initTime = System.currentTimeMillis();
+        if (backgroundShader != null) {
+            backgroundShader.delete();
+            backgroundShader = null;
+        }
         try {
             backgroundShader = new BackGround("/assets/minecraft/background/mainmenu.fsh");
         } catch (IOException var9) {
@@ -213,6 +217,15 @@ public class GuiLogin extends GuiScreen {
         }
 
         super.drawScreen(mouseX, mouseY, partialTicks);
+    }
+
+    @Override
+    public void onGuiClosed() {
+        if (backgroundShader != null) {
+            backgroundShader.delete();
+            backgroundShader = null;
+        }
+        super.onGuiClosed();
     }
 
     /** Draws vanilla text horizontally centered on {@code centerX}. */
