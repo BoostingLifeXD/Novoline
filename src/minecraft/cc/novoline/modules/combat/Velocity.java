@@ -16,20 +16,16 @@ import cc.novoline.modules.configurations.property.object.IntProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exploits.Blink;
-import cc.novoline.modules.move.Speed;
 import cc.novoline.utils.DebugUtil;
 import net.minecraft.block.BlockAir;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.Packet;
-import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.network.play.server.S12PacketEntityVelocity;
 import net.minecraft.network.play.server.S27PacketExplosion;
 import net.minecraft.util.AxisAlignedBB;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.input.Keyboard;
-
-import java.util.concurrent.ThreadLocalRandom;
 
 import static cc.novoline.gui.screen.setting.Manager.put;
 import static cc.novoline.modules.configurations.property.object.PropertyFactory.booleanFalse;
@@ -65,17 +61,16 @@ public final class Velocity extends AbstractModule {
 
     /* methods */
     public boolean shouldCancel() {
-        return isEnabled(Blink.class) || horizontal.get().equals(0) && vertical.get().equals(0)/* || isEnabled(Speed.class)*/;
+        return isEnabled(Blink.class) || horizontal.get().equals(0) && vertical.get().equals(0);
     }
-    //草拟吗了个逼的gast你往这里写你妈isEnabled(Speed.class)我草你吗
     @Override
     public void onDisable(){
         super.onDisable();
     }
     @EventTarget
     public void onKarhuVelocity(BlockAABBEvent event){
-        //if (getParent().onSwing.getValue() || getParent().onSprint.getValue() && !mc.thePlayer.isSwingInProgress) return;
         if (!velocity_mode.get().equals("Karhu")) return;
+        if (mc.player == null) return;
         if (event.getBlock() instanceof BlockAir && mc.player.hurtTime > 0 && mc.player.ticksSinceVelocity <= 9) {
             final double x = event.getBlockPos().getX(), y = event.getBlockPos().getY(), z = event.getBlockPos().getZ();
 
@@ -86,7 +81,8 @@ public final class Velocity extends AbstractModule {
     }
     @EventTarget
     public void onKeepY(MotionUpdateEvent event){
-        if (velocity_mode.get().equals("Karhu")&& KarhuKeepY.get() ){
+        if (event.getState() != MotionUpdateEvent.State.PRE) return;
+        if (mc.player != null && velocity_mode.get().equals("Karhu") && KarhuKeepY.get()){
             mc.player.posY -= mc.player.posY - mc.player.lastTickPosY;
             mc.player.lastTickPosY -= mc.player.posY - mc.player.lastTickPosY;
             mc.player.cameraYaw = mc.player.cameraPitch = 0.1F;
@@ -95,32 +91,41 @@ public final class Velocity extends AbstractModule {
 
     @EventTarget
     public void onVelocity(PacketEvent event) {
+        if (!event.getState().equals(PacketEvent.State.INCOMING)) {
+            return;
+        }
         switch (velocity_mode.get()) {
             case "Simple":{
-                if (event.getState().equals(PacketEvent.State.INCOMING)) {
-                    if (event.getPacket() instanceof S12PacketEntityVelocity) {
-                        S12PacketEntityVelocity packet = (S12PacketEntityVelocity) event.getPacket();
+                if (mc.player != null && event.getPacket() instanceof S12PacketEntityVelocity) {
+                    S12PacketEntityVelocity packet = (S12PacketEntityVelocity) event.getPacket();
 
-                        if (packet.getEntityID() == mc.player.getEntityID()) {
-                            if (!shouldCancel()) {
-                                if (Math.random() <= chance.get() / 100) {
-                                    packet.setMotionX(packet.getMotionX() * horizontal.get() / 100);
-                                    packet.setMotionY(packet.getMotionY() * vertical.get() / 100);
-                                    packet.setMotionZ(packet.getMotionZ() * horizontal.get() / 100);
-                                } else {
-                                    packet.setMotionX(packet.getMotionX());
-                                    packet.setMotionY(packet.getMotionY());
-                                    packet.setMotionZ(packet.getMotionZ());
-                                }
-
+                    if (packet.getEntityID() == mc.player.getEntityID()) {
+                        if (!shouldCancel()) {
+                            if (Math.random() < chance.get() / 100.0D) {
+                                packet.setMotionX(packet.getMotionX() * horizontal.get() / 100);
+                                packet.setMotionY(packet.getMotionY() * vertical.get() / 100);
+                                packet.setMotionZ(packet.getMotionZ() * horizontal.get() / 100);
                             } else {
-                                event.setCancelled(true);
+                                packet.setMotionX(packet.getMotionX());
+                                packet.setMotionY(packet.getMotionY());
+                                packet.setMotionZ(packet.getMotionZ());
                             }
 
-                            if (alerts.get()) {
-                                DebugUtil.log("Detector","Velocity");
-                            }
+                        } else {
+                            event.setCancelled(true);
                         }
+
+                        if (alerts.get()) {
+                            DebugUtil.log("Detector","Velocity");
+                        }
+                    }
+                }
+                break;
+            } case "Cancel": {
+                if (mc.player != null && event.getPacket() instanceof S12PacketEntityVelocity) {
+                    S12PacketEntityVelocity packet = (S12PacketEntityVelocity) event.getPacket();
+                    if (packet.getEntityID() == mc.player.getEntityID()) {
+                        event.setCancelled(true);
                     }
                 }
                 break;
@@ -136,10 +141,6 @@ public final class Velocity extends AbstractModule {
                         entity.ticksSincePlayerVelocity = 0;
                     }
                 }
-//                } else if (packet instanceof S08PacketPlayerPosLook && mc.getNetHandler().doneLoadingTerrain) {
-//                    mc.player.ticksSinceTeleport = 0;
-//                }
-
                 break;
 
             }
@@ -148,21 +149,21 @@ public final class Velocity extends AbstractModule {
 
     @EventTarget
     private void onExplosion(PacketEvent event) {
-        switch (velocity_mode.get()){
-            case "Simple":{
-                if (event.getState().equals(PacketEvent.State.INCOMING)) {
-                    if (shouldCancel() && event.getPacket() instanceof S27PacketExplosion) {
-                        event.setCancelled(true);
-                    }
-                }
-                break;
-            }
+        if (!event.getState().equals(PacketEvent.State.INCOMING) || !(event.getPacket() instanceof S27PacketExplosion)) {
+            return;
+        }
+        if (velocity_mode.get().equals("Cancel") || velocity_mode.get().equals("Simple") && shouldCancel()) {
+            event.setCancelled(true);
         }
     }
 
     public void handleExplosion(Minecraft gameController, S27PacketExplosion packet) {
+        if (gameController == null || gameController.player == null || packet == null
+                || velocity_mode.get().equals("Cancel")) {
+            return;
+        }
         if (!shouldCancel()) {
-            if (Math.random() <= chance.get() / 100) {
+            if (Math.random() < chance.get() / 100.0D) {
                 gameController.player.motionX += packet.getMotionX() * horizontal.get() / 100;
                 gameController.player.motionY += packet.getMotionY() * vertical.get() / 100;
                 gameController.player.motionZ += packet.getMotionZ() * horizontal.get() / 100;
@@ -176,13 +177,15 @@ public final class Velocity extends AbstractModule {
 
     @EventTarget
     public void onUpdate(TickUpdateEvent event) {
-        //velocity_mode.get()
         switch (velocity_mode.get()){
             case "Simple":{
                 setSuffix(horizontal.get() + ".0%" + " " + vertical.get() + ".0%");
                 break;
             } case "Karhu": {
                 setSuffix("Karhu");
+                break;
+            } case "Cancel": {
+                setSuffix("Cancel");
                 break;
             }
         }
@@ -197,6 +200,9 @@ public final class Velocity extends AbstractModule {
                 break;
             } case "Karhu": {
                 setSuffix("Karhu");
+                break;
+            } case "Cancel": {
+                setSuffix("Cancel");
                 break;
             }
         }

@@ -13,6 +13,7 @@ import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.IntProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.utils.Timer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
 import net.minecraft.item.ItemTool;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -25,6 +26,7 @@ import static cc.novoline.modules.configurations.property.object.PropertyFactory
 public final class AutoClicker extends AbstractModule {
 
     private final Timer timer = new Timer();
+    private int clickDelay = 100;
 
     /* properties @off */
     @Property("minimum-cps")
@@ -39,26 +41,44 @@ public final class AutoClicker extends AbstractModule {
         super(moduleManager, "AutoClicker", "Auto Clicker", Keyboard.KEY_NONE, EnumModuleType.COMBAT);
         Manager.put(new Setting("MINRAND", "Min CPS", SettingType.SLIDER, this, this.minimumCps, 1));
         Manager.put(new Setting("MAXRAND", "Max CPS", SettingType.SLIDER, this, this.maximumCps, 1));
-/*        Manager.put(new Setting("BLOCK_HIT", "Block Hit", SettingType.CHECKBOX, this, this.blockHit));
-        Manager.put(new Setting("DESTROY_BLOCKS", "Destroy Blocks", SettingType.CHECKBOX, this, this.destroyBlocks));*/
         Manager.put(new Setting("ONLY_SWORDAXE", "Only Swords/Tools", SettingType.CHECKBOX, this, this.onlySwordsTools));
     }
 
     /* events */
     @EventTarget
     public void onTick(TickUpdateEvent event) {
-        if (mc.gameSettings.keyBindAttack.isKeyDown()) {
-            if (!onlySwordsTools.get() || mc.player.getHeldItem() != null && (mc.player.getHeldItem().getItem() instanceof ItemTool || mc.player.getHeldItem().getItem() instanceof ItemSword)) {
-                if (timer.delay(1000 / ThreadLocalRandom.current().nextInt(minimumCps.get(), maximumCps.get() + 1))) {
-                    mc.player.swingItem();
+        if (mc.player == null || mc.world == null || mc.playerController == null || mc.currentScreen != null
+                || !mc.gameSettings.keyBindAttack.isKeyDown()) return;
 
-                    if (mc.objectMouseOver.entityHit != null) {
-                        mc.playerController.attackEntity(mc.player, mc.objectMouseOver.entityHit);
-                    }
+        final ItemStack heldItem = mc.player.getHeldItem();
+        if (onlySwordsTools.get() && (heldItem == null
+                || !(heldItem.getItem() instanceof ItemTool || heldItem.getItem() instanceof ItemSword))) return;
 
-                    timer.reset();
-                }
+        if (timer.delay(clickDelay)) {
+            timer.reset();
+            clickDelay = nextClickDelay();
+            mc.player.swingItem();
+
+            if (mc.objectMouseOver != null && mc.objectMouseOver.entityHit != null) {
+                mc.playerController.attackEntity(mc.player, mc.objectMouseOver.entityHit);
             }
         }
+    }
+
+    private int nextClickDelay() {
+        Integer configuredMinimum = minimumCps.get();
+        Integer configuredMaximum = maximumCps.get();
+        int firstCps = configuredMinimum == null ? 1 : Math.max(1, Math.min(20, configuredMinimum));
+        int secondCps = configuredMaximum == null ? 20 : Math.max(1, Math.min(20, configuredMaximum));
+        int minimum = Math.min(firstCps, secondCps);
+        int maximum = Math.max(firstCps, secondCps);
+        int cps = ThreadLocalRandom.current().nextInt(minimum, maximum + 1);
+        return 1000 / cps;
+    }
+
+    @Override
+    public void onEnable() {
+        timer.reset();
+        clickDelay = nextClickDelay();
     }
 }

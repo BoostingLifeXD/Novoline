@@ -1,6 +1,5 @@
 package cc.novoline.modules.combat;
 
-import cc.novoline.Novoline;
 import cc.novoline.events.EventManager;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.*;
@@ -16,21 +15,11 @@ import cc.novoline.modules.configurations.property.object.*;
 import cc.novoline.modules.exploits.Blink;
 import cc.novoline.modules.exploits.Teleport;
 import cc.novoline.modules.move.Scaffold;
-import cc.novoline.modules.move.Speed;
 import cc.novoline.modules.player.Freecam;
-import cc.novoline.utils.*;
 import cc.novoline.utils.Timer;
-import cc.novoline.utils.fonts.impl.Fonts;
+import cc.novoline.utils.*;
 import cc.novoline.utils.notifications.NotificationType;
-import cc.novoline.utils.pathfinding.AStarCustomPathfinder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiChat;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityGolem;
@@ -40,18 +29,12 @@ import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
-import net.minecraft.item.ItemArmor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemSword;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.client.*;
-import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.network.play.server.S45PacketTitle;
 import net.minecraft.util.*;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -78,12 +61,10 @@ public class InfiniteAura extends AbstractModule {
 
     /* fields */
     private Entity target;
-    private int switchIndex;
     private List<Entity> targetList = new CopyOnWriteArrayList<>();
     private final Timer timerAttack = new Timer(), timerSwitch = new Timer(), lossTimer = new Timer();
     private final Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
     private final List<Packet<?>> toDispatch = new ArrayList<>();
-    private boolean blinking, blocking, sentC08;
 
     /* properties @off */
     @Property("aps")
@@ -129,17 +110,20 @@ public class InfiniteAura extends AbstractModule {
     }
 
     public boolean shouldAttack() {
-        return target != null && target.isEntityAlive() && mc.player.getDistanceToEntity(target) <=
+        return mc.player != null && mc.world != null && target instanceof EntityLivingBase && target.isEntityAlive() && mc.player.getDistanceToEntity(target) <=
                 (mc.player.canEntityBeSeen(target) ? range() : wallRange()) && !isEnabled(Scaffold.class);
     }
 
     public boolean shouldRotate() {
-        return shouldAttack() && !serverLag() && !isEnabled(Scaffold.class) && !mc.playerController.isBreakingBlock();
+        return mc.playerController != null && shouldAttack() && !serverLag() && !isEnabled(Scaffold.class) && !mc.playerController.isBreakingBlock();
     }
 
     private boolean isAutismShopKeeperCheck(Entity target) {
         IChatComponent component = target.getDisplayName();
         String formatted = component.getFormattedText();
+        if (formatted.length() < 2) {
+            return false;
+        }
         String unFormatted = component.getUnformattedText();
         boolean first = !formatted.substring(0, formatted.length() - 2).contains("\u00A7");
         boolean second = formatted.substring(formatted.length() - 2).contains("\u00A7");
@@ -149,11 +133,21 @@ public class InfiniteAura extends AbstractModule {
     @EventTarget
     public void targetSwitching(MotionUpdateEvent e) {
         if (e.getState().equals(MotionUpdateEvent.State.PRE)) {
+            if (mc.player == null || mc.world == null) {
+                target = null;
+                targetList.clear();
+                return;
+            }
 
             if (targetsInRange() > 0) {
                 targetList = getTargetsFromRange();
             } else {
                 targetList = getEntityList();
+            }
+
+            if (targetList.isEmpty()) {
+                target = null;
+                return;
             }
 
             if (target != null && !target.isEntityAlive()) {
@@ -245,6 +239,9 @@ public class InfiniteAura extends AbstractModule {
 
 
     public boolean isValidEntity(@NonNull Entity target) {
+        if (target == null || mc.player == null) {
+            return false;
+        }
         final boolean mobsTarget = targets.contains("Mobs"), animalsTarget = targets.contains("Animals"), //
                 playersTarget = targets.contains("Players"), invisibleTarget = targets.contains("Invisibles");
 
@@ -343,17 +340,6 @@ public class InfiniteAura extends AbstractModule {
     }
 
     @EventTarget
-    public void onRender2D(Render2DEvent event) {
-        if (targetHud.get()) {
-            if (shouldAttack()) {
-                if (target instanceof EntityPlayer && !(mc.currentScreen instanceof GuiChat)) {
-//                    RenderUtils.renderTHUD(this, (EntityPlayer) target);
-                }
-            }
-        }
-    }
-
-    @EventTarget
     public void onAutoDisable(PacketEvent event) {
         if (event.getState().equals(PacketEvent.State.INCOMING)) {
             if (ServerUtils.serverIs(Servers.DUELS) && event.getPacket() instanceof S45PacketTitle) {
@@ -364,10 +350,12 @@ public class InfiniteAura extends AbstractModule {
 
                     if (text.equals("VICTORY!")) {
                         novoline.getNotificationManager().pop("Check chat for stats", 1000, NotificationType.INFO);
-                        DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Your hp: " + EnumChatFormatting.GREEN + mc.player.getHealth());
+                        if (mc.player != null) {
+                            DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Your hp: " + EnumChatFormatting.GREEN + mc.player.getHealth());
+                        }
                     }
 
-                    if (text.equals("GAME OVER!")) {
+                    if (text.equals("GAME OVER!") && target instanceof EntityLivingBase) {
                         novoline.getNotificationManager().pop("Check chat for stats", 1000, NotificationType.INFO);
                         DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Opponent hp: " + EnumChatFormatting.GREEN + ((EntityLivingBase) target).getHealth());
                     }
@@ -442,7 +430,7 @@ public class InfiniteAura extends AbstractModule {
 
 
     private boolean canTeleport(Entity entity) {
-        if(!mc.player.onGround){
+        if (entity == null || mc.player == null || mc.world == null || !mc.player.onGround) {
             return false;
         }
         double maximumStepDistance = 0.1;

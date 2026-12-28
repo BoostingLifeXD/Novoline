@@ -1,7 +1,6 @@
 package cc.novoline.modules.combat;
 
 
-import cc.novoline.Novoline;
 import cc.novoline.events.EventManager;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.*;
@@ -20,7 +19,6 @@ import cc.novoline.modules.move.Scaffold;
 import cc.novoline.modules.player.Freecam;
 import cc.novoline.utils.Timer;
 import cc.novoline.utils.*;
-import cc.novoline.utils.fonts.impl.Fonts;
 import cc.novoline.utils.notifications.NotificationType;
 import cc.novoline.utils.pathfinding.AStarCustomPathfinder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -121,10 +119,6 @@ public final class KillAura extends AbstractModule {
     private final IntProperty thx = PropertyFactory.createInt((int) screenSize.getWidth() / 4).minimum(1).maximum((int) screenSize.getWidth() / 2);
     @Property("th-y")
     private final IntProperty thy = PropertyFactory.createInt((int) screenSize.getHeight() / 4).minimum(1).maximum((int) screenSize.getHeight() / 2);
-    //  @Property("hvh")
-    //  private final KeyBindProperty hvh = PropertyFactory.keyboardKeyBinding(Keyboard.KEY_N);
-
-
     /* constructors @on */
     public KillAura(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "Killaura", "Kill Aura", EnumModuleType.COMBAT, "Automatically attacks entities around you");
@@ -137,7 +131,7 @@ public final class KillAura extends AbstractModule {
         Manager.put(new Setting("BLOCK_RANGE", "Block Range", SettingType.SLIDER, this, blockRange, 0.1));
         Manager.put(new Setting("WALL_RANGE", "Wall Range", SettingType.SLIDER, this, wallRange, 0.1));
         Manager.put(new Setting("AURA_FOV", "FOV Check", SettingType.SLIDER, this, fovCheck, 1));
-        Manager.put(new Setting("AURA_FOV", "Angle Smoothing", SettingType.SLIDER, this, smoothness, 5));
+        Manager.put(new Setting("AURA_SMOOTHNESS", "Angle Smoothing", SettingType.SLIDER, this, smoothness, 5));
         Manager.put(new Setting("TARGETS", "Targets", SettingType.SELECTBOX, this, targets));
         Manager.put(new Setting("KA_FILTER", "Filters", SettingType.SELECTBOX, this, filters));
         Manager.put(new Setting("KA_PARTICLES", "Particles", SettingType.SELECTBOX, this, particles));
@@ -149,17 +143,24 @@ public final class KillAura extends AbstractModule {
         Manager.put(new Setting("AUTOBLOCK", "AutoBlock", SettingType.CHECKBOX, this, autoBlock));
         Manager.put(new Setting("TAR_HUD", "Target HUD", SettingType.CHECKBOX, this, targetHud));
         Manager.put(new Setting("KADISABLE", "Disable On", SettingType.SELECTBOX, this, autoDisable));
-        //  Manager.put(new Setting("KA_HVH", "HVH preset", SettingType.BINDABLE, this, hvh));
     }
 
     //methods
     @Override
     public void onDisable() {
-        yaw = iyaw = mc.player.rotationYaw;
-        pitch = ipitch = mc.player.rotationPitch;
+        if (mc.player != null) {
+            yaw = iyaw = mc.player.rotationYaw;
+            pitch = ipitch = mc.player.rotationPitch;
+        }
         target = null;
         targetList.clear();
         dispatchPackets();
+        if (blocking) {
+            sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
+        }
+        blocking = false;
+        switchIndex = 0;
+        goBack = false;
         novoline.getNotificationManager().pop("Disaled KillAura.", NotificationType.ERROR);
     }
 
@@ -167,8 +168,10 @@ public final class KillAura extends AbstractModule {
     public void onEnable() {
         setSuffix(mode.get());
         alpha = 0;
-        iyaw = mc.player.rotationYaw;
-        ipitch = mc.player.rotationPitch;
+        if (mc.player != null) {
+            iyaw = mc.player.rotationYaw;
+            ipitch = mc.player.rotationPitch;
+        }
         lossTimer.reset();
 
         if (blink.get()) {
@@ -205,22 +208,25 @@ public final class KillAura extends AbstractModule {
     }
 
     public boolean shouldAttack() {
-        return target != null && target.isEntityAlive() && mc.player.getDistanceToEntity(target) <=
+        return mc.player != null && mc.world != null && target instanceof EntityLivingBase && target.isEntityAlive() && mc.player.getDistanceToEntity(target) <=
                 (mc.player.canEntityBeSeen(target) ? range() : wallRange()) && isInFOV() && !isEnabled(Scaffold.class);
     }
 
     public boolean shouldRotate() {
-        return shouldAttack() && !serverLag() && !isEnabled(Scaffold.class) && !mc.playerController.isBreakingBlock();
+        return mc.playerController != null && shouldAttack() && !serverLag() && !isEnabled(Scaffold.class) && !mc.playerController.isBreakingBlock();
     }
 
     public boolean shouldBlock() {
-        return autoBlock.get() && target != null && heldSword() && target.isEntityAlive() && isEnabled() && !mc.playerController.isBreakingBlock() &&
+        return mc.player != null && mc.world != null && mc.playerController != null && autoBlock.get() && target != null && heldSword() && target.isEntityAlive() && isEnabled() && !mc.playerController.isBreakingBlock() &&
                 mc.player.getDistanceToEntity(target) <= (mc.player.canEntityBeSeen(target) ? blockRange() : wallRange()) && !isEnabled(Scaffold.class);
     }
 
     private boolean isAutismShopKeeperCheck(Entity target) {
         IChatComponent component = target.getDisplayName();
         String formatted = component.getFormattedText();
+        if (formatted.length() < 2) {
+            return false;
+        }
         String unFormatted = component.getUnformattedText();
         boolean first = !formatted.substring(0, formatted.length() - 2).contains("\u00A7");
         boolean second = formatted.substring(formatted.length() - 2).contains("\u00A7");
@@ -248,6 +254,12 @@ public final class KillAura extends AbstractModule {
     @EventTarget
     public void targetSwitching(MotionUpdateEvent e) {
         if (e.getState().equals(MotionUpdateEvent.State.PRE)) {
+            if (mc.player == null || mc.world == null) {
+                target = null;
+                targetList.clear();
+                switchIndex = 0;
+                return;
+            }
 
             if (mode.get().equals("MW Infinite")) {
                 if (swapLobbyStopwatch.delay(rejoin.get())) {
@@ -278,6 +290,16 @@ public final class KillAura extends AbstractModule {
             } else {
                 targetList = getEntityList(sort.get());
             }
+
+            if (targetList.isEmpty()) {
+                target = null;
+                switchIndex = 0;
+                prevIPitch = ipitch;
+                prevIYaw = iyaw;
+                return;
+            }
+
+            switchIndex %= targetList.size();
 
             if (target != null && !target.isEntityAlive()) {
                 target = null;
@@ -329,12 +351,19 @@ public final class KillAura extends AbstractModule {
     }
 
     private void switchAndReset() {
+        if (targetList.isEmpty()) {
+            switchIndex = 0;
+            timerSwitch.reset();
+            return;
+        }
         switchIndex = (switchIndex + 1) % targetList.size();
         timerSwitch.reset();
     }
 
     private boolean rayTraycing(Entity target) {
-        return !raytrace.get() || novoline.getPlayerManager().hasType(target.getName(), PlayerManager.EnumPlayerType.TARGET) || getPosition() != null || mc.playerController.isBreakingBlock();
+        if (target == null || mc.player == null || mc.world == null) return false;
+        return !raytrace.get() || novoline.getPlayerManager().hasType(target.getName(), PlayerManager.EnumPlayerType.TARGET) || getPosition() != null ||
+                mc.playerController != null && mc.playerController.isBreakingBlock();
     }
 
     private void attackEntity(Entity target) {
@@ -351,7 +380,6 @@ public final class KillAura extends AbstractModule {
 
             if (shouldBlock()) {
                 sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-                //   print(mc.player.ticksExisted, "unBlock");
                 blocking = false;
             }
 
@@ -381,13 +409,16 @@ public final class KillAura extends AbstractModule {
 
     @EventTarget
     public void onMotions(MotionUpdateEvent event) {
+        if (mc.player == null || mc.world == null) {
+            blocking = false;
+            return;
+        }
         if(shouldAttack()){
             mc.player.setSprinting(mc.player.isMoving());
         }
         if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            if (shouldBlock() || blocking /*&& mc.player.ticksExisted % 2 != 0*/) {
+            if (shouldBlock() || blocking) {
                 sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-                //print(mc.player.ticksExisted, "unBlock");
                 blocking = false;
             }
 
@@ -397,14 +428,10 @@ public final class KillAura extends AbstractModule {
             }
 
             if (shouldBlock()) {
-                //interactAutoBlock();
                 mc.player.getHeldItem().useItemRightClick(mc.world, mc.player);
 
-                //  if (mc.player.ticksExisted % 2 == 0) {
                 sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.getHeldItem()));
-                //print(mc.player.ticksExisted, "Block");
                 blocking = true;
-                //   }
             }
         }
     }
@@ -437,7 +464,8 @@ public final class KillAura extends AbstractModule {
                 if (event.getPacket() instanceof C02PacketUseEntity) {
                     C02PacketUseEntity packet = (C02PacketUseEntity) event.getPacket();
 
-                    if (packet.getAction().equals(C02PacketUseEntity.Action.ATTACK) && packet.getEntityFromWorld(mc.world).equals(target)) {
+                    if (packet.getAction().equals(C02PacketUseEntity.Action.ATTACK) && target != null && mc.world != null
+                            && packet.getEntityFromWorld(mc.world) == target) {
                         dispatchPackets();
                         blinking = false;
                     }
@@ -451,7 +479,7 @@ public final class KillAura extends AbstractModule {
             }
 
             if (shouldBlock() || blocking) {
-                if (event.getPacket() instanceof C09PacketHeldItemChange) {
+                if (event.getPacket() instanceof C07PacketPlayerDigging) {
                     C07PacketPlayerDigging packet = (C07PacketPlayerDigging) event.getPacket();
 
                     if (packet.getStatus().equals(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM)) {
@@ -476,6 +504,9 @@ public final class KillAura extends AbstractModule {
 
     @EventTarget
     public void Rotations(MotionUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
         if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
             if (shouldRotate()) {
                 float frac = MathHelper.clamp_float(1f - smoothness.get() / 100f, 0.1f, 1f);
@@ -502,24 +533,10 @@ public final class KillAura extends AbstractModule {
         return ipitch;
     }
 
-    private boolean interactable(Block block) {
-        return block == Blocks.chest || block == Blocks.trapped_chest || block == Blocks.crafting_table
-                || block == Blocks.furnace || block == Blocks.ender_chest || block == Blocks.enchanting_table;
-    }
-
-    //private void interactAutoBlock() {
-    //    if (mc.gameSettings.keyBindUseItem.isKeyDown()) {
-    //        if (mc.objectMouseOver.entityHit != null) {
-    //            sendPacket(new C02PacketUseEntity(mc.objectMouseOver.entityHit, C02PacketUseEntity.Action.INTERACT));
-
-    //        } else if (interactable(mc.world.getBlockState(mc.objectMouseOver.getBlockPos()).getBlock())) {
-    //            mc.playerController.onPlayerRightClick(mc.player, mc.world, mc.player.getHeldItem(),
-    //                   mc.objectMouseOver.getBlockPos(), Block.getFacingDirection(mc.objectMouseOver.getBlockPos()), mc.objectMouseOver.hitVec);
-    //        }
-    //    }
-    //}
-
     public boolean isValidEntity(@NonNull Entity target) {
+        if (target == null || mc.player == null) {
+            return false;
+        }
         final boolean mobsTarget = targets.contains("Mobs"), animalsTarget = targets.contains("Animals"), //
                 playersTarget = targets.contains("Players"), invisibleTarget = targets.contains("Invisibles");
 
@@ -631,10 +648,6 @@ public final class KillAura extends AbstractModule {
         return null;
     }
 
-    private float interpolateAngles(float fraction) {
-        return 0;
-    }
-
     private float getProtection(ItemStack[] stack1) {
         float protection = 0;
 
@@ -693,7 +706,7 @@ public final class KillAura extends AbstractModule {
 
     @EventTarget
     public void onRender3D(Render3DEvent event) {
-        if (visRange.get()) {
+        if (visRange.get() && mc.player != null) {
             RenderUtils.pre3D();
             GL11.glLineWidth(6);
             GL11.glBegin(GL11.GL_LINE_STRIP);
@@ -734,10 +747,12 @@ public final class KillAura extends AbstractModule {
 
                     if (text.equals("VICTORY!")) {
                         novoline.getNotificationManager().pop("Check chat for stats", 1000, NotificationType.INFO);
-                        DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Your hp: " + EnumChatFormatting.GREEN + mc.player.getHealth());
+                        if (mc.player != null) {
+                            DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Your hp: " + EnumChatFormatting.GREEN + mc.player.getHealth());
+                        }
                     }
 
-                    if (text.equals("GAME OVER!")) {
+                    if (text.equals("GAME OVER!") && target instanceof EntityLivingBase) {
                         novoline.getNotificationManager().pop("Check chat for stats", 1000, NotificationType.INFO);
                         DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Opponent hp: " + EnumChatFormatting.GREEN + ((EntityLivingBase) target).getHealth());
                     }
@@ -753,6 +768,9 @@ public final class KillAura extends AbstractModule {
     }
 
     public MovingObjectPosition getPosition() {
+        if (target == null || mc.player == null) {
+            return null;
+        }
         float borderSize = target.getCollisionBorderSize();
         Vec3 positionEyes = RotationUtil.getPositionEyes(1);
         Vec3 startVec = RotationUtil.getVectorForRotation(getIPitch(), getIYaw());

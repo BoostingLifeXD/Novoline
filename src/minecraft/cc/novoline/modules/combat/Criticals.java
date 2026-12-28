@@ -31,11 +31,10 @@ public final class Criticals extends AbstractModule {
     /** Minimum gap between two "Crit" alerts, so the chat does not get spammed. */
     private static final long ALERT_DELAY_MS = 1000L;
 
-    private Timer timer = new Timer();
+    private final Timer timer = new Timer();
 
     @Property("alerts")
     private final BooleanProperty alerts = booleanFalse();
-    private boolean rotating;
 
     /* constructors @on */
     public Criticals(@NonNull ModuleManager moduleManager) {
@@ -44,46 +43,18 @@ public final class Criticals extends AbstractModule {
     }
 
     public boolean shouldCrit(KillAura killAura) {
-        return isEnabled() && killAura.shouldAttack() && killAura.isValidEntity(killAura.getTarget())
+        if (!isEnabled() || killAura == null || this.mc.player == null || this.mc.playerController == null
+                || !killAura.shouldAttack()) return false;
+
+        final net.minecraft.entity.Entity target = killAura.getTarget();
+        return target != null && killAura.isValidEntity(target)
                 && !this.mc.playerController.isBreakingBlock() && this.mc.player.onGround
                 && !this.mc.player.isInLiquid() && !this.mc.player.isInsideBlock() && !mc.player.movementInput().jump();
     }
 
-    private boolean neededHurtTime(KillAura killAura) {
-        double aps = killAura.getAps().get();
-        int hurtTime = killAura.getTarget().hurtResistantTime;
-
-        return aps < 7.0 && hurtTime >= 14 || aps < 3.0 && hurtTime >= 10 || aps == 1.0 || hurtTime >= 18;
-    }
-
-
-    public void onCrit(PacketEvent event) {
-        if (event.getState().equals(PacketEvent.State.OUTGOING)) {
-            if (getModule(Blink.class).isEnabled() || isEnabled(Speed.class) && mc.player.isMoving()) {
-                return;
-            }
-
-            if (event.getPacket() instanceof C03PacketPlayer) {
-                C03PacketPlayer packet = (C03PacketPlayer) event.getPacket();
-
-                if (isEnabled(KillAura.class)) {
-                    KillAura killAura = getModule(KillAura.class);
-
-                    if (shouldCrit(killAura)) {
-                        if (mc.player.ticksExisted % 5 != 0) {
-                            packet.setOnGround(true);
-                            packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(secretShit));
-
-                        }
-                    }
-                }
-            }
-        }
-    }
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
-
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (event.getState() == MotionUpdateEvent.State.PRE && mc.player != null && !ServerUtils.isHypixel()) {
             if (getModule(Blink.class).isEnabled() || isEnabled(Speed.class) && mc.player.isMoving()) {
                 return;
             }
@@ -92,7 +63,9 @@ public final class Criticals extends AbstractModule {
                 KillAura killAura = getModule(KillAura.class);
 
                 if (shouldCrit(killAura)) {
-                    int hurt = killAura.getTarget().hurtResistantTime;
+                    final net.minecraft.entity.Entity target = killAura.getTarget();
+                    if (target == null) return;
+                    int hurt = target.hurtResistantTime;
 
                     switch (hurt) {
                         case 17:
@@ -136,49 +109,40 @@ public final class Criticals extends AbstractModule {
         }
 
         DebugUtil.log(true, "Crit");
+        timer.reset();
     }
 
     @EventTarget
     public void onMotion(PacketEvent event) {
-        if (ServerUtils.isHypixel()) {
-            if (event.getState().equals(PacketEvent.State.OUTGOING)) {
-                if (getModule(Blink.class).isEnabled() || isEnabled(Speed.class) && mc.player.isMoving()) {
-                    return;
-                }
+        if (!ServerUtils.isHypixel() || event.getState() != PacketEvent.State.OUTGOING || mc.player == null) return;
+        if (getModule(Blink.class).isEnabled() || isEnabled(Speed.class) && mc.player.isMoving()) return;
+        if (!isEnabled(KillAura.class) || !(event.getPacket() instanceof C03PacketPlayer)) return;
 
-                if (isEnabled(KillAura.class)) {
-                    KillAura killAura = getModule(KillAura.class);
+        KillAura killAura = getModule(KillAura.class);
+        if (!shouldCrit(killAura)) return;
 
-                    if (shouldCrit(killAura)) {
-                        if (event.getPacket() instanceof C03PacketPlayer) {
-                            C03PacketPlayer packet = (C03PacketPlayer) event.getPacket();
+        C03PacketPlayer packet = (C03PacketPlayer) event.getPacket();
+        if (packet.isMoving()) {
+            final net.minecraft.entity.Entity target = killAura.getTarget();
+            if (target == null) return;
+            int resistantTime = target.hurtResistantTime;
 
-                            if (packet.isMoving()) {
-                                int resistantTime = killAura.getTarget().hurtResistantTime;
-
-                                switch (resistantTime) {
-                                    case 17:
-                                        packet.setOnGround(false);
-                                        packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(min17, max17));
-                                        break;
-                                    case 18:
-                                        packet.setOnGround(false);
-                                        packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(min18, max18));
-                                        break;
-                                    case 19:
-                                        packet.setOnGround(false);
-                                        packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(min19, max19));
-                                        break;
-                                    case 20:
-                                        packet.setOnGround(false);
-                                        packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(min20, max20));
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                onCrit(event);
+            switch (resistantTime) {
+                case 17:
+                    packet.setOnGround(false);
+                    packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(min17, max17));
+                    break;
+                case 18:
+                    packet.setOnGround(false);
+                    packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(min18, max18));
+                    break;
+                case 19:
+                    packet.setOnGround(false);
+                    packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(min19, max19));
+                    break;
+                case 20:
+                    packet.setOnGround(false);
+                    packet.setY(packet.getY() + ThreadLocalRandom.current().nextDouble(min20, max20));
             }
         }
     }
@@ -190,6 +154,7 @@ public final class Criticals extends AbstractModule {
 
     @Override
     public void onEnable() {
+        timer.reset();
         setSuffix("NCP/Vulcan");
         novoline.getNotificationManager().pop(getDisplayName(), "主播开刀爆是想把自己的户籍爆出来吗? Enabled Criticals", NotificationType.SUCCESS);
     }
