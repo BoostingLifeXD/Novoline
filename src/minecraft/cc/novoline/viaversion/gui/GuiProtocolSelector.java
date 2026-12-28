@@ -1,22 +1,25 @@
 package cc.novoline.viaversion.gui;
 
 import cc.novoline.viaversion.utils.ProtocolSorter;
-import viaversion.viafabric.ViaFabric;
-import viaversion.viafabric.util.ProtocolUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiSlot;
+import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.EnumChatFormatting;
-import org.lwjgl.opengl.GL11;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
+import viaversion.viafabric.ViaFabric;
+import viaversion.viaversion.api.protocol.ProtocolVersion;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class GuiProtocolSelector extends GuiScreen {
 
-    public SlotList list;
-
-    private GuiScreen parent;
+    private final GuiScreen parent;
+    private SlotList list;
 
     public GuiProtocolSelector(GuiScreen parent) {
         this.parent = parent;
@@ -30,50 +33,88 @@ public class GuiProtocolSelector extends GuiScreen {
     }
 
     @Override
-    protected void actionPerformed(GuiButton button) throws IOException {
-        list.actionPerformed(button);
-
-        if (button.id == 1)
+    protected void actionPerformed(GuiButton button) {
+        if (button != null && button.enabled && button.id == 1) {
             mc.displayGuiScreen(parent);
+        }
+    }
+
+    @Override
+    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+        if (keyCode == Keyboard.KEY_ESCAPE && parent != null) {
+            mc.displayGuiScreen(parent);
+        } else {
+            super.keyTyped(typedChar, keyCode);
+        }
     }
 
     @Override
     public void handleMouseInput() throws IOException {
-        list.handleMouseInput();
+        if (list == null) {
+            return;
+        }
+        if (list.canShowList()) {
+            list.handleMouseInput();
+        }
         super.handleMouseInput();
     }
 
     @Override
-    public void drawScreen(int drawScreen, int mouseX, float mouseY) {
-        list.drawScreen(drawScreen, mouseX, mouseY);
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (list == null) {
+            return;
+        }
+        if (list.canShowList()) {
+            list.drawScreen(mouseX, mouseY, partialTicks);
+        } else {
+            drawDefaultBackground();
+        }
 
-        GL11.glPushMatrix();
-        GL11.glScalef(2.0F, 2.0F, 2.0F);
-        this.drawCenteredString(this.fontRendererObj, EnumChatFormatting.BOLD.toString() + "ViaMCP",this.width / 4, 6, 16777215);
-        GL11.glPopMatrix();
+        GlStateManager.pushMatrix();
+        try {
+            GlStateManager.scale(2.0F, 2.0F, 2.0F);
+            drawCenteredString(fontRendererObj, EnumChatFormatting.BOLD + "ViaMCP", width / 4, 6, 0xFFFFFF);
+        } finally {
+            GlStateManager.popMatrix();
+        }
 
-        super.drawScreen(drawScreen, mouseX, mouseY);
+        super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
-    class SlotList extends GuiSlot {
+    private final class SlotList extends GuiSlot {
+        private final List<ProtocolVersion> protocols = new ArrayList<>(ProtocolSorter.getProtocolVersions());
 
-        public SlotList(Minecraft p_i1052_1_, int p_i1052_2_, int p_i1052_3_, int p_i1052_4_, int p_i1052_5_, int p_i1052_6_) {
-            super(p_i1052_1_, p_i1052_2_, p_i1052_3_, p_i1052_4_, p_i1052_5_, p_i1052_6_);
+        private SlotList(Minecraft mc, int width, int height, int top, int bottom, int slotHeight) {
+            super(mc, width, height, top, bottom, slotHeight);
+            setShowSelectionBox(false);
+        }
+
+        @Override
+        public void handleMouseInput() {
+            // GuiSlot normally uses coordinates cached by its last draw call.
+            mouseX = Mouse.getEventX() * width / mc.displayWidth;
+            mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
+            super.handleMouseInput();
+            bindAmountScrolled();
         }
 
         @Override
         protected int getSize() {
-            return ProtocolSorter.getProtocolVersions().size();
+            return protocols.size();
         }
 
         @Override
-        protected void elementClicked(int i, boolean b, int i1, int i2) {
-            ViaFabric.clientSideVersion = ProtocolSorter.getProtocolVersions().get(i).getVersion();
+        protected void elementClicked(int index, boolean doubleClick, int mouseX, int mouseY) {
+            ProtocolVersion protocol = getProtocol(index);
+            if (protocol != null) {
+                ViaFabric.clientSideVersion = protocol.getVersion();
+            }
         }
 
         @Override
-        protected boolean isSelected(int i) {
-            return false;
+        protected boolean isSelected(int index) {
+            ProtocolVersion protocol = getProtocol(index);
+            return protocol != null && protocol.getVersion() == ViaFabric.clientSideVersion;
         }
 
         @Override
@@ -82,8 +123,21 @@ public class GuiProtocolSelector extends GuiScreen {
         }
 
         @Override
-        protected void drawSlot(int i, int i1, int i2, int i3, int i4, int i5) {
-            drawCenteredString(mc.fontRendererObj,(ViaFabric.clientSideVersion == ProtocolSorter.getProtocolVersions().get(i).getVersion() ? EnumChatFormatting.GREEN.toString() : EnumChatFormatting.WHITE.toString()) + ProtocolUtils.getProtocolName(ProtocolSorter.getProtocolVersions().get(i).getVersion()) , width / 2, i2 + 2, -1);
+        protected void drawSlot(int index, int x, int y, int height, int mouseX, int mouseY) {
+            ProtocolVersion protocol = getProtocol(index);
+            if (protocol != null) {
+                EnumChatFormatting color = isSelected(index) ? EnumChatFormatting.GREEN : EnumChatFormatting.WHITE;
+                drawCenteredString(fontRendererObj, color + protocol.getName(), width / 2, y + 2, 0xFFFFFF);
+            }
+        }
+
+        private boolean canShowList() {
+            // GuiSlot's scrollbar needs room for its 32-pixel thumb and 8-pixel margin.
+            return getSize() > 0 && bottom - top >= 40;
+        }
+
+        private ProtocolVersion getProtocol(int index) {
+            return index >= 0 && index < protocols.size() ? protocols.get(index) : null;
         }
     }
 }

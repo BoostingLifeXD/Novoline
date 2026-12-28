@@ -7,8 +7,9 @@
 #   - renames classes/fields/methods under cc.novoline (the client's own code)
 #   - Minecraft / Forge / libraries are only on the classpath, so they are not touched
 #   - keeps everything reached through reflection:
-#       * @EventTarget methods (EventManager looks them up by name)
-#       * @Property fields (the config serializer reads them by name)
+#       * @EventTarget methods (EventManager scans them by annotation)
+#       * @Property fields (the config serializer maps them by annotation value)
+#       * Configurate @Setting fields and @ConfigSerializable types
 #       * Gson @Expose fields
 #   - removes line numbers/source file info (more work for reverse engineers)
 
@@ -87,30 +88,58 @@
     public static void main(java.lang.String[]);
 }
 
-# Keep runtime annotations and generics (reflection reads them).
--keepattributes RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,Signature,InnerClasses,EnclosingMethod,Deprecated,Exceptions
+# Keep runtime annotations, annotation defaults, and generics (reflection reads them).
+# AnnotationDefault is required for omitted values such as EventTarget.value() and
+# Configurate Setting.comment().
+-keepattributes RuntimeVisibleAnnotations,RuntimeInvisibleAnnotations,AnnotationDefault,Signature,InnerClasses,EnclosingMethod,Deprecated,Exceptions
 
-# @EventTarget methods are discovered with getDeclaredMethods() + isAnnotationPresent;
-# keep their names so EventManager can build its handler table.
--keep class cc.novoline.events.EventTarget
+# @EventTarget methods are discovered with getDeclaredMethods() + isAnnotationPresent.
+# Keep the annotated methods and their names for stable reflective dispatch metadata.
+-keep @interface cc.novoline.events.EventTarget {
+    *;
+}
 -keepclassmembers class * {
     @cc.novoline.events.EventTarget <methods>;
 }
 
 # @Property fields are discovered with getDeclaredFields() + getAnnotation(Property.class).
--keep class cc.novoline.modules.configurations.annotation.Property
+-keep @interface cc.novoline.modules.configurations.annotation.Property {
+    *;
+}
 -keepclassmembers class * {
     @cc.novoline.modules.configurations.annotation.Property <fields>;
 }
 
-# Gson / configurate annotated fields
+# Configurate scans these annotations at runtime and may instantiate mapped types.
+-keep @interface cc.novoline.modules.configurations.annotation.DelsyConfig {
+    *;
+}
+-keep @interface ninja.leaping.configurate.objectmapping.Setting {
+    *;
+}
+-keep @interface ninja.leaping.configurate.objectmapping.serialize.ConfigSerializable {
+    *;
+}
+-keepclassmembers class * {
+    @ninja.leaping.configurate.objectmapping.Setting <fields>;
+}
+-keep @ninja.leaping.configurate.objectmapping.serialize.ConfigSerializable class * {
+    *;
+}
+
+# Gson annotated fields
 -keepclassmembers class * {
     @com.google.gson.annotations.Expose <fields>;
 }
 -keep class ninja.leaping.configurate.** { *; }
 
 # Code that looks classes up by name
--keep class cc.novoline.utils.java.FieldAdapter { *; }
+-keep class cc.novoline.utils.thealtening.service.FieldAdapter { *; }
+
+# Preserve JNI entry points if an input class declares native methods.
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
 
 # Enum valueOf/values names are serialized in config texts
 -keepclassmembers enum * {
