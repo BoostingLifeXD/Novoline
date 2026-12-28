@@ -1,6 +1,8 @@
 package cc.novoline.modules.configurations.property.object;
 
-import cc.novoline.modules.binds.*;
+import cc.novoline.modules.binds.KeyboardKeybind;
+import cc.novoline.modules.binds.ModuleKeybind;
+import cc.novoline.modules.binds.MouseKeybind;
 import cc.novoline.modules.configurations.property.AbstractProperty;
 import cc.novoline.modules.configurations.property.exception.UnacceptableValueException;
 import org.lwjgl.input.Keyboard;

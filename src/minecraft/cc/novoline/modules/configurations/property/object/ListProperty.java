@@ -154,14 +154,4 @@ public final class ListProperty<Type> extends AbstractProperty<List<Type>> {
     }
     //endregion
 
-	/*@SafeVarargs
-	public final void addAll(@NotNull Type... values) {
-		if(value == null) set(new ObjectArrayList<>());
-		Collections.addAll(value, values);
-	}
-
-	public void addAll(@NotNull Collection<Type> values) {
-		if(value == null) set(new ObjectArrayList<>());
-		value.addAll(values);
-	}*/
 }

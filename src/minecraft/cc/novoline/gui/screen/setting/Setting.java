@@ -5,7 +5,16 @@ import cc.novoline.events.events.SettingEvent;
 import cc.novoline.gui.screen.click.DiscordGUI;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.configurations.property.AbstractNumberProperty;
-import cc.novoline.modules.configurations.property.object.*;
+import cc.novoline.modules.configurations.property.object.BooleanProperty;
+import cc.novoline.modules.configurations.property.object.ColorProperty;
+import cc.novoline.modules.configurations.property.object.DoubleProperty;
+import cc.novoline.modules.configurations.property.object.FloatProperty;
+import cc.novoline.modules.configurations.property.object.IntProperty;
+import cc.novoline.modules.configurations.property.object.KeyBindProperty;
+import cc.novoline.modules.configurations.property.object.ListProperty;
+import cc.novoline.modules.configurations.property.object.LongProperty;
+import cc.novoline.modules.configurations.property.object.PropertyFactory;
+import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.visual.ClickGUI;
 import cc.novoline.utils.RenderUtils;
 import cc.novoline.utils.Timer;
@@ -14,7 +23,7 @@ import net.minecraft.util.MathHelper;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.lwjgl.input.Keyboard;
 
-import java.awt.*;
+import java.awt.Color;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.util.Arrays;
@@ -78,16 +87,13 @@ public class Setting {
     /* color picker */
     private ColorPickerMode colorPickerMode = ColorPickerMode.HUE;
     private boolean colorPickerRainbow;
-    private long colorPickerLastClickTime;
     private ColorProperty color;
     private float separatorHue, separatorSaturation, separatorBrightness;
     private Set<ColorPickerMode> colorPickedDisabledModes;
 
     /* keybindable */
     private KeyBindProperty keyBindValue;
-    private int key;
     private boolean listening;
-    //
 
     public void update() {
         final DiscordGUI discordGUI = getInstance().getDiscordGUI();
@@ -139,14 +145,6 @@ public class Setting {
         this(name, displayName, settingType, module, value);
         this.supplier = supplier;
     }
-
-	/*public Setting(String name, String displayName, SettingType settingType, AbstractModule module, String comboValue, List<String> options) {
-		this.name = name;
-		this.displayName = displayName;
-		this.settingType = settingType;
-		this.parentModule = module;
-		this.comboBoxValue = new StringProperty(comboValue).acceptableValues(options);
-	}*/
 
     /* slider */
     public Setting(String name, String displayName, SettingType settingType, AbstractModule module,
@@ -512,7 +510,6 @@ public class Setting {
                             break;
                     }
 
-                    // Gui.drawRect(x + 70, y + 20, x + 140, y + 40, this.color);
                     break;
                 }
                 default: {
@@ -523,8 +520,6 @@ public class Setting {
             t.printStackTrace();
         }
     }
-
-    private Timer timer = new Timer();
 
     public boolean mouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (mouseButton == 0) {
@@ -594,18 +589,6 @@ public class Setting {
 
                 case COLOR_PICKER:
                     if (isHovered(mouseX, mouseY)) {
-						/*if(this.colorPickerMode == ColorPickerMode.HUE) {
-							val systemTime = Minecraft.getSystemTime();
-
-							if(systemTime - this.colorPickerLastClickTime <= 250) {
-								this.colorPickerRainbow = true;
-							} else {
-								this.colorPickerLastClickTime = systemTime;
-								this.colorPickerRainbow = false;
-								this.dragging = true;
-							}
-						} else {}*/
-
                         this.dragging = true;
                     }
 

@@ -1,7 +1,13 @@
 package cc.novoline.modules.configurations.property.mapper;
 
 import cc.novoline.modules.configurations.property.Property;
-import cc.novoline.modules.configurations.property.object.*;
+import cc.novoline.modules.configurations.property.object.BooleanProperty;
+import cc.novoline.modules.configurations.property.object.DoubleProperty;
+import cc.novoline.modules.configurations.property.object.FloatProperty;
+import cc.novoline.modules.configurations.property.object.IntProperty;
+import cc.novoline.modules.configurations.property.object.ListProperty;
+import cc.novoline.modules.configurations.property.object.LongProperty;
+import cc.novoline.modules.configurations.property.object.StringProperty;
 import ninja.leaping.configurate.ConfigurationNode;
 import ninja.leaping.configurate.objectmapping.ObjectMapper;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;

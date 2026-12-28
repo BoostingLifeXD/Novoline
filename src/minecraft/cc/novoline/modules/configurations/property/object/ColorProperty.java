@@ -1,6 +1,6 @@
 package cc.novoline.modules.configurations.property.object;
 
-import java.awt.*;
+import java.awt.Color;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 import org.jetbrains.annotations.NotNull;
