@@ -18,10 +18,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.monster.EntityMob;
-import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemAxe;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemSword;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.input.Keyboard;
@@ -87,57 +86,63 @@ public final class AimAssist extends AbstractModule {
 
     private List<Entity> loadTargets() {
         return this.mc.world.getLoadedEntityList().stream()
-                .filter(e -> this.mc.player.getDistanceToEntity(e) <= this.reach.get() && this.qualifies(e))
+                .filter(e -> e != null && this.mc.player.getDistanceToEntity(e) <= this.reach.get() && this.qualifies(e))
                 .sorted(Comparator.comparingDouble(o -> ((Entity) o).getDistanceToEntity(this.mc.player)).reversed())
                 .collect(Collectors.toCollection(ObjectArrayList::new));
     }
 
     private boolean qualifies(Entity entity) {
-        return entity != this.mc.player && entity.isEntityAlive() && !this.novoline.getPlayerManager()
+        return entity != null && entity != this.mc.player && entity.isEntityAlive() && !this.novoline.getPlayerManager()
                 .hasType(entity.getName(), PlayerManager.EnumPlayerType.FRIEND) && entity instanceof EntityPlayer;
     }
 
     @EventTarget
     private void onPreUpdate(MotionUpdateEvent event) {
-        if(event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            targets = this.loadTargets();
-            targets.sort(this.angleComparator);
+        if (event.getState() != MotionUpdateEvent.State.PRE) return;
 
-            if (target instanceof EntityPlayer || target instanceof EntityMob || target instanceof EntityAnimal) {
-                target = null;
-            }
+        if (this.mc.player == null || this.mc.world == null) {
+            targets = new ObjectArrayList<>(0);
+            target = null;
+            this.index = 0;
+            return;
+        }
 
-            if (this.mc.player.ticksExisted % 50 == 0 && targets.size() > 1) ++this.index;
-            if (this.clickAim.get() && !Mouse.isButtonDown(0)) return;
+        targets = this.loadTargets();
+        targets.sort(this.angleComparator);
 
-            if (!targets.isEmpty()) {
-                if (this.index >= targets.size()) this.index = 0;
+        if (targets.isEmpty()) {
+            target = null;
+            this.index = 0;
+            return;
+        }
 
-                target = targets.get(this.index);
-                final double[] rotationPosition = getRotationsNeeded(target);
+        if (!targets.contains(target)) target = null;
+        if (this.mc.player.ticksExisted % 50 == 0 && targets.size() > 1) ++this.index;
+        if (this.clickAim.get() && !Mouse.isButtonDown(0)) return;
 
-                if (this.timer.delay(this.aimDelay.get())) {
-                    pitch = (float) (rotationPosition[1] + this.height.get());
-                    yaw = (float) rotationPosition[0];
+        if (this.index < 0 || this.index >= targets.size()) this.index = 0;
 
-                    this.timer.reset();
-                }
+        target = targets.get(this.index);
+        final double[] rotationPosition = getRotationsNeeded(target);
 
-                final boolean notOnlyAxeSword = !this.onlyAxeSword.get();
+        if (rotationPosition == null) {
+            target = null;
+            return;
+        }
 
-                if (this.rayTrace.get()) {
-                    if (this.mc.player.canEntityBeSeen(target) && (notOnlyAxeSword || this.mc.player
-                            .getCurrentEquippedItem().getItem() instanceof ItemSword || this.mc.player
-                            .getCurrentEquippedItem().getItem() instanceof ItemAxe)) {
-                        aim();
-                    }
-                } else if (notOnlyAxeSword) {
-                    aim();
-                } else if (this.mc.player.getCurrentEquippedItem().getItem() instanceof ItemSword || this.mc.player
-                        .getCurrentEquippedItem().getItem() instanceof ItemAxe) {
-                    aim();
-                }
-            }
+        if (this.timer.delay(this.aimDelay.get())) {
+            pitch = (float) (rotationPosition[1] + this.height.get());
+            yaw = (float) rotationPosition[0];
+
+            this.timer.reset();
+        }
+
+        final ItemStack heldItem = this.mc.player.getCurrentEquippedItem();
+        final boolean canAimWithHeldItem = !this.onlyAxeSword.get() || heldItem != null
+                && (heldItem.getItem() instanceof ItemSword || heldItem.getItem() instanceof ItemAxe);
+
+        if (canAimWithHeldItem && (!this.rayTrace.get() || this.mc.player.canEntityBeSeen(target))) {
+            aim();
         }
     }
 
@@ -161,9 +166,10 @@ public final class AimAssist extends AbstractModule {
     }
 
     public static double[] getRotationsNeeded(Entity entity) {
-        if (entity == null) return null;
+        if (!(entity instanceof EntityLivingBase)) return null;
 
         final EntityPlayerSP player = Minecraft.getInstance().player;
+        if (player == null) return null;
         final double diffX = entity.posX - player.posX, // @off
                 diffY = ((EntityLivingBase) entity).posY + entity.getEyeHeight() * 0.9 - (player.posY + player.getEyeHeight()),
                 diffZ = entity.posZ - player.posZ; // @on

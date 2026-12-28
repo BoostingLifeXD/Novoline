@@ -24,6 +24,7 @@ import net.minecraft.network.play.client.C09PacketHeldItemChange;
 import net.minecraft.potion.PotionEffect;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class AutoPot extends AbstractModule {
@@ -91,7 +92,7 @@ public class AutoPot extends AbstractModule {
     /* methods */
     @EventTarget
     public void onPre(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (event.getState() == MotionUpdateEvent.State.PRE && mc.player != null && mc.world != null) {
             if (!mc.player.onGround || ServerUtils.serverIs(Servers.PRE) || isEnabled(Scaffold.class)
                     || ServerUtils.serverIs(Servers.LOBBY) || mc.currentScreen instanceof GuiContainerCreative) {
                 return;
@@ -105,7 +106,9 @@ public class AutoPot extends AbstractModule {
 
                     if (item instanceof ItemPotion) {
                         ItemPotion itemPotion = (ItemPotion) item;
-                        PotionEffect effect = itemPotion.getEffects(stack).get(0);
+                        List<PotionEffect> effects = itemPotion.getEffects(stack);
+                        if (effects == null || effects.isEmpty()) continue;
+                        PotionEffect effect = effects.get(0);
 
                         for (int potID : potions()) {
                             if (effect.getPotionID() == potID && ItemPotion.isSplash(stack.getItemDamage())) {
@@ -137,11 +140,12 @@ public class AutoPot extends AbstractModule {
     }
 
     private void throwPot(MotionUpdateEvent event, int slot) {
-        mc.player.swap(slot, getBestSpoofSlot());
-        sendPacket(new C09PacketHeldItemChange(getBestSpoofSlot()));
+        int hotbarSlot = getBestSpoofSlot();
+        mc.player.swap(slot, hotbarSlot);
+        sendPacket(new C09PacketHeldItemChange(hotbarSlot));
         prevPitch = event.getPitch();
         sendLookPacket(event, 89.0F + ThreadLocalRandom.current().nextFloat());
-        sendPacket(new C08PacketPlayerBlockPlacement(mc.player.getHeldItem()));
+        sendPacket(new C08PacketPlayerBlockPlacement(mc.player.inventory.getStackInSlot(hotbarSlot)));
         sendLookPacket(event, prevPitch);
         sendPacket(new C09PacketHeldItemChange(mc.player.inventory.currentItem));
     }
