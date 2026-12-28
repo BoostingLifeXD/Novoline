@@ -94,6 +94,10 @@ public final class BindCommand extends NovoCommand {
 
     @Override
     public @Nullable List<String> completeTabOptions(@NotNull String[] args) {
+        if (args == null || args.length == 0 || args[args.length - 1] == null) {
+            return null;
+        }
+
         switch (args.length) { // @off
             case 1:
                 ModuleArrayMap moduleManager = novoline.getModuleManager().getModuleManager();
