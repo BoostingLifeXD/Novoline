@@ -160,24 +160,19 @@ public class NetworkManager extends SimpleChannelInboundHandler<Packet> {
         }
     }
 
+    private boolean isSendCancelled(Packet<?> packet) {
+        if (direction != CLIENTBOUND) {
+            return false;
+        }
+
+        PacketEvent event = new PacketEvent(packet, PacketEvent.State.OUTGOING);
+        EventManager.call(event);
+        return event.isCancelled();
+    }
+
     public void sendPacket(Packet packetIn) {
-        PacketEvent event = new PacketEvent(packetIn, PacketEvent.State.OUTGOING);
-        if (direction == CLIENTBOUND) EventManager.call(event);
-
-        if (!event.isCancelled()) {
-            if (isChannelOpen()) {
-                flushOutboundQueue();
-                dispatchPacket(packetIn, null);
-            } else {
-                WriteLock writeLock = field_181680_j.writeLock();
-                writeLock.lock();
-
-                try {
-                    outboundPacketsQueue.add(new InboundHandlerTuplePacketListener(packetIn, (GenericFutureListener[]) null));
-                } finally {
-                    writeLock.unlock();
-                }
-            }
+        if (!isSendCancelled(packetIn)) {
+            sendPacketNoEvent(packetIn);
         }
     }
 
@@ -200,6 +195,10 @@ public class NetworkManager extends SimpleChannelInboundHandler<Packet> {
     @SafeVarargs
     public final void sendPacket(Packet packetIn, GenericFutureListener<? extends Future<? super Void>>
             listener, GenericFutureListener<? extends Future<? super Void>>... listeners) {
+        if (isSendCancelled(packetIn)) {
+            return;
+        }
+
         if (isChannelOpen()) {
             flushOutboundQueue();
             dispatchPacket(packetIn, ArrayUtils.add(listeners, 0, listener));
