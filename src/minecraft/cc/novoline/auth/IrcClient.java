@@ -14,7 +14,6 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
@@ -51,6 +50,12 @@ public final class IrcClient {
 
     /** Entry point from EntityPlayerSP: handles {@code .irc <text>}. */
     public static boolean handleCommand(String message) {
+        final String messageText = IrcCodec.parseMessage(message);
+
+        if (messageText == null) {
+            return false;
+        }
+
         final IrcAdminCommands.Command command = IrcAdminCommands.parse(message);
 
         if (command == null) {
@@ -59,10 +64,10 @@ public final class IrcClient {
 
         switch (command.getType()) {
             case MESSAGE:
-                if (command.getText().isEmpty()) {
+                if (messageText.isEmpty()) {
                     print(IrcAdminCommands.usageMessage());
                 } else {
-                    send(command.getText());
+                    send(messageText);
                 }
                 break;
             case CLEAR: {
@@ -101,8 +106,8 @@ public final class IrcClient {
         final Thread thread = new Thread(() -> {
             try {
                 final String url = BASE_URL + MUTE_PATH
-                        + "?username=" + enc(username)
-                        + "&target=" + enc(target)
+                        + "?username=" + IrcCodec.encodeQueryParam(username)
+                        + "&target=" + IrcCodec.encodeQueryParam(target)
                         + "&muted=" + muted;
 
                 final HttpURLConnection connection = open(url);
@@ -139,6 +144,12 @@ public final class IrcClient {
 
     /** Sends {@code text} to the channel in the background. */
     public static void send(String text) {
+        final String message = text == null ? "" : text.trim();
+
+        if (message.isEmpty()) {
+            return;
+        }
+
         if (!isIrcSendingAllowed()) {
             print("§8[§bIRC§8] §cSending via .irc is disabled.");
             return;
@@ -151,8 +162,8 @@ public final class IrcClient {
                 // Only the client username is sent; the Minecraft name is not part
                 // of the IRC identity (it is never displayed in the channel either).
                 final String url = BASE_URL + SEND_PATH
-                        + "?username=" + enc(username)
-                        + "&text=" + enc(text);
+                        + "?username=" + IrcCodec.encodeQueryParam(username)
+                        + "&text=" + IrcCodec.encodeQueryParam(message);
 
                 final HttpURLConnection connection = open(url);
                 try {
@@ -228,8 +239,10 @@ public final class IrcClient {
                         continue;
                     }
 
-                    final String username = object.has("username") ? object.get("username").getAsString() : "?";
-                    final String text = object.has("text") ? object.get("text").getAsString() : "";
+                    final String username = object.has("username") && !object.get("username").isJsonNull()
+                            ? object.get("username").getAsString() : "?";
+                    final String text = object.has("text") && !object.get("text").isJsonNull()
+                            ? object.get("text").getAsString() : "";
                     final String role = object.has("role") && !object.get("role").isJsonNull()
                             ? object.get("role").getAsString() : UserRole.DEFAULT;
 
@@ -239,7 +252,7 @@ public final class IrcClient {
 
                     // Only the client username is shown (no Minecraft name), coloured
                     // by its user group.
-                    lines.add("§8[§bIRC§8] " + UserRole.colored(username, role) + "§7: §f" + text);
+                    lines.add(IrcCodec.formatChannelLine(username, role, text));
                 }
 
                 lastId = maxId;
@@ -263,14 +276,6 @@ public final class IrcClient {
 
         thread.setDaemon(true);
         thread.start();
-    }
-
-    private static String enc(String s) {
-        try {
-            return URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8.name());
-        } catch (Exception e) {
-            return "";
-        }
     }
 
     private static boolean isMuted(String username) {
