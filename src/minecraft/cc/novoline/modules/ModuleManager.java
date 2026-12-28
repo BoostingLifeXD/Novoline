@@ -30,15 +30,15 @@ public final class ModuleManager {
     }
 
     /* methods */
-    public <Module extends AbstractModule> @NotNull Module getModule(Class<? extends Module> moduleClass) {
+    public <Module extends AbstractModule> @NotNull Module getModule(@NotNull Class<? extends Module> moduleClass) {
         return moduleManager.getByClass(moduleClass);
     }
 
-    public <Module extends AbstractModule> @Nullable Module getByNameIgnoreCase(String name) {
+    public <Module extends AbstractModule> @Nullable Module getByNameIgnoreCase(@Nullable String name) {
         return moduleManager.getByNameIgnoreCase(name);
     }
 
-    public @NotNull List<AbstractModule> getModuleListByCategory(EnumModuleType enumModuleType) {
+    public @NotNull List<AbstractModule> getModuleListByCategory(@NotNull EnumModuleType enumModuleType) {
         return moduleManager.getByCategory(enumModuleType);
     }
 
@@ -46,16 +46,26 @@ public final class ModuleManager {
     public <Module extends AbstractModule> void register(@NotNull String name, @NotNull ModuleCreator<Module> moduleCreator) {
         Checks.notBlank(name, "name");
 
-        CreatingModuleHolder<Module> holder = CreatingModuleHolder.of(this, name, moduleCreator);
+        synchronized (moduleManager) {
+            if (moduleManager.containsKey(name)) {
+                throw new IllegalStateException("module name may not be registered twice: " + name);
+            }
 
-        if (isRegistered((Class<? extends Module>) holder.getTypeToken().getRawType())) {
-            throw new IllegalStateException("module may not be registered twice");
+            CreatingModuleHolder<Module> holder = CreatingModuleHolder.of(this, name, moduleCreator);
+
+            if (isRegistered((Class<? extends Module>) holder.getTypeToken().getRawType())) {
+                throw new IllegalStateException("module may not be registered twice");
+            }
+
+            moduleManager.put(name, holder);
         }
-
-        moduleManager.put(name, holder);
     }
 
-    public boolean isRegistered(@NotNull Class<? extends AbstractModule> moduleClass) {
+    public boolean isRegistered(@Nullable Class<? extends AbstractModule> moduleClass) {
+        if (moduleClass == null) {
+            return false;
+        }
+
         try {
             moduleManager.getByClass(moduleClass);
             return true;

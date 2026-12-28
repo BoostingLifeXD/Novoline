@@ -15,11 +15,13 @@ import cc.novoline.modules.configurations.property.object.KeyBindProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exceptions.LoadConfigException;
+import cc.novoline.modules.exceptions.UnregisteredModuleException;
 import cc.novoline.modules.serializers.ConfigSerializer;
 import cc.novoline.modules.visual.ClickGUI;
 import cc.novoline.modules.visual.HUD;
 import cc.novoline.utils.ServerUtils;
 import cc.novoline.utils.Servers;
+import cc.novoline.utils.java.Checks;
 import cc.novoline.utils.messages.MessageFactory;
 import cc.novoline.utils.messages.TextMessage;
 import com.google.common.cache.Cache;
@@ -39,6 +41,8 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.input.Keyboard;
 
 import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -103,6 +107,11 @@ public abstract class AbstractModule {
                              @NotNull EnumModuleType type,
                              @Nullable String description,
                              @Nullable String path) {
+        Checks.notNull(moduleManager, "module manager");
+        Checks.notNull(name, "module name");
+        Checks.notNull(displayName, "display name");
+        Checks.notNull(type, "module type");
+
         this.moduleManager = moduleManager;
         this.novoline = moduleManager.getNovoline();
         this.mc = novoline.getMinecraft();
@@ -110,6 +119,7 @@ public abstract class AbstractModule {
         this.type = type;
         this.description = description;
         this.displayName = displayName;
+        bind.set(KeyboardKeybind.of(keyBind));
         Manager.put(new Setting("MODULE_BIND", "Bind", SettingType.BINDABLE, this, bind));
 
         if (path != null) {
@@ -215,11 +225,19 @@ public abstract class AbstractModule {
             .build();
 
     @SuppressWarnings("unchecked")
-    public <Module extends AbstractModule> @NotNull Module getModule(Class<? extends Module> moduleClass) {
+    public <Module extends AbstractModule> @NotNull Module getModule(@NotNull Class<? extends Module> moduleClass) {
+        Checks.notNull(moduleClass, "module class");
+
         try {
             return (Module) moduleCache.get(moduleClass, () -> moduleManager.getModule(moduleClass));
         } catch (ExecutionException e) {
-            throw new RuntimeException(e);
+            Throwable cause = e.getCause();
+
+            if (cause instanceof UnregisteredModuleException) {
+                throw (UnregisteredModuleException) cause;
+            }
+
+            throw new RuntimeException("Unable to resolve module " + moduleClass.getCanonicalName(), cause);
         }
     }
 
@@ -348,26 +366,18 @@ public abstract class AbstractModule {
     }
 
     public void print(Object... debug) {
-        //debug mode for uids < 5
-//        if (Integer.parseInt(Protection.serviceUid) < 5) {
-            String message = Arrays.toString(debug);
-            mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(message));
-//        }
+        String message = Arrays.toString(debug);
+        mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(message));
     }
 
-    public boolean toggle() {
-        if (enabled.get()) {
-            setEnabled(false);
-            return false;
-        } else {
-            setEnabled(true);
-            return true;
-        }
+    public synchronized boolean toggle() {
+        setEnabled(!enabled.get());
+        return enabled.get();
     }
 
     public void setSuffix(String suffix) {
-        if (suffix == null || !suffix.isEmpty()) {
-            switch (getModule(HUD.class).getSuffixType().get().toLowerCase()) {
+        if (suffix != null && !suffix.isEmpty()) {
+            switch (getModule(HUD.class).getSuffixType().get().toLowerCase(Locale.ROOT)) {
                 case "simple":
                     this.suffix = "\u00A77 " + suffix;
                     break;
@@ -393,31 +403,86 @@ public abstract class AbstractModule {
         return enabled.get();
     }
 
-    public void setEnabled(boolean state) {
-        if (enabled.get() != state) {
-            enabled.set(state);
+    public synchronized void setEnabled(boolean state) {
+        if (enabled.get() == state) {
+            return;
+        }
 
-            if (state) {
-                enable();
-            } else {
-                disable();
+        if (state) {
+            enable();
+        } else {
+            disable();
+        }
+    }
+
+    public final synchronized void enable() {
+        if (enabled.get()) {
+            return;
+        }
+
+        enabled.set(true);
+        boolean callbackStarted = false;
+
+        try {
+            register(this);
+            callbackStarted = true;
+            onEnable();
+
+            if (!enabled.get()) {
+                return;
             }
+
+            if (this != novoline.getModuleManager().getModule(ClickGUI.class)) {
+                List<AbstractModule> modules = novoline.getModuleManager().getAbstractModules();
+
+                synchronized (modules) {
+                    if (!modules.contains(this)) {
+                        modules.add(this);
+                    }
+                }
+            }
+
+            offsetY = novoline.getModuleManager().getModule(HUD.class).getHeight(this) - 1;
+            offsetX = 0;
+        } catch (RuntimeException | Error exception) {
+            boolean wasEnabled = enabled.get();
+            enabled.set(false);
+
+            try {
+                unregister(this);
+            } catch (RuntimeException | Error cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            try {
+                List<AbstractModule> modules = novoline.getModuleManager().getAbstractModules();
+
+                synchronized (modules) {
+                    modules.remove(this);
+                }
+            } catch (RuntimeException | Error cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            if (callbackStarted && wasEnabled) {
+                try {
+                    onDisable();
+                } catch (RuntimeException | Error cleanupException) {
+                    exception.addSuppressed(cleanupException);
+                }
+            }
+
+            throw exception;
         }
     }
 
-    public final void enable() {
-        register(this);
-        onEnable();
-
-        if (!novoline.getModuleManager().getAbstractModules().contains(this) && this != novoline.getModuleManager().getModule(ClickGUI.class)) {
-            novoline.getModuleManager().getAbstractModules().add(this);
+    public final synchronized void disable() {
+        if (!enabled.get()) {
+            unregister(this);
+            return;
         }
 
-        offsetY = novoline.getModuleManager().getModule(HUD.class).getHeight(this) - 1;
-        offsetX = 0;
-    }
-
-    public final void disable() {
+        enabled.set(false);
         unregister(this);
         onDisable();
     }
@@ -479,14 +544,16 @@ public abstract class AbstractModule {
     }
 
     public void setDisplayName(@NotNull String displayName) {
+        Checks.notNull(displayName, "display name");
         this.displayName = displayName;
     }
 
-    public void setKeyBind(ModuleKeybind keyBind) {
+    public void setKeyBind(@NotNull ModuleKeybind keyBind) {
+        Checks.notNull(keyBind, "key bind");
         bind.set(keyBind);
     }
 
-    public void setDisplayNameProperty(String displayNameProperty) {
+    public void setDisplayNameProperty(@Nullable String displayNameProperty) {
         this.displayNameProperty.set(displayNameProperty);
     }
 

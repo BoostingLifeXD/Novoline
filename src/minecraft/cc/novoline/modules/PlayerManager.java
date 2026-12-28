@@ -3,8 +3,9 @@ package cc.novoline.modules;
 import cc.novoline.Novoline;
 import cc.novoline.utils.java.Checks;
 import cc.novoline.utils.java.Helpers;
-import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -26,7 +27,7 @@ public final class PlayerManager {
     private final Logger logger = LogManager.getLogger();
     private final Config config;
 
-    private final Map<String, EnumPlayerType> players = new Object2ObjectArrayMap<>();
+    private final Map<String, EnumPlayerType> players = Collections.synchronizedMap(new LinkedHashMap<>());
 
     /* constructors */
     public PlayerManager(@NotNull Novoline novoline, @NotNull String s) {
@@ -42,24 +43,52 @@ public final class PlayerManager {
         Set<? extends Map.Entry<Object, ? extends ConfigurationNode>> entries = config.getRootNode()
                 .getChildrenMap().entrySet();
 
-        Map<String, EnumPlayerType> toAdd = new Object2ObjectArrayMap<>();
+        synchronized (players) {
+            for (Map.Entry<Object, ? extends ConfigurationNode> entry : entries) {
+                Object configuredName = entry.getKey();
 
-        for (Map.Entry<Object, ? extends ConfigurationNode> entry : entries) {
-            String name = entry.getKey().toString().toLowerCase(Locale.ROOT);
-            EnumPlayerType type = types[entry.getValue().getInt()];
+                if (configuredName == null) {
+                    logger.warn("Ignoring player entry with null name");
+                    continue;
+                }
 
-            toAdd.put(name, type);
+                String name = String.valueOf(configuredName);
+
+                if (Helpers.isBlank(name)) {
+                    logger.warn("Ignoring player entry with blank name");
+                    continue;
+                }
+
+                name = name.toLowerCase(Locale.ROOT);
+                ConfigurationNode node = entry.getValue();
+
+                if (node == null) {
+                    logger.warn("Ignoring player entry with null value: " + name);
+                    continue;
+                }
+
+                int ordinal = node.getInt(-1);
+
+                if (ordinal < 0 || ordinal >= types.length) {
+                    logger.warn("Ignoring player entry with invalid type: " + name + " = " + ordinal);
+                    continue;
+                }
+
+                players.put(name, types[ordinal]);
+            }
         }
-
-        players.putAll(toAdd);
     }
 
     public List<String> whoHas(@NotNull EnumPlayerType type) {
-        return players.entrySet().stream().filter(e -> e.getValue() == type).map(Map.Entry::getKey)
-                .collect(Collectors.toCollection(ObjectArrayList::new));
+        Checks.notNull(type, "type");
+
+        synchronized (players) {
+            return players.entrySet().stream().filter(e -> e.getValue() == type).map(Map.Entry::getKey)
+                    .collect(Collectors.toCollection(ObjectArrayList::new));
+        }
     }
 
-    public @Nullable EnumPlayerType getType(String name) {
+    public @Nullable EnumPlayerType getType(@Nullable String name) {
         if (Helpers.isBlank(name)) {
             return null;
         }
@@ -68,7 +97,9 @@ public final class PlayerManager {
         return players.get(key);
     }
 
-    public boolean hasType(String name, @NotNull EnumPlayerType type) {
+    public boolean hasType(@Nullable String name, @NotNull EnumPlayerType type) {
+        Checks.notNull(type, "type");
+
         if (Helpers.isBlank(name)) {
             return false;
         }
@@ -79,75 +110,85 @@ public final class PlayerManager {
 
     public boolean setType(String name, @NotNull EnumPlayerType type) {
         Checks.notBlank(name, "name");
+        Checks.notNull(type, "type");
 
         String key = name.toLowerCase(Locale.ROOT);
-        EnumPlayerType currentValue = players.get(key);
+        synchronized (players) {
+            EnumPlayerType currentValue = players.get(key);
 
-        if (currentValue == type) {
-            return false;
-        }
+            if (currentValue == type) {
+                return false;
+            }
 
-        boolean equals = players.put(key, type) == currentValue;
-
-        if (equals) {
+            players.put(key, type);
             updateConfigNode();
+            return true;
         }
-
-        return equals;
     }
 
     public boolean removeType(@NotNull EnumPlayerType type,
                               @NotNull Predicate<Map.Entry<String, EnumPlayerType>> predicate) {
-        boolean removed = players.entrySet().removeIf(predicate);
+        Checks.notNull(type, "type");
+        Checks.notNull(predicate, "predicate");
 
-        if (removed) {
-            updateConfigNode();
+        synchronized (players) {
+            boolean removed = players.entrySet().removeIf(entry -> entry.getValue() == type && predicate.test(entry));
+
+            if (removed) {
+                updateConfigNode();
+            }
+
+            return removed;
         }
-
-        return removed;
     }
 
     public boolean removeType(String name, @NotNull EnumPlayerType type) {
+        Checks.notNull(type, "type");
+
         if (Helpers.isBlank(name)) {
             return false;
         }
 
         String key = name.toLowerCase(Locale.ROOT);
-        EnumPlayerType currentValue = players.get(key);
+        synchronized (players) {
+            if (players.get(key) != type) {
+                return false;
+            }
 
-        boolean equals = currentValue == type && players.remove(key) == currentValue;
-
-        if (equals) {
+            players.remove(key);
             updateConfigNode();
+            return true;
         }
-
-        return equals;
     }
 
     public boolean removePlayer(String name) {
         Checks.notBlank(name, "name");
 
         String key = name.toLowerCase(Locale.ROOT);
-        boolean removed = players.remove(key) != null;
+        synchronized (players) {
+            boolean removed = players.remove(key) != null;
 
-        if (removed) {
-            updateConfigNode();
+            if (removed) {
+                updateConfigNode();
+            }
+
+            return removed;
         }
-
-        return removed;
     }
 
     private void updateConfigNode() {
         ConfigurationNode root = config.getLoader().createEmptyNode();
 
-        for (Map.Entry<String, EnumPlayerType> entry : players.entrySet()) {
-            String name = entry.getKey();
-            EnumPlayerType type = entry.getValue();
+        synchronized (players) {
+            for (Map.Entry<String, EnumPlayerType> entry : players.entrySet()) {
+                String name = entry.getKey();
+                EnumPlayerType type = entry.getValue();
 
-            root.getNode(name).setValue(type.ordinal());
+                root.getNode(name).setValue(type.ordinal());
+            }
+
+            config.setRootNode(root);
         }
-
-        config.setRootNode(root);
     }
 
     public Config getConfig() {

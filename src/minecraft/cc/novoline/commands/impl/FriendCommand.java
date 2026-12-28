@@ -14,6 +14,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import static cc.novoline.modules.PlayerManager.EnumPlayerType.FRIEND;
@@ -50,7 +51,7 @@ public final class FriendCommand extends NovoCommand {
         if (args.length == 1) {
             final String arg = args[0];
 
-            switch (arg.toLowerCase()) {
+            switch (arg.toLowerCase(Locale.ROOT)) {
                 case "l":
                 case "list": {
                     final List<String> friends = this.novoline.getPlayerManager().whoHas(FRIEND);
@@ -71,6 +72,7 @@ public final class FriendCommand extends NovoCommand {
 
                 case "clear": {
                     if (this.novoline.getPlayerManager().removeType(FRIEND, e -> true)) {
+                        saveFriends();
                         notify("Friend list was cleared");
                     } else {
                         notify("Friend list is empty");
@@ -96,7 +98,7 @@ public final class FriendCommand extends NovoCommand {
                 final String action = args[0], // @off
                         name = args[1]; // @on
 
-                switch (action.toLowerCase()) {
+                switch (action.toLowerCase(Locale.ROOT)) {
                     case "add": {
                         add(name);
                         break;
@@ -121,7 +123,7 @@ public final class FriendCommand extends NovoCommand {
 
     public void add(String name) {
         Checks.notBlank(name, "name");
-        final String lowercase = name.toLowerCase();
+        final String lowercase = name.toLowerCase(Locale.ROOT);
 
         final PlayerManager manager = this.novoline.getPlayerManager();
         final PlayerManager.EnumPlayerType type = manager.getType(lowercase);
@@ -144,13 +146,7 @@ public final class FriendCommand extends NovoCommand {
 
         if (wasSet) {
             notify("Added " + name + " to friends!");
-
-            try {
-                manager.getConfig().save();
-            } catch (IOException e) {
-                notifyError("Can't save to file");
-                manager.getLogger().warn("An error occurred while saving friends list", e);
-            }
+            saveFriends();
         } else {
             notifyError("Cannot add " + name + " to friends!");
         }
@@ -158,7 +154,7 @@ public final class FriendCommand extends NovoCommand {
 
     public void remove(String name) {
         Checks.notBlank(name, "name");
-        final String lowercase = name.toLowerCase();
+        final String lowercase = name.toLowerCase(Locale.ROOT);
 
         final PlayerManager manager = this.novoline.getPlayerManager();
 
@@ -171,15 +167,20 @@ public final class FriendCommand extends NovoCommand {
 
         if (contained) {
             notify("Removed " + name + " from friends!");
-
-            try {
-                manager.getConfig().save();
-            } catch (IOException e) {
-                notifyError("Can't save to file");
-                manager.getLogger().warn("An error occurred while saving friends list", e);
-            }
+            saveFriends();
         } else {
             notifyError("Cannot remove " + name + " from friends!");
+        }
+    }
+
+    private void saveFriends() {
+        final PlayerManager manager = this.novoline.getPlayerManager();
+
+        try {
+            manager.getConfig().save();
+        } catch (IOException e) {
+            notifyError("Can't save to file");
+            manager.getLogger().warn("An error occurred while saving friends list", e);
         }
     }
 

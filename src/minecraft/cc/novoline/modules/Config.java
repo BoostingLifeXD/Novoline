@@ -4,6 +4,7 @@ import cc.novoline.modules.configurations.property.Property;
 import cc.novoline.modules.configurations.property.mapper.PropertyMapperFactory;
 import cc.novoline.modules.exceptions.LoadConfigException;
 import cc.novoline.modules.serializers.PropertySerializer;
+import cc.novoline.utils.java.Checks;
 import com.google.common.reflect.TypeToken;
 import com.typesafe.config.ConfigException;
 import java.io.IOException;
@@ -16,16 +17,12 @@ import ninja.leaping.configurate.ConfigurationOptions;
 import ninja.leaping.configurate.hocon.HoconConfigurationLoader;
 import ninja.leaping.configurate.objectmapping.serialize.TypeSerializerCollection;
 import ninja.leaping.configurate.objectmapping.serialize.TypeSerializers;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
 
 /**
  * @author xDelsy
  */
 public final class Config {
-
-    private static final Logger LOGGER = LogManager.getLogger();
 
     /* fields */
     private final Path file;
@@ -34,6 +31,7 @@ public final class Config {
 
     /* constructors */
     private Config(@NotNull Path path) {
+        Checks.notNull(path, "path");
         this.file = path;
         this.loader = HoconConfigurationLoader.builder().setDefaultOptions(defaultOptions()).setPath(file).build();
     }
@@ -56,13 +54,11 @@ public final class Config {
     }
 
     public @NotNull ConfigurationNode getNode(String version) {
-        ConfigurationNode rootNode = getRootNode();
-
         if (version == null || version.trim().isEmpty()) {
             throw new IllegalArgumentException("version may not be blank!");
         }
 
-        return rootNode.getNode(version);
+        return getRootNode().getNode(version);
     }
 
     public void load() throws LoadConfigException {
@@ -98,8 +94,8 @@ public final class Config {
             }
 
             this.rootNode = loader.load();
-        } catch(Throwable t) {
-            if(t.getCause() instanceof ConfigException) {
+        } catch(Exception t) {
+            if(isConfigException(t)) {
                 try {
                     Files.move(file,
                             file.resolveSibling(file.getFileName() + "-" + Math.abs(ThreadLocalRandom.current().nextInt())),
@@ -115,6 +111,18 @@ public final class Config {
 
             throw new LoadConfigException("An error occurred while setting up the config!", t);
         }
+    }
+
+    private static boolean isConfigException(Throwable throwable) {
+        while (throwable != null) {
+            if (throwable instanceof ConfigException) {
+                return true;
+            }
+
+            throwable = throwable.getCause();
+        }
+
+        return false;
     }
 
     public void save() throws IOException {
@@ -138,6 +146,7 @@ public final class Config {
     }
 
     public void setRootNode(@NotNull ConfigurationNode rootNode) {
+        Checks.notNull(rootNode, "root node");
         this.rootNode = rootNode;
     }
     //endregion
