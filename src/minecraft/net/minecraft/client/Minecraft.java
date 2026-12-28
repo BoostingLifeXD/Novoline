@@ -1750,7 +1750,12 @@ public class Minecraft implements IThreadListener, IPlayerUsage {
                     if (currentScreen != null) {
                         currentScreen.handleKeyboardInput();
                     } else {
-                        EventManager.call(new KeyPressEvent(k));
+                        KeyPressEvent keyPressEvent = new KeyPressEvent(k);
+                        EventManager.call(keyPressEvent);
+
+                        if (keyPressEvent.isCancelled()) {
+                            continue;
+                        }
 
                         if (k == 1) {
                             displayInGameMenu();

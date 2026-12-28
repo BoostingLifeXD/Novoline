@@ -201,6 +201,7 @@ public class EntityPlayerSP extends AbstractClientPlayer {
 
         if (preUpdate.isCancelled()) {
             EventManager.call(postUpdate);
+            return;
         }
 
         if (flag != this.serverSprintState) {

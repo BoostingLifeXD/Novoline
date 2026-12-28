@@ -1358,13 +1358,16 @@ public abstract class EntityLivingBase extends Entity {
      * Causes this entity to do an upwards motion (jumping).
      */
     protected void jump() {
+        final double previousMotionY = this.motionY;
         this.motionY = this.getJumpUpwardsMotion();
 
-        if (this == Minecraft.getInstance().player) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft != null && this == minecraft.player) {
             final JumpEvent jumpEvent = new JumpEvent(this.motionY);
             EventManager.call(jumpEvent);
 
             if (jumpEvent.isCancelled()) {
+                this.motionY = previousMotionY;
                 return;
             }
 
