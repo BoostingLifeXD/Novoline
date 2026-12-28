@@ -737,7 +737,7 @@ public final class RenderUtils {
                 f1 = (color >> 16 & 0xFF) / 255.0F,
                 f2 = (color >> 8 & 0xFF) / 255.0F,
                 f3 = (color & 0xFF) / 255.0F; // @on
-        GL11.glPushAttrib(0);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
         GL11.glScaled(0.5, 0.5, 0.5);
 
         x *= 2;
@@ -747,7 +747,7 @@ public final class RenderUtils {
 
         glDisable(GL11.GL_TEXTURE_2D);
         GL11.glColor4f(f1, f2, f3, f);
-        GlStateManager.enableBlend();
+        GL11.glEnable(GL11.GL_BLEND);
         glEnable(GL11.GL_LINE_SMOOTH);
 
         GL11.glBegin(GL11.GL_POLYGON);
@@ -770,10 +770,6 @@ public final class RenderUtils {
         }
 
         GL11.glEnd();
-
-        glEnable(GL11.GL_TEXTURE_2D);
-        glDisable(GL11.GL_LINE_SMOOTH);
-        glEnable(GL11.GL_TEXTURE_2D);
 
         GL11.glScaled(2, 2, 2);
 
@@ -977,6 +973,7 @@ public final class RenderUtils {
     }
 
     public static void pre3D() {
+        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -990,13 +987,8 @@ public final class RenderUtils {
     }
 
     public static void post3D() {
-        GL11.glDepthMask(true);
-        glEnable(GL11.GL_DEPTH_TEST);
-        glDisable(GL11.GL_LINE_SMOOTH);
-        glEnable(GL11.GL_TEXTURE_2D);
-        glDisable(GL11.GL_BLEND);
         GL11.glPopMatrix();
-        GL11.glColor4f(1, 1, 1, 1);
+        GL11.glPopAttrib();
     }
 
 
@@ -1328,13 +1320,13 @@ public final class RenderUtils {
     }
 
     public static void drawLine(Entity entity, double[] color, double x, double y, double z) {
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
         if (color.length >= 4) {
             if (color[3] <= 0.1) return;
             GL11.glColor4d(color[0], color[1], color[2], color[3]);
         } else {
             GL11.glColor3d(color[0], color[1], color[2]);
         }
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glLineWidth(1.5f);
         GL11.glBegin(1);
         GL11.glVertex3d(0.0D, mc.player.getEyeHeight(), 0.0D);
@@ -1409,17 +1401,23 @@ public final class RenderUtils {
      */
     public static void drawFramebuffer(net.minecraft.client.shader.Framebuffer framebuffer) {
         final net.minecraft.client.gui.ScaledResolution scaledResolution = new net.minecraft.client.gui.ScaledResolution(mc);
-        GlStateManager.bindTexture(framebuffer.framebufferTexture);
-        GL11.glBegin(GL11.GL_QUADS);
-        GL11.glTexCoord2d(0.0, 1.0);
-        GL11.glVertex2d(0.0, 0.0);
-        GL11.glTexCoord2d(0.0, 0.0);
-        GL11.glVertex2d(0.0, scaledResolution.getScaledHeight());
-        GL11.glTexCoord2d(1.0, 0.0);
-        GL11.glVertex2d(scaledResolution.getScaledWidth(), scaledResolution.getScaledHeight());
-        GL11.glTexCoord2d(1.0, 1.0);
-        GL11.glVertex2d(scaledResolution.getScaledWidth(), 0.0);
-        GL11.glEnd();
+        final int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try {
+            GlStateManager.bindTexture(framebuffer.framebufferTexture);
+            GL11.glBegin(GL11.GL_QUADS);
+            GL11.glTexCoord2d(0.0, 1.0);
+            GL11.glVertex2d(0.0, 0.0);
+            GL11.glTexCoord2d(0.0, 0.0);
+            GL11.glVertex2d(0.0, scaledResolution.getScaledHeight());
+            GL11.glTexCoord2d(1.0, 0.0);
+            GL11.glVertex2d(scaledResolution.getScaledWidth(), scaledResolution.getScaledHeight());
+            GL11.glTexCoord2d(1.0, 1.0);
+            GL11.glVertex2d(scaledResolution.getScaledWidth(), 0.0);
+            GL11.glEnd();
+        } finally {
+            GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture);
+            GlStateManager.bindTexture(previousTexture);
+        }
     }
 
 }
