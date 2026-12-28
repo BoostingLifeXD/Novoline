@@ -137,7 +137,7 @@ public final class KillAura extends AbstractModule {
         Manager.put(new Setting("BLOCK_RANGE", "Block Range", SettingType.SLIDER, this, blockRange, 0.1));
         Manager.put(new Setting("WALL_RANGE", "Wall Range", SettingType.SLIDER, this, wallRange, 0.1));
         Manager.put(new Setting("AURA_FOV", "FOV Check", SettingType.SLIDER, this, fovCheck, 1));
-        Manager.put(new Setting("AURA_FOV", "Angle Smoothing", SettingType.SLIDER, this, smoothness, 5));
+        Manager.put(new Setting("AURA_SMOOTHNESS", "Angle Smoothing", SettingType.SLIDER, this, smoothness, 5));
         Manager.put(new Setting("TARGETS", "Targets", SettingType.SELECTBOX, this, targets));
         Manager.put(new Setting("KA_FILTER", "Filters", SettingType.SELECTBOX, this, filters));
         Manager.put(new Setting("KA_PARTICLES", "Particles", SettingType.SELECTBOX, this, particles));

@@ -70,8 +70,8 @@ public final class ChestESP extends AbstractModule {
         super(moduleManager, "ChestESP", "Chest ESP", Keyboard.KEY_NONE, EnumModuleType.VISUALS);
         put(new Setting("CHEST_ESP_MODE", "Mode", SettingType.COMBOBOX, this, mode));
         put(new Setting("CHESTESP_COLOR", "Color", SettingType.COLOR_PICKER, this, this.color, null, () -> !mode.get().equalsIgnoreCase("Chams")));
-        put(new Setting("CHESTESP_COLOR", "Visible", SettingType.COLOR_PICKER, this, this.visible, null, () -> mode.get().equalsIgnoreCase("Chams")));
-        put(new Setting("CHESTESP_COLOR", "Hidden", SettingType.COLOR_PICKER, this, this.hidden, null, () -> mode.get().equalsIgnoreCase("Chams")));
+        put(new Setting("CHESTESP_VISIBLE", "Visible", SettingType.COLOR_PICKER, this, this.visible, null, () -> mode.get().equalsIgnoreCase("Chams")));
+        put(new Setting("CHESTESP_HIDDEN", "Hidden", SettingType.COLOR_PICKER, this, this.hidden, null, () -> mode.get().equalsIgnoreCase("Chams")));
     }
 
     /* methods */

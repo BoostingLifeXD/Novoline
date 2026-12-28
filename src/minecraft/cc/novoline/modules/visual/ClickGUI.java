@@ -83,7 +83,7 @@ public final class ClickGUI extends AbstractModule {
         super(moduleManager, "ClickGUI", "Click Gui", Keyboard.KEY_RSHIFT, EnumModuleType.VISUALS, "");
         Manager.put(new Setting("CGUI_DESIGN", "Design", SettingType.COMBOBOX, this, design));
         Manager.put(new Setting("BLUR", "Blur", SettingType.CHECKBOX, this, blur));
-        Manager.put(new Setting("BLUR", "Close Previous", SettingType.CHECKBOX, this, closePrevious));
+        Manager.put(new Setting("CLOSE_PREVIOUS", "Close Previous", SettingType.CHECKBOX, this, closePrevious));
     }
 
     /* methods */
