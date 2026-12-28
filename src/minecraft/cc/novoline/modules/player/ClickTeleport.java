@@ -29,6 +29,11 @@ public class ClickTeleport extends AbstractModule {
 
     private boolean down;
 
+    @Override
+    public void onDisable() {
+        down = false;
+    }
+
     private int button() {
         if (mouse_button.equals("Left")) {
             return 0;
@@ -47,42 +52,34 @@ public class ClickTeleport extends AbstractModule {
 
     @EventTarget
     private void onMotions(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            if (mc.currentScreen == null) {
-                if (Mouse.isButtonDown(button())) {
-                    if (down) {
-                        if (rayTrace() != null) {
-                            int xNew = rayTrace().getBlockPos().getX();
-                            int yNew = rayTrace().getBlockPos().getY();
-                            int zNew = rayTrace().getBlockPos().getZ();
-                            mc.player.sendChatMessage(".tp " + xNew + " " + yNew + " " + zNew);
-                        }
+        if (event.getState() != MotionUpdateEvent.State.PRE) {
+            return;
+        }
+        if (mc.player == null || mc.world == null || mc.currentScreen != null) {
+            down = false;
+            return;
+        }
 
-                        down = false;
-                    }
-
-                } else {
-                    down = true;
+        if (Mouse.isButtonDown(button())) {
+            if (down) {
+                MovingObjectPosition hit = rayTrace();
+                if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK && hit.getBlockPos() != null) {
+                    int xNew = hit.getBlockPos().getX();
+                    int yNew = hit.getBlockPos().getY();
+                    int zNew = hit.getBlockPos().getZ();
+                    mc.player.sendChatMessage(".tp " + xNew + " " + yNew + " " + zNew);
                 }
             }
+            down = false;
+        } else {
+            down = true;
         }
     }
 
-/*    public void tpToPos(double xNew, double yNew, double zNew) {
-        double distance = mc.player.getDistance(xNew, yNew, zNew);
-
-        for (double dist = 0.0D; dist < distance; dist += 1.0D) {
-            double xPos = mc.player.posX + (xNew - mc.player.getHorizontalFacing().getFrontOffsetX() - mc.player.posX) * dist / distance;
-            double yPos = mc.player.posY + (yNew - mc.player.posY) * dist / distance;
-            double zPos = mc.player.posZ + (zNew - mc.player.getHorizontalFacing().getFrontOffsetZ() - mc.player.posZ) * dist / distance;
-            setPos(xPos, yPos, zPos);
-        }
-
-        checkModule(Flight.class);
-        setPos(xNew, yNew, zNew);
-    }*/
-
     public MovingObjectPosition rayTrace() {
+        if (mc.player == null || mc.world == null) {
+            return null;
+        }
         Vec3 posVec = new Vec3(mc.player.posX, mc.player.posY + mc.player.getEyeHeight(), mc.player.posZ);
         Vec3 rotVec = getVectorForRotation(mc.player.rotationPitch, mc.player.rotationYaw);
         Vec3 endVec = posVec.addVector(rotVec.xCoord * 500, rotVec.yCoord * 500, rotVec.zCoord * 500);
@@ -97,13 +94,4 @@ public class ClickTeleport extends AbstractModule {
         return new Vec3(f1 * f2, f3, f * f2);
     }
 
-/*    public void setPos(double x, double y, double z) {
-        if (mc.isSingleplayer() || ServerUtils.isHypixel()) {
-            sendPacket(new C04PacketPlayerPosition(x, y, z, true));
-        } else {
-            sendPacket(new C04PacketPlayerPosition(x, y, z, false));
-        }
-
-        //    mc.player.setPositionAndUpdate(x, y, z);
-    }*/
 }

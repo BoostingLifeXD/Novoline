@@ -39,32 +39,29 @@ public final class NoRotate extends AbstractModule {
     /* events */
     @EventTarget
     public void onReceive(PacketEvent e) {
-        if (e.getState().equals(PacketEvent.State.INCOMING)) {
-            if (e.getPacket() instanceof S08PacketPlayerPosLook) {
-                if (mc.player == null) {
-                    return;
-                }
+        if (e.getState() != PacketEvent.State.INCOMING || !(e.getPacket() instanceof S08PacketPlayerPosLook)
+                || mc.player == null || mc.world == null) {
+            return;
+        }
 
-                // The ground check only applies to Normal mode; Cancel must always drop the packet.
-                if (!mode.get().equals("Cancel") && !mc.player.onGround && ground_check.get()) {
-                    return;
-                }
+        // The ground check only applies to Normal mode; Cancel must always drop the packet.
+        if (!"Cancel".equals(mode.get()) && !mc.player.onGround && Boolean.TRUE.equals(ground_check.get())) {
+            return;
+        }
 
-                S08PacketPlayerPosLook packet = (S08PacketPlayerPosLook) e.getPacket();
+        S08PacketPlayerPosLook packet = (S08PacketPlayerPosLook) e.getPacket();
 
-                if (mode.get().equals("Cancel")) {
-                    e.setCancelled(true);
-                } else {
-                    packet.setPitch(mc.player.rotationPitch);
-                    packet.setYaw(mc.player.rotationYaw);
-                }
+        if ("Cancel".equals(mode.get())) {
+            e.setCancelled(true);
+        } else {
+            packet.setPitch(mc.player.rotationPitch);
+            packet.setYaw(mc.player.rotationYaw);
+        }
 
-                if (fake_update.get()) {
-                    sendPacketNoEvent(new C03PacketPlayer.C06PacketPlayerPosLook(
-                            mc.player.posX, mc.player.posY, mc.player.posZ,
-                            packet.getYaw(), packet.getPitch(), mc.player.onGround));
-                }
-            }
+        if (Boolean.TRUE.equals(fake_update.get())) {
+            sendPacketNoEvent(new C03PacketPlayer.C06PacketPlayerPosLook(
+                    mc.player.posX, mc.player.posY, mc.player.posZ,
+                    packet.getYaw(), packet.getPitch(), mc.player.onGround));
         }
     }
 }

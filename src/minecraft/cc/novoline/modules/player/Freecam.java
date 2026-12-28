@@ -13,6 +13,8 @@ import cc.novoline.modules.configurations.property.object.FloatProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.exploits.Blink;
 import net.minecraft.client.entity.EntityOtherPlayerMP;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.network.play.client.C03PacketPlayer;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.input.Keyboard;
@@ -21,6 +23,8 @@ public final class Freecam extends AbstractModule {
 
     /* fields */
     private EntityOtherPlayerMP freecamEntity;
+    private EntityPlayerSP freecamPlayer;
+    private WorldClient freecamWorld;
 
     /* properties @off */
     @Property("freecam-speed")
@@ -36,17 +40,28 @@ public final class Freecam extends AbstractModule {
     @Override
     public void onDisable() {
         if (this.freecamEntity != null) {
-            this.mc.player.setPositionAndRotation(this.freecamEntity.posX, this.freecamEntity.posY, this.freecamEntity.posZ,
-                    this.freecamEntity.rotationYaw, this.freecamEntity.rotationPitch);
-            this.mc.world.removeEntityFromWorld(this.freecamEntity.getEntityID());
+            if (this.mc.player == this.freecamPlayer && this.mc.world == this.freecamWorld) {
+                this.mc.player.setPositionAndRotation(this.freecamEntity.posX, this.freecamEntity.posY, this.freecamEntity.posZ,
+                        this.freecamEntity.rotationYaw, this.freecamEntity.rotationPitch);
+            }
+            if (this.freecamWorld != null) {
+                this.freecamWorld.removeEntityFromWorld(this.freecamEntity.getEntityID());
+            }
         }
-        this.mc.player.noClip = false;
+        this.freecamEntity = null;
+        this.freecamPlayer = null;
+        this.freecamWorld = null;
+        if (this.mc.player != null) {
+            this.mc.player.noClip = false;
+        }
     }
 
     @Override
     public void onEnable() {
-        if (this.mc.player == null) return;
+        if (this.mc.player == null || this.mc.world == null) return;
         checkModule(Blink.class);
+        this.freecamPlayer = this.mc.player;
+        this.freecamWorld = this.mc.world;
         this.freecamEntity = new EntityOtherPlayerMP(this.mc.world, mc.player.getGameProfile());
         this.freecamEntity.inventory = this.mc.player.inventory;
         this.freecamEntity.inventoryContainer = this.mc.player.inventoryContainer;
@@ -59,14 +74,14 @@ public final class Freecam extends AbstractModule {
 
     @EventTarget
     public void onEvent(MotionUpdateEvent event) {
-        if(event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (isActive() && event.getState().equals(MotionUpdateEvent.State.PRE)) {
             this.mc.player.noClip = true;
         }
     }
 
     @EventTarget
     public void onEvent(PacketEvent event) {
-        if (event.getState().equals(PacketEvent.State.OUTGOING)) {
+        if (isActive() && event.getState().equals(PacketEvent.State.OUTGOING)) {
             if (event.getPacket() instanceof C03PacketPlayer) {
                 event.setCancelled(true);
             }
@@ -75,11 +90,16 @@ public final class Freecam extends AbstractModule {
 
     @EventTarget
     public void onEvent(CollideWithBlockEvent event) {
-        event.setBoundingBox(null);
+        if (isActive()) {
+            event.setBoundingBox(null);
+        }
     }
 
     @EventTarget
     public void onEvent(MoveEvent event) {
+        if (!isActive()) {
+            return;
+        }
         float speed = this.freecamSpeed.get();
         if (this.mc.player.movementInput().jump()) {
             event.setY(this.mc.player.motionY = speed);
@@ -94,7 +114,13 @@ public final class Freecam extends AbstractModule {
 
     @EventTarget
     public void onEvent(PushBlockEvent event) {
-        event.setCancelled(true);
+        if (isActive()) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean isActive() {
+        return freecamEntity != null && mc.player == freecamPlayer && mc.world == freecamWorld;
     }
 
     //region Lombok

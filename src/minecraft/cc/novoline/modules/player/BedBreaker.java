@@ -1,6 +1,7 @@
 package cc.novoline.modules.player;
 
 import cc.novoline.events.EventTarget;
+import cc.novoline.events.events.LoadWorldEvent;
 import cc.novoline.events.events.MotionUpdateEvent;
 import cc.novoline.events.events.PacketEvent;
 import cc.novoline.events.events.Render2DEvent;
@@ -103,15 +104,10 @@ public final class BedBreaker extends AbstractModule {
     private int breakStage;
     private int tickCounter;
     private float breakProgress;
-    private boolean isBed;
     private int savedSlot = -1;
     private boolean readyToBreak;
-    private boolean breaking;
     private boolean waitingForStart;
     private long lastBreakTime;
-
-    /* lag-back suppression while breaking */
-    private long velocityDelayUntil;
 
     public BedBreaker(@NonNull ModuleManager novoline) {
         super(novoline, "BedBreaker", EnumModuleType.PLAYER, "Breaks bed around you");
@@ -145,20 +141,25 @@ public final class BedBreaker extends AbstractModule {
     public void onDisable() {
         restoreSlot();
         resetBreaking();
+        savedSlot = -1;
+        waitingForStart = false;
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "Disabled BedBreaker.", NotificationType.ERROR);
     }
 
     private void resetBreaking() {
         if (targetBed != null && mc.world != null && mc.player != null) {
             mc.world.sendBlockBreakProgress(mc.player.getEntityID(), targetBed, -1);
+            if (breakStage == 1) {
+                sendPacketNoEvent(new C07PacketPlayerDigging(
+                        C07PacketPlayerDigging.Action.ABORT_DESTROY_BLOCK, targetBed, EnumFacing.UP));
+            }
         }
         targetBed = null;
         breakStage = 0;
         tickCounter = 0;
         breakProgress = 0F;
-        isBed = false;
         readyToBreak = false;
-        breaking = false;
     }
 
     /* ------------------------------------------------------------------ */
@@ -168,6 +169,8 @@ public final class BedBreaker extends AbstractModule {
     @EventTarget
     public void onTick(TickUpdateEvent event) {
         if (mc.player == null || mc.world == null) {
+            resetBreaking();
+            savedSlot = -1;
             return;
         }
 
@@ -200,7 +203,6 @@ public final class BedBreaker extends AbstractModule {
                 if (mode.get().equals("Swap")) {
                     readyToBreak = false;
                 }
-                breaking = true;
                 tickCounter++;
                 breakProgress += getBreakDelta(mc.world.getBlockState(targetBed), targetBed, slot, mc.player.onGround);
 
@@ -221,7 +223,6 @@ public final class BedBreaker extends AbstractModule {
                         }
                     }
 
-                    breaking = false;
                     sendPacketNoEvent(new C07PacketPlayerDigging(
                             C07PacketPlayerDigging.Action.STOP_DESTROY_BLOCK, targetBed, getHitFacing(targetBed)));
                     doSwing();
@@ -254,7 +255,6 @@ public final class BedBreaker extends AbstractModule {
             breakStage = 0;
             tickCounter = 0;
             breakProgress = 0F;
-            isBed = targetBed != null && mc.world.getBlockState(targetBed).getBlock() instanceof BlockBed;
             restoreSlot();
             if (targetBed != null) {
                 readyToBreak = true;
@@ -264,7 +264,8 @@ public final class BedBreaker extends AbstractModule {
 
     @EventTarget
     public void onUpdate(MotionUpdateEvent event) {
-        if (!readyToBreak || targetBed == null || event.getState() != MotionUpdateEvent.State.PRE) {
+        if (mc.player == null || mc.world == null || !readyToBreak || targetBed == null
+                || event.getState() != MotionUpdateEvent.State.PRE) {
             return;
         }
         final float[] rotations = RotationUtil.getRotations(
@@ -277,7 +278,7 @@ public final class BedBreaker extends AbstractModule {
 
     @EventTarget
     public void onRender2D(Render2DEvent event) {
-        if (targetBed == null || !showProgress.get()) {
+        if (targetBed == null || mc.player == null || mc.world == null || !showProgress.get()) {
             return;
         }
         final String text = String.format("%d%%", (int) (calcProgress() * 100F));
@@ -290,7 +291,7 @@ public final class BedBreaker extends AbstractModule {
 
     @EventTarget
     public void onRender3D(Render3DEvent event) {
-        if (targetBed == null || mc.world == null || mc.world.isAirBlock(targetBed)) {
+        if (targetBed == null || mc.player == null || mc.world == null || mc.world.isAirBlock(targetBed)) {
             return;
         }
         mc.world.sendBlockBreakProgress(mc.player.getEntityID(), targetBed, (int) (calcProgress() * 10F) - 1);
@@ -321,7 +322,7 @@ public final class BedBreaker extends AbstractModule {
         }
 
         // Optionally swallow knockback while we are breaking so we do not get pushed off.
-        if (targetBed != null && ignoreVelocity.get().equals("Cancel")) {
+        if (targetBed != null && mc.player != null && ignoreVelocity.get().equals("Cancel")) {
             if (event.getPacket() instanceof S12PacketEntityVelocity) {
                 final S12PacketEntityVelocity packet = (S12PacketEntityVelocity) event.getPacket();
 
@@ -336,6 +337,15 @@ public final class BedBreaker extends AbstractModule {
                 }
             }
         }
+    }
+
+    @EventTarget
+    public void onLoadWorld(LoadWorldEvent event) {
+        restoreSlot();
+        resetBreaking();
+        savedSlot = -1;
+        bedWhitelist.clear();
+        waitingForStart = false;
     }
 
     /* ------------------------------------------------------------------ */

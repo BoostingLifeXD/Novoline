@@ -2,14 +2,11 @@ package cc.novoline.modules.player;
 
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.TickUpdateEvent;
-import cc.novoline.gui.screen.setting.Manager;
-import cc.novoline.gui.screen.setting.Setting;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.utils.notifications.NotificationType;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
-import static cc.novoline.gui.screen.setting.SettingType.SLIDER;
 import static cc.novoline.modules.EnumModuleType.PLAYER;
 
 public final class DingZhen extends AbstractModule {
@@ -29,6 +26,7 @@ public final class DingZhen extends AbstractModule {
 
     }
     public void onDisable() {
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "假烟?跑路! Disabled 电子烟v5", NotificationType.ERROR);
     }
 }

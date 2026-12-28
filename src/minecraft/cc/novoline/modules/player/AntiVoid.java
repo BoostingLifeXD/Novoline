@@ -27,6 +27,7 @@ public final class AntiVoid extends AbstractModule {
     private double x, y, z;
     private Timer pullTimer = new Timer();
     private List<Packet> packets = new CopyOnWriteArrayList();
+    private boolean hasGroundPosition;
 
     @Property("pull-ms")
     private FloatProperty pull_milliseconds = PropertyFactory.createFloat(1000.0F).minimum(1000.0F).maximum(3000.0F);
@@ -38,17 +39,31 @@ public final class AntiVoid extends AbstractModule {
 
     @EventTarget
     public void onPacket(PacketEvent event) {
+        if (mc.player == null || mc.world == null) {
+            packets.clear();
+            hasGroundPosition = false;
+            pullTimer.reset();
+            return;
+        }
+
         if (event.getState() == PacketEvent.State.OUTGOING) {
             if (event.getPacket() instanceof C03PacketPlayer) {
                 C03PacketPlayer packet = (C03PacketPlayer) event.getPacket();
 
                 if (packet.isOnGround()) {
-                    x = packet.getX();
-                    y = packet.getY();
-                    z = packet.getZ();
+                    if (packet.isMoving()) {
+                        x = packet.getX();
+                        y = packet.getY();
+                        z = packet.getZ();
+                    } else {
+                        x = mc.player.posX;
+                        y = mc.player.posY;
+                        z = mc.player.posZ;
+                    }
+                    hasGroundPosition = true;
                     pullTimer.reset();
 
-                } else if (!isEnabled(Scaffold.class) && !mc.player.isBlockUnder()) {
+                } else if (hasGroundPosition && !isEnabled(Scaffold.class) && !mc.player.isBlockUnder()) {
                     event.setCancelled(true);
                     packets.add(event.getPacket());
                     if (pullTimer.delay(pull_milliseconds.get()) && mc.player.motionY < 0) {
@@ -69,6 +84,15 @@ public final class AntiVoid extends AbstractModule {
 
     @EventTarget
     public void onLoad(LoadWorldEvent event) {
+        pullTimer.reset();
+        packets.clear();
+        hasGroundPosition = false;
+    }
+
+    @Override
+    public void onDisable() {
+        packets.clear();
+        hasGroundPosition = false;
         pullTimer.reset();
     }
 }

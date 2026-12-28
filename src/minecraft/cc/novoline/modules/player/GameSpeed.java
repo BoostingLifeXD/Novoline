@@ -45,6 +45,7 @@ public final class GameSpeed extends AbstractModule {
     @Override
     public void onDisable() {
         mc.timer.timerSpeed = 1;
+        setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(), "Disabled GameSpeed(timer).", NotificationType.ERROR);
     }
 
