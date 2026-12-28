@@ -18,15 +18,19 @@ public class HydraButton extends GuiButton {
     @Override
     public void drawButton(Minecraft mc, int mouseX, int mouseY) {
         if (this.visible) {
-            this.hovered = mouseX >= this.xPosition && mouseY >= this.yPosition && mouseX < this.xPosition + this.width && mouseY < this.yPosition + this.height;
+            this.hovered = hovered(mouseX, mouseY);
             Gui.drawRect(xPosition, yPosition, xPosition + width, yPosition + height, color);
-            mc.fontRendererObj.drawString(displayString, (int) ((float) xPosition + width / 2 - mc.fontRendererObj.getStringWidth(displayString) / 2), (int) ((float) yPosition + height / 2 - mc.fontRendererObj.getHeight() / 2), Color.WHITE.getRGB());
+            String text = mc.fontRendererObj.trimStringToWidth(displayString, Math.max(0, this.width - 6));
+            mc.fontRendererObj.drawString(text,
+                    (int) ((float) xPosition + width / 2F - mc.fontRendererObj.getStringWidth(text) / 2F),
+                    (int) ((float) yPosition + height / 2F - mc.fontRendererObj.getHeight() / 2F),
+                    Color.WHITE.getRGB());
         }
     }
 
     public void updateCoordinates(float x, float y) {
-        xPosition = x;
-        yPosition = y;
+        xPosition = Math.round(x);
+        yPosition = Math.round(y);
     }
 
     public void setColor(int color) {
@@ -34,6 +38,7 @@ public class HydraButton extends GuiButton {
     }
 
     public boolean hovered(int mouseX, int mouseY) {
-        return mouseX >= this.xPosition && mouseY >= this.yPosition && mouseX < this.xPosition + this.width && mouseY < this.yPosition + this.height;
+        return this.width > 0 && this.height > 0 && mouseX >= this.xPosition && mouseY >= this.yPosition &&
+                (long) mouseX < (long) this.xPosition + this.width && (long) mouseY < (long) this.yPosition + this.height;
     }
 }
