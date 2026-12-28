@@ -47,13 +47,18 @@ public class MiddleClick extends AbstractModule {
 
     @EventTarget
     public void onPre(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (event.getState().equals(MotionUpdateEvent.State.PRE) && mc.player != null) {
             if (Mouse.isButtonDown(2)) {
                 if (down) {
-                    if (mc.objectMouseOver.entityHit == null || !(mc.objectMouseOver.entityHit instanceof EntityPlayer) || !friend.get()) {
-                        if (pearlSlot() != -1 && pearl.get()) {
-                            sendHeldItemChange(pearlSlot());
-                            sendPacket(new C08PacketPlayerBlockPlacement(mc.player.getHeldItem()));
+                    if (mc.objectMouseOver == null
+                            || mc.objectMouseOver.entityHit == null
+                            || !(mc.objectMouseOver.entityHit instanceof EntityPlayer)
+                            || !friend.get()) {
+                        int slot = pearlSlot();
+
+                        if (slot != -1 && pearl.get()) {
+                            sendHeldItemChange(slot);
+                            sendPacket(new C08PacketPlayerBlockPlacement(mc.player.inventory.getStackInSlot(slot)));
                             sendHeldItemChange(mc.player.inventory.currentItem);
                         }
                     } else {

@@ -19,16 +19,29 @@ public class PlayerData {
     public double serverPosX;
     public double serverPosY;
     public double serverPosZ;
+    private int lastObservedTick;
+    private boolean hasObservedTick;
 
     public void update(EntityPlayer entityPlayer) {
+        if (entityPlayer == null) {
+            return;
+        }
+
         final int ticksExisted = entityPlayer.ticksExisted;
+        // Respawns can reset the entity tick count, so discard counters from the old entity.
+        if (hasObservedTick && ticksExisted < lastObservedTick) {
+            resetForNewEntity();
+        }
+        lastObservedTick = ticksExisted;
+        hasObservedTick = true;
+
         this.posX = entityPlayer.posX - entityPlayer.lastTickPosX;
         this.posY = entityPlayer.posY - entityPlayer.lastTickPosY;
         this.posZ = entityPlayer.posZ - entityPlayer.lastTickPosZ;
+        this.ticksExisted = ticksExisted;
         this.speed = Math.max(Math.abs(this.posX), Math.abs(this.posZ));
         if (this.speed >= 0.07) {
             ++this.fastTick;
-            this.ticksExisted = ticksExisted;
         }
         else {
             this.fastTick = 0;
@@ -66,13 +79,39 @@ public class PlayerData {
         }
     }
 
+    private void resetForNewEntity() {
+        this.speed = 0;
+        this.aboveVoidTicks = 0;
+        this.fastTick = 0;
+        this.autoBlockTicks = 0;
+        this.ticksExisted = 0;
+        this.lastSneakTick = 0;
+        this.posZ = 0;
+        this.sneakTicks = 0;
+        this.noSlowTicks = 0;
+        this.posY = 0;
+        this.sneaking = false;
+        this.posX = 0;
+        this.serverPosX = 0;
+        this.serverPosY = 0;
+        this.serverPosZ = 0;
+    }
+
     public void updateSneak(final EntityPlayer entityPlayer) {
+        if (entityPlayer == null) {
+            return;
+        }
+
         this.sneaking = entityPlayer.isSneaking();
     }
 
     public void updateServerPos(EntityPlayer entityPlayer) {
-        this.serverPosX = entityPlayer.serverPosX / 32;
-        this.serverPosY = entityPlayer.serverPosY / 32;
-        this.serverPosZ = entityPlayer.serverPosZ / 32;
+        if (entityPlayer == null) {
+            return;
+        }
+
+        this.serverPosX = entityPlayer.serverPosX / 32D;
+        this.serverPosY = entityPlayer.serverPosY / 32D;
+        this.serverPosZ = entityPlayer.serverPosZ / 32D;
     }
 }

@@ -14,6 +14,7 @@ public final class KeyboardKeybind implements ModuleKeybind {
 
     /* constructors */
     private KeyboardKeybind(int key) {
+        checkKey(key);
         this.key = key;
     }
 
@@ -30,7 +31,14 @@ public final class KeyboardKeybind implements ModuleKeybind {
 
     //region Lombok
     public void setKey(int key) {
+        checkKey(key);
         this.key = key;
+    }
+
+    private static void checkKey(int key) {
+        if (key < 0 || key > MAX_KEYBOARD_KEY) {
+            throw new IllegalArgumentException("Keyboard key code must be between 0 and " + MAX_KEYBOARD_KEY + ": " + key);
+        }
     }
 
     @Override

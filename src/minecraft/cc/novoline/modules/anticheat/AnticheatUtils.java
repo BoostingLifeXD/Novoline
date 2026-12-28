@@ -26,15 +26,18 @@ public final class AnticheatUtils {
 
     /** @return milliseconds between two timestamps. */
     public static long timeBetween(long from, long to) {
-        return Math.abs(to - from);
+        final long difference = from <= to ? to - from : from - to;
+        return difference < 0 ? Long.MAX_VALUE : difference;
     }
 
     /** True when every block from y down to bedrock is air. */
     public static boolean overVoid(double posX, double posY, double posZ) {
-        if (mc.world == null) {
+        if (mc.world == null || !isFinite(posX) || !isFinite(posY) || !isFinite(posZ) || posY < 0) {
             return false;
         }
-        for (int i = (int) posY; i > -1; i--) {
+
+        final int startY = Math.min(255, MathHelper.floor_double(posY));
+        for (int i = startY; i > -1; i--) {
             if (!(getBlock(new BlockPos(posX, i, posZ)) instanceof BlockAir)) {
                 return false;
             }
@@ -44,7 +47,8 @@ public final class AnticheatUtils {
 
     /** True when the entity is on a ladder while airborne. */
     public static boolean onLadder(Entity entity) {
-        if (mc.world == null) {
+        if (entity == null || mc.world == null
+                || !isFinite(entity.posX) || !isFinite(entity.posY) || !isFinite(entity.posZ)) {
             return false;
         }
         final int posX = MathHelper.floor_double(entity.posX);
@@ -56,6 +60,11 @@ public final class AnticheatUtils {
 
     /** Distance in blocks from the entity to the first solid block below it. */
     public static double distanceToGround(Entity entity) {
+        if (entity == null || mc.world == null
+                || !isFinite(entity.posX) || !isFinite(entity.posY) || !isFinite(entity.posZ)) {
+            return -1;
+        }
+
         if (entity.onGround) {
             return 0;
         }
@@ -65,27 +74,44 @@ public final class AnticheatUtils {
         if (entity.posY % 1 == 0) {
             y--;
         }
-        for (int i = (int) Math.floor(y); i > -1; i--) {
-            if (!isPlaceable(new BlockPos(entity.posX, i, entity.posZ))) {
+
+        final int startY = Math.min(255, MathHelper.floor_double(y));
+        for (int i = startY; i > -1; i--) {
+            final BlockPos blockPos = new BlockPos(entity.posX, i, entity.posZ);
+            final Block block = getBlock(blockPos);
+            if (block == null) {
+                return -1;
+            }
+            if (!isPlaceableBlock(block)) {
                 fallDistance = y - i;
                 break;
             }
         }
-        return fallDistance - 1;
+        return fallDistance < 0 ? -1 : fallDistance - 1;
     }
 
     /** True when a block position is free for the player to occupy. */
     public static boolean isPlaceable(BlockPos blockPos) {
-        final Block block = getBlock(blockPos);
-
-        if (block instanceof BlockAir) {
-            return true;
+        if (blockPos == null) {
+            return false;
         }
-        return block.getMaterial() == null || !block.getMaterial().isSolid();
+
+        return isPlaceableBlock(getBlock(blockPos));
     }
 
     public static Block getBlock(BlockPos blockPos) {
-        return mc.world == null ? net.minecraft.init.Blocks.air : mc.world.getBlockState(blockPos).getBlock();
+        if (blockPos == null || mc.world == null) {
+            return null;
+        }
+        if (!mc.world.isBlockLoaded(blockPos)) {
+            return null;
+        }
+        return mc.world.getBlockState(blockPos).getBlock();
+    }
+
+    private static boolean isPlaceableBlock(Block block) {
+        return block != null && (block instanceof BlockAir
+                || block.getMaterial() == null || !block.getMaterial().isSolid());
     }
 
     /**
@@ -98,7 +124,8 @@ public final class AnticheatUtils {
         }
         final net.minecraft.entity.player.EntityPlayer player = (net.minecraft.entity.player.EntityPlayer) entity;
 
-        if (player.isDead || player.getName() == null || player.getName().isEmpty()) {
+        if (player.isDead || player.getName() == null || player.getName().isEmpty()
+                || player.getUniqueID() == null) {
             return true;
         }
         // Bot entities frequently have no health variation and an NPC-style UUID.
@@ -111,6 +138,10 @@ public final class AnticheatUtils {
             return s;
         }
         return net.minecraft.util.StringUtils.stripControlCodes(s);
+    }
+
+    private static boolean isFinite(double value) {
+        return !Double.isNaN(value) && !Double.isInfinite(value);
     }
 
 }

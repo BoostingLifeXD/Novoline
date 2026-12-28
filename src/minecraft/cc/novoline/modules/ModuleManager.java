@@ -26,7 +26,7 @@ public final class ModuleManager {
     public ModuleManager(@NotNull Novoline novoline, int configVersion) {
         this.novoline = novoline;
         this.configManager = new ConfigManager(this, configVersion);
-        this.bindManager = new BindManager(this, configVersion);
+        this.bindManager = new BindManager(this);
     }
 
     /* methods */

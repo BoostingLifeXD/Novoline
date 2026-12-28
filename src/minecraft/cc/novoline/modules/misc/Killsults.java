@@ -49,6 +49,7 @@ public final class Killsults extends AbstractModule {
     private final Timer timer = new Timer();
     private Path path = Paths.get(novoline.getPathString() + "Killsults.novo");
     private int order;
+    private volatile int stateGeneration;
     private boolean spectator;
 
     /* properties @off */
@@ -68,6 +69,8 @@ public final class Killsults extends AbstractModule {
     /* methods */
     @Override
     public void onDisable() {
+        stateGeneration++;
+
         if (!lastTargets.isEmpty()) {
             lastTargets.clear();
         }
@@ -118,27 +121,40 @@ public final class Killsults extends AbstractModule {
             if (event.getPacket() instanceof S2FPacketSetSlot) {
                 S2FPacketSetSlot packet = (S2FPacketSetSlot) event.getPacket();
 
-                if (packet.getItem().getDisplayName().contains("\u00A7") && packet.getItem().getDisplayName().contains("Spectator")) {
-                    spectator = true;
+                if (packet.getItem() != null) {
+                    String displayName = packet.getItem().getDisplayName();
+
+                    if (displayName.contains("\u00A7") && displayName.contains("Spectator")) {
+                        spectator = true;
+                    }
                 }
             }
 
             if (!ServerUtils.serverIs(Servers.PRE) && !ServerUtils.serverIs(Servers.LOBBY)) {
-                if (!spectator && event.getPacket() instanceof S38PacketPlayerListItem) {
+                if (!spectator
+                        && event.getPacket() instanceof S38PacketPlayerListItem
+                        && mc.world != null
+                        && mc.player != null) {
                     S38PacketPlayerListItem packet = (S38PacketPlayerListItem) event.getPacket();
 
                     for (S38PacketPlayerListItem.AddPlayerData playerData : packet.playersDataList()) {
                         EntityPlayer player = mc.world.getPlayerEntityByUUID(playerData.getProfile().getId());
 
-                        if (packet.getAction().equals(S38PacketPlayerListItem.Action.REMOVE_PLAYER) && !player.equals(mc.player)) {
+                        if (packet.getAction().equals(S38PacketPlayerListItem.Action.REMOVE_PLAYER)
+                                && player != null
+                                && player != mc.player) {
                             if (playerData.getProfile().getName() == null && player.getHealth() < player.getMaxHealth() && lastTargets.contains(player)) {
                                 if (timer.delay(delay())) {
                                     sendSultMessage(player);
                                 } else {
+                                    final int generation = stateGeneration;
+
                                     novoline.getTaskManager().queue(new FutureTask(neededDelay()) {
                                         @Override
                                         public void execute() {
-                                            sendSultMessage(player);
+                                            if (isEnabled() && generation == stateGeneration && lastTargets.contains(player)) {
+                                                sendSultMessage(player);
+                                            }
                                         }
 
                                         @Override
@@ -160,6 +176,8 @@ public final class Killsults extends AbstractModule {
 
     @EventTarget
     public void onLoadWorld(LoadWorldEvent event) {
+        stateGeneration++;
+
         if (!lastTargets.isEmpty()) {
             lastTargets.clear();
         }
@@ -222,21 +240,19 @@ public final class Killsults extends AbstractModule {
      * {@code {}} or {@code %s} placeholder.
      */
     private void sendInsult(String victimName) {
-        if (killsults.isEmpty()) {
+        String[] available = killsults.toArray(new String[0]);
+
+        if (available.length == 0) {
             return;
         }
 
         if (randomOrder.get()) {
-            order = ThreadLocalRandom.current().nextInt(0, killsults.size());
+            order = ThreadLocalRandom.current().nextInt(available.length);
         } else {
-            order++;
-
-            if (order >= killsults.size()) {
-                order = 0;
-            }
+            order = Math.floorMod(order + 1, available.length);
         }
 
-        String message = killsults.get(order).replace("\u00A7", "");
+        String message = available[order].replace("\u00A7", "");
         message = message.replace("{player}", victimName).replace("{}", victimName).replace("%s", victimName);
 
         // Sprinkle zero-width joiners so the server's chat filter does not catch the literal.

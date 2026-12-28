@@ -24,8 +24,6 @@ import static cc.novoline.modules.configurations.property.object.PropertyFactory
 
 public final class Spammer extends AbstractModule {
 
-    private static final char[] ALPHABET = "abcdefghijklmnopqrstuvwxyz".toCharArray();
-
     /* fields */
     private final Timer timer = new Timer();
 
