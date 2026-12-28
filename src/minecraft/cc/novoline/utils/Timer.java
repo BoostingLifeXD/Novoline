@@ -1,17 +1,14 @@
 package cc.novoline.utils;
 
-import net.minecraft.util.MathHelper;
-
 public final class Timer {
 
     /* fields */
     private long lastMS;
-    private long previousTime;
+    private long lastNanos = Long.MIN_VALUE;
 
     /* constructors */
     public Timer() {
         this.lastMS = 0L;
-        this.previousTime = -1L;
     }
 
     /* methods */
@@ -25,20 +22,20 @@ public final class Timer {
     }
 
     public boolean check(float milliseconds) {
-        return System.currentTimeMillis() - previousTime >= milliseconds;
+        return hasElapsed(milliseconds);
     }
 
     public boolean delay(double milliseconds) {
-        return MathHelper.clamp_float(getCurrentMS() - lastMS, 0, (float) milliseconds) >= milliseconds;
+        return hasElapsed(milliseconds);
     }
 
     public void reset() {
-        this.previousTime = System.currentTimeMillis();
-        this.lastMS = getCurrentMS();
+        this.lastNanos = System.nanoTime();
+        this.lastMS = this.lastNanos / 1000000L;
     }
 
     public long time() {
-        return System.nanoTime() / 1000000L - lastMS;
+        return elapsedNanos() / 1000000L;
     }
 
     public long getCurrentMS() {
@@ -46,10 +43,27 @@ public final class Timer {
     }
 
     public double getLastDelay () {
-        return getCurrentMS() - getLastMS();
+        return elapsedNanos() / 1000000D;
     }
 
     public long getLastMS() {
         return lastMS;
+    }
+
+    private boolean hasElapsed(double milliseconds) {
+        if (Double.isNaN(milliseconds)) {
+            return false;
+        }
+        return elapsedNanos() / 1000000D >= milliseconds;
+    }
+
+    private long elapsedNanos() {
+        if (lastNanos == Long.MIN_VALUE) {
+            long now = System.nanoTime();
+            return now >= 0L ? now : Long.MAX_VALUE;
+        }
+
+        long elapsed = System.nanoTime() - lastNanos;
+        return elapsed >= 0L ? elapsed : 0L;
     }
 }

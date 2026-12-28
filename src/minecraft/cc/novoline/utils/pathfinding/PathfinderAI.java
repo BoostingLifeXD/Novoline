@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
 
 public final class PathfinderAI {
 
+    private static final long MAX_GRID_DISTANCE = 4096L;
+
     private static int getDiffX(@NonNull Entity e1, @NonNull Entity e2) {
         return (int) Math.abs(e1.posX - e2.posX);
     }
@@ -40,29 +42,25 @@ public final class PathfinderAI {
 
 
     public static List<Point> getPath(Entity e1, Entity e2) {
-        List<Point> points = new ObjectArrayList<>();
-        double period = 2D;
-        double distance = Math.pow(Math.pow(e2.posX - e1.posX, 2) + Math.pow(e2.posY - e1.posY, 2) + Math.pow(e2.posZ - e1.posZ, 2), 0.5D);
-        double stepCount = distance / period;
-
-        final double stepX = (e2.posX - e1.posX) / stepCount, stepY = (e2.posY - e1.posY) / stepCount, stepZ = (e2.posZ - e1.posZ) / stepCount;
-        double x = 0, y = 0, z = 0;
-
-        while (true) {
-            final double n = stepCount;
-            stepCount = n - 1.0;
-
-            if (n <= 0.0) {
-                break;
-            }
-            Point e = new Point((int) (e1.posX + (x += stepX)), (int) (e1.posY + (y += stepY)), (int) (e1.posZ + (z += stepZ)));
-            points.add(e);
+        if (e1 == null || e2 == null) {
+            return new ObjectArrayList<>();
         }
-        return points.stream().distinct().collect(Collectors.toCollection(ObjectArrayList::new));
+        return PathInterpolation.interpolate(e1.posX, e1.posY, e1.posZ, e2.posX, e2.posY, e2.posZ);
     }
 
     public static List<Point> getPathFromPosToPos(BlockPos pos, BlockPos pos2) {
         List<Point> points = new ObjectArrayList<>();
+        if (pos == null || pos2 == null) {
+            return points;
+        }
+
+        long distanceX = (long) pos.getX() - pos2.getX();
+        long distanceY = (long) pos.getY() - pos2.getY();
+        long distanceZ = (long) pos.getZ() - pos2.getZ();
+        if (Math.abs(distanceX) > MAX_GRID_DISTANCE || Math.abs(distanceY) > MAX_GRID_DISTANCE || Math.abs(distanceZ) > MAX_GRID_DISTANCE) {
+            return points;
+        }
+
         double interval = 10D;
         if (getDiffX(pos, pos2) > 0) {
             for (int i = 0; i <= getDiffX(pos, pos2); i++) {
@@ -239,10 +237,10 @@ public final class PathfinderAI {
                     double bigZ = Math.max(lastDashLoc.getZ(), pathElm.getZ());
                     cordsLoop:
 
-                    for (int x = (int) smallX; x <= bigX; x++) {
-                        for (int y = (int) smallY; y <= bigY; y++) {
-                            for (int z = (int) smallZ; z <= bigZ; z++) {
-                                if (!AStarCustomPathfinder.checkPositionValidity(x, y, z, false)) {
+                    for (long x = (long) smallX; x <= (long) bigX; x++) {
+                        for (long y = (long) smallY; y <= (long) bigY; y++) {
+                            for (long z = (long) smallZ; z <= (long) bigZ; z++) {
+                                if (!AStarCustomPathfinder.checkPositionValidity((int) x, (int) y, (int) z, false)) {
                                     canContinue = false;
                                     break cordsLoop;
                                 }

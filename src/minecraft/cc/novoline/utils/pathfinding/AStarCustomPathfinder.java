@@ -25,8 +25,10 @@ public class AStarCustomPathfinder {
     };
 
     public AStarCustomPathfinder(Vec3 startVec3, Vec3 endVec3) {
-        this.startVec3 = startVec3.addVector(0, 0, 0).floor();
-        this.endVec3 = endVec3.addVector(0, 0, 0).floor();
+        if (isFiniteCoordinate(startVec3) && isFiniteCoordinate(endVec3)) {
+            this.startVec3 = startVec3.addVector(0, 0, 0).floor();
+            this.endVec3 = endVec3.addVector(0, 0, 0).floor();
+        }
     }
 
     public ArrayList<Vec3> getPath() {
@@ -39,12 +41,17 @@ public class AStarCustomPathfinder {
 
     public void compute(int loops, int depth) {
         path.clear();
+        hubs.clear();
         hubsToWork.clear();
+        if (startVec3 == null || endVec3 == null || loops <= 0 || depth <= 0) {
+            return;
+        }
+
         ArrayList<Vec3> initPath = new ArrayList<Vec3>();
         initPath.add(startVec3);
         hubsToWork.add(new Hub(startVec3, null, initPath, startVec3.squareDistanceTo(endVec3), 0, 0));
         search:
-        for (int i = 0; i < loops; i++) {
+        for (long i = 0; i < loops; i++) {
             Collections.sort(hubsToWork, new CompareHub());
             int j = 0;
             if (hubsToWork.size() == 0) {
@@ -83,17 +90,36 @@ public class AStarCustomPathfinder {
                 }
             }
         }
-        if (nearest) {
+        if (nearest && !hubs.isEmpty()) {
             Collections.sort(hubs, new CompareHub());
             path = hubs.get(0).getPath();
         }
     }
 
     public static boolean checkPositionValidity(Vec3 loc, boolean checkGround) {
+        if (!isFiniteCoordinate(loc)) {
+            return false;
+        }
         return checkPositionValidity((int) loc.getX(), (int) loc.getY(), (int) loc.getZ(), checkGround);
     }
 
+    private static boolean isFiniteCoordinate(Vec3 loc) {
+        return loc != null
+                && isFiniteCoordinate(loc.getX())
+                && isFiniteCoordinate(loc.getY())
+                && isFiniteCoordinate(loc.getZ());
+    }
+
+    private static boolean isFiniteCoordinate(double coordinate) {
+        return Double.isFinite(coordinate)
+                && coordinate >= Integer.MIN_VALUE
+                && coordinate <= Integer.MAX_VALUE;
+    }
+
     public static boolean checkPositionValidity(int x, int y, int z, boolean checkGround) {
+        if (y == Integer.MIN_VALUE || y == Integer.MAX_VALUE) {
+            return false;
+        }
         BlockPos block1 = new BlockPos(x, y, z);
         BlockPos block2 = new BlockPos(x, y + 1, z);
         BlockPos block3 = new BlockPos(x, y - 1, z);
@@ -139,11 +165,11 @@ public class AStarCustomPathfinder {
     }
 
     public boolean addHub(Hub parent, Vec3 loc, double cost) {
-        Hub existingHub = isHubExisting(loc);
-        double totalCost = cost;
-        if (parent != null) {
-            totalCost += parent.getTotalCost();
+        if (parent == null || loc == null) {
+            return false;
         }
+        Hub existingHub = isHubExisting(loc);
+        double totalCost = cost + parent.getTotalCost();
         if (existingHub == null) {
             if (loc.getX() == endVec3.getX() && loc.getY() == endVec3.getY() && loc.getZ() == endVec3.getZ() || minDistanceSquared != 0 && loc.squareDistanceTo(endVec3) <= minDistanceSquared) {
                 path.clear();
@@ -237,9 +263,9 @@ public class AStarCustomPathfinder {
     public class CompareHub implements Comparator<Hub> {
         @Override
         public int compare(Hub o1, Hub o2) {
-            return (int) (
-                    o1.getSquareDistanceToFromTarget() + o1.getTotalCost() - (o2.getSquareDistanceToFromTarget() + o2.getTotalCost())
-            );
+            double firstCost = o1.getSquareDistanceToFromTarget() + o1.getTotalCost();
+            double secondCost = o2.getSquareDistanceToFromTarget() + o2.getTotalCost();
+            return Double.compare(firstCost, secondCost);
         }
     }
 }
