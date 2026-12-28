@@ -12,7 +12,7 @@ public enum FontType {
 	ICONFONT("stylesicons.ttf"),
 	SF("SF.ttf"),
 	SFBOLD("SFBOLD.ttf"),
-	SFTHIN("SFREGULAR.ttf"),
+	SFTHIN("SFTHIN.ttf"),
 	OXIDE("oxide.ttf");
 
 	private final String fileName;

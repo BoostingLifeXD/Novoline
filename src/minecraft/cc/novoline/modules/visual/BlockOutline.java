@@ -6,12 +6,12 @@ import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.utils.RenderUtils;
-import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.block.Block;
+import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.MovingObjectPosition;
-import org.checkerframework.checker.units.qual.C;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
@@ -23,98 +23,28 @@ public class BlockOutline extends AbstractModule {
     }
 
     @EventTarget
-    public void onRender3D(Render3DEvent event){
-        if(mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK){
-            BlockPos pos = mc.objectMouseOver.getBlockPos();
-            RenderUtils.pre3D();
+    public void onRender3D(Render3DEvent event) {
+        MovingObjectPosition hit = mc.objectMouseOver;
+        if (hit == null || hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK || mc.world == null) return;
+
+        BlockPos pos = hit.getBlockPos();
+        if (pos == null) return;
+        Block block = mc.world.getBlockState(pos).getBlock();
+        block.setBlockBoundsBasedOnState(mc.world, pos);
+        AxisAlignedBB bounds = block.getSelectedBoundingBox(mc.world, pos);
+        if (bounds == null) return;
+
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT | GL11.GL_HINT_BIT | GL11.GL_LIGHTING_BIT
+                | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+        RenderUtils.pre3D();
+        try {
             RenderUtils.setColor(new Color(152, 217, 0));
-            double x = pos.getX() - mc.getRenderManager().renderPosX;
-            double y = pos.getY() - mc.getRenderManager().renderPosY;
-            double z = pos.getZ() - mc.getRenderManager().renderPosZ;
-            double height = mc.world.getBlockState(pos).getBlock().getBlockBoundsMaxY() - mc.world.getBlockState(pos).getBlock().getBlockBoundsMinY();
             GL11.glLineWidth(1);
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x,y,z);
-            GL11.glVertex3d(x,y + height,z);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x + 1,y,z);
-            GL11.glVertex3d(x + 1,y + height,z);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x + 1,y,z + 1);
-            GL11.glVertex3d(x + 1,y + height,z + 1);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x,y,z + 1);
-            GL11.glVertex3d(x,y + height,z + 1);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x,y,z);
-            GL11.glVertex3d(x + 1,y,z);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x,y + height,z);
-            GL11.glVertex3d(x + 1,y + height,z);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x,y,z);
-            GL11.glVertex3d(x,y,z + 1);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x,y + height,z);
-            GL11.glVertex3d(x,y + height,z + 1);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x + 1,y,z + 1);
-            GL11.glVertex3d(x + 1,y,z + 1);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x + 1,y + height,z + 1);
-            GL11.glVertex3d(x + 1,y + height,z + 1);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x + 1,y,z + 1);
-            GL11.glVertex3d(x + 1,y,z);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x + 1,y + height,z + 1);
-            GL11.glVertex3d(x + 1,y + height,z);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x,y,z + 1);
-            GL11.glVertex3d(x + 1,y,z + 1);
-            GL11.glEnd();
-            GL11.glBegin(GL11.GL_LINE_STRIP);
-            GL11.glVertex3d(x,y + height,z + 1);
-            GL11.glVertex3d(x + 1,y + height,z + 1);
-            GL11.glEnd();
-
-//            GL11.glBegin(GL11.GL_LINE_STRIP);
-//            GL11.glVertex3d(x,y,z);
-//            GL11.glVertex3d(x,y + 1,z);
-//            GL11.glVertex3d(x + 1,y + 1,z);
-//            GL11.glVertex3d(x + 1,y,z);
-//            GL11.glVertex3d(x,y,z);
-//            GL11.glEnd();
-//            GL11.glBegin(GL11.GL_LINE_STRIP);
-//            GL11.glVertex3d(x + 1,y,z);
-//            GL11.glVertex3d(x + 1,y,z + 1);
-//            GL11.glVertex3d(x + 1,y + 1,z + 1);
-//            GL11.glVertex3d(x + 1,y + 1,z);
-//            GL11.glEnd();
-//            GL11.glBegin(GL11.GL_LINE_STRIP);
-//            GL11.glVertex3d(x + 1,y,z + 1);
-//            GL11.glVertex3d(x, y,z + 1);
-//            GL11.glVertex3d(x,y + 1,z + 1);
-//            GL11.glVertex3d(x + 1,y + 1,z + 1);
-//            GL11.glEnd();
-//            GL11.glBegin(GL11.GL_LINE_STRIP);
-//            GL11.glVertex3d(x,y,z);
-//            GL11.glv
-
+            RenderGlobal.func_181561_a(bounds.offset(-mc.getRenderManager().renderPosX,
+                    -mc.getRenderManager().renderPosY, -mc.getRenderManager().renderPosZ));
+        } finally {
             RenderUtils.post3D();
+            GL11.glPopAttrib();
         }
     }
-
 }

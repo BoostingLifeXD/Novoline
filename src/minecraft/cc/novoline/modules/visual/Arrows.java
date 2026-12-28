@@ -12,6 +12,7 @@ import cc.novoline.modules.PlayerManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.*;
 import cc.novoline.utils.*;
+import cc.novoline.utils.java.Helpers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
@@ -23,7 +24,6 @@ import net.minecraft.entity.monster.EntitySlime;
 import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
@@ -49,7 +49,7 @@ public final class Arrows extends AbstractModule {
     @Property("color")
     private final ColorProperty color = PropertyFactory.createColor(0xFF_00_00_FF);
     @Property("targets")
-    private final ListProperty<String> targets = PropertyFactory.createList("Players").acceptableValues("Players", "Animals", "Mobs");
+    private final ListProperty<String> targets = PropertyFactory.createList("Players").acceptableValues("Players", "Animals", "Mobs", "Invisibles");
     @Property("filters")
     private final ListProperty<String> filters = PropertyFactory.createList("Teams").acceptableValues("Teams");
     @Property("targets-only")
@@ -107,6 +107,8 @@ public final class Arrows extends AbstractModule {
         //region не вносить под for -> хуже перфоманс
         Minecraft minecraft = mc;
         EntityPlayerSP player = minecraft.player;
+        if (player == null || minecraft.world == null) return;
+
         float playerYaw = player.rotationYaw;
         WIDTH = 0.03D * (135D / radius.get().doubleValue());
 
@@ -125,7 +127,7 @@ public final class Arrows extends AbstractModule {
 
         int counter = 1;
 
-        for (Entity entity : minecraft.world.getLoadedEntityList().stream().sorted(Comparator.comparingDouble(entity ->
+        for (Entity entity : minecraft.world.getLoadedEntityList().stream().filter(this::isValidTarget).sorted(Comparator.comparingDouble(entity ->
                 toRadians(((
                         RotationUtil.getYawToPoint(
                                 entity.posX, entity.posZ) +
@@ -135,10 +137,8 @@ public final class Arrows extends AbstractModule {
                         TWO_PI_DEGREES_FLOAT -
                         HALF_PI_DEGREES_INT)
         )).collect(Collectors.toList())) {
-            if (!isValidTarget(entity)) continue;
             if (RenderUtils.isInViewFrustrum(entity) && onlyInvisibles) continue;
-            if (targetsOnly.get() && !novoline.getPlayerManager().hasType(entity.getName(), PlayerManager.EnumPlayerType.TARGET))
-                continue;
+            if (targetsOnly.get() && !isMarkedTarget(entity)) continue;
 
             double distEntity2Player = entity.getDistanceToEntity(player);
 
@@ -169,11 +169,9 @@ public final class Arrows extends AbstractModule {
                     temp = new Color(getArrayRainbow(rainbowType.get().equalsIgnoreCase("Static") ? 1 : counter, 255));
                     break;
                 case "Team":
-                    if (PlayerUtils.inTeam(mc.player, entity)) {
+                    if (isTeammate(player, entity)) {
                         temp = new Color(0, 231, 255, 255);
-                    } else if (novoline.getPlayerManager().hasType(entity.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
-                        temp = new Color(169, 255, 43, 255);
-                    } else if (novoline.getPlayerManager().hasType(entity.getName(), PlayerManager.EnumPlayerType.TARGET)) {
+                    } else if (isMarkedTarget(entity)) {
                         temp = new Color(255, 59, 5, 255);
                     } else {
                         temp = new Color(255, 255, 255, 255);
@@ -217,53 +215,62 @@ public final class Arrows extends AbstractModule {
 
     }
 
-    //region TODO: переписать чеки на валидность таргета
-    @SuppressWarnings({"ChainOfInstanceofChecks", "InstanceofConcreteClass", "MethodWithMultipleReturnPoints", "OverlyComplexMethod"})
     public boolean isValidTarget(Entity target) {
-        ListProperty<String> targets = this.targets;
-        boolean invisibleTarget = targets.contains("Invisibles");
         EntityPlayerSP player = mc.player;
-
-        if (target.isEntityAlive() && player.getHealth() > 0.0F && !novoline.getPlayerManager().hasType(target.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
-            if (target instanceof EntityMob || target instanceof EntitySlime || target instanceof EntityGolem) {
-                return targets.contains("Mobs")
-                        && !(target.isInvisible() && !invisibleTarget);
-            }
-
-            if (target instanceof EntityAnimal || target instanceof EntityVillager) {
-                return targets.contains("Animals")
-                        && !(target.isInvisible() && !invisibleTarget);
-            }
-
-            if (target instanceof EntityPlayer) {
-                ListProperty<String> filters = this.filters;
-
-                return targets.contains("Players")
-                        && target != player
-                        && (!filters.contains("Teams") || !PlayerUtils.inTeam(player, target))
-                        && !(target.isInvisible() && !invisibleTarget)
-                        && !isAutismShopKeeperCheck(target);
-            }
+        if (player == null || target == null || target == player || !player.isEntityAlive() || !target.isEntityAlive()) {
+            return false;
+        }
+        if (target.isInvisible() && !targets.contains("Invisibles")) {
+            return false;
         }
 
-        return false;
+        if (target instanceof EntityMob || target instanceof EntitySlime || target instanceof EntityGolem) {
+            return targets.contains("Mobs");
+        }
+        if (target instanceof EntityAnimal || target instanceof EntityVillager) {
+            return targets.contains("Animals");
+        }
+        if (!(target instanceof EntityPlayer) || !targets.contains("Players")) {
+            return false;
+        }
+
+        String name = target.getName();
+        return !Helpers.isBlank(name)
+                && !novoline.getPlayerManager().hasType(name, PlayerManager.EnumPlayerType.FRIEND)
+                && (!filters.contains("Teams") || !isTeammate(player, target))
+                && !isBedWarsShopkeeper(target);
     }
 
-    private static boolean hasArmor(EntityPlayer e) {
-        ItemStack[] armorInventory = e.inventory.armorInventory;
-        return armorInventory[0] != null || armorInventory[1] != null || armorInventory[2] != null || armorInventory[3] != null;
+    private boolean isMarkedTarget(Entity entity) {
+        return entity instanceof EntityPlayer
+                && novoline.getPlayerManager().hasType(entity.getName(), PlayerManager.EnumPlayerType.TARGET);
     }
 
-    private boolean isAutismShopKeeperCheck(ICommandSender target) {
+    private static boolean isTeammate(EntityPlayer player, Entity target) {
+        return target instanceof EntityPlayer && getFormattedName(player) != null && getFormattedName(target) != null
+                && PlayerUtils.inTeam(player, target);
+    }
+
+    private static String getFormattedName(ICommandSender entity) {
+        IChatComponent component = entity.getDisplayName();
+        return component == null ? null : component.getFormattedText();
+    }
+
+    private static boolean isBedWarsShopkeeper(ICommandSender target) {
+        if (target == null || !ServerUtils.isHypixel() || !ServerUtils.serverIs(Servers.BW)) {
+            return false;
+        }
+
         IChatComponent component = target.getDisplayName();
+        if (component == null) {
+            return false;
+        }
 
         String formatted = component.getFormattedText();
-        String unFormatted = component.getUnformattedText();
-
-        boolean first = !formatted.substring(0, formatted.length() - 2).contains("\u00A7");
-        boolean second = formatted.substring(formatted.length() - 2).contains("\u00A7");
-
-        return ServerUtils.isHypixel() && ServerUtils.serverIs(Servers.BW) && first && second;
+        // Shopkeepers have a plain name followed by a single formatting code.
+        return formatted != null && formatted.length() > 2
+                && formatted.indexOf('\u00A7') == formatted.length() - 2
+                && !Helpers.isBlank(component.getUnformattedText());
     }
 
     public int getArrayRainbow(int counter, int alpha) {
@@ -277,5 +284,4 @@ public final class Arrows extends AbstractModule {
         return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha).getRGB();
     }
 
-    //endregion
 }

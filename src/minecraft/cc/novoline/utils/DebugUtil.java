@@ -12,28 +12,25 @@ import static net.minecraft.util.EnumChatFormatting.LIGHT_PURPLE;
 
 public class DebugUtil {
 
-    private static Minecraft mc = Minecraft.getInstance();
-
     public static void print(Object... debug) {
         if (isDev()) {
-            String message = Arrays.toString(debug);
-            mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(message));
+            log(Arrays.toString(debug));
         }
     }
 
     public static void log(Object message) {
-        String text = String.valueOf(message);
-        mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(text));
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && mc.ingameGUI != null) {
+            mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(String.valueOf(message)));
+        }
     }
 
     public static void log(boolean prefix, Object message) {
-        String text = prefix().getFormattedText() + " " + message;
-        mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(text));
+        log(prefix ? prefix().getFormattedText() + " " + message : message);
     }
 
     public static void log(String prefix, Object message) {
-        String text = prefix(prefix).getFormattedText() + " " + message;
-        mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(text));
+        log(prefix(prefix).getFormattedText() + " " + message);
     }
 
 

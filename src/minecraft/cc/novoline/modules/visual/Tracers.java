@@ -15,8 +15,7 @@ import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.utils.RenderUtils;
 import net.minecraft.entity.player.EntityPlayer;
 import org.checkerframework.checker.nullness.qual.NonNull;
-
-import java.util.stream.Collectors;
+import org.lwjgl.opengl.GL11;
 
 public class Tracers extends AbstractModule {
 
@@ -30,25 +29,38 @@ public class Tracers extends AbstractModule {
 
     @EventTarget
     public void on3DRender(Render3DEvent event) {
-        for (EntityPlayer player : mc.world.getPlayerEntities().stream().filter(e -> !only_tar.get()
-                || novoline.getPlayerManager().hasType(e.getName(), PlayerManager.EnumPlayerType.TARGET)).collect(Collectors.toList())) {
+        if (mc.world == null || mc.player == null) return;
+        boolean bobbing = mc.gameSettings.viewBobbing;
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT);
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPushMatrix();
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
+            mc.gameSettings.viewBobbing = false;
+            mc.entityRenderer.setupCameraTransform(event.getPartialTicks(), 2);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
 
-            if (player.isEntityAlive() && player != mc.player && !player.isInvisible()) {
+            for (EntityPlayer player : mc.world.getPlayerEntities()) {
+                if (!player.isEntityAlive() || player == mc.player || player.isInvisible()) continue;
+                boolean target = novoline.getPlayerManager().hasType(player.getName(), PlayerManager.EnumPlayerType.TARGET);
+                if (only_tar.get() && !target) continue;
                 final double posX = player.lastTickPosX + (player.posX - player.lastTickPosX) * event.getPartialTicks() - mc.getRenderManager().renderPosX;
                 final double posY = player.lastTickPosY + (player.posY - player.lastTickPosY) * event.getPartialTicks() - mc.getRenderManager().renderPosY;
                 final double posZ = player.lastTickPosZ + (player.posZ - player.lastTickPosZ) * event.getPartialTicks() - mc.getRenderManager().renderPosZ;
-                boolean old = mc.gameSettings.viewBobbing;
-
-                RenderUtils.startDrawing();
-                mc.gameSettings.viewBobbing = false;
-                mc.entityRenderer.setupCameraTransform(mc.timer.renderPartialTicks, 2);
-                mc.gameSettings.viewBobbing = old;
-
-                boolean target = novoline.getPlayerManager().hasType(player.getName(), PlayerManager.EnumPlayerType.TARGET);
                 double[] color = target ? new double[]{1.0D, 0.0D, 0.0D} : new double[]{1.0D, 1.0D, 1.0D};
                 RenderUtils.drawLine(player, color, posX, posY + player.getEyeHeight(), posZ);
-                RenderUtils.stopDrawing();
             }
+        } finally {
+            mc.gameSettings.viewBobbing = bobbing;
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
         }
     }
 }

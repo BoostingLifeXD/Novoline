@@ -24,6 +24,7 @@ import org.lwjgl.opengl.GL11;
 import java.awt.*;
 
 import static cc.novoline.gui.screen.setting.Manager.put;
+import static cc.novoline.modules.PlayerManager.EnumPlayerType.FRIEND;
 import static cc.novoline.modules.PlayerManager.EnumPlayerType.TARGET;
 import static cc.novoline.modules.configurations.property.object.PropertyFactory.createDouble;
 import static cc.novoline.modules.configurations.property.object.PropertyFactory.createInt;
@@ -64,11 +65,17 @@ public final class Radar extends AbstractModule {
     }
 
     public void renderRadar() {
+        if (mc.world == null || mc.player == null) return;
         GL11.glPushMatrix();
         ScaleUtils.scale(mc);
 
-        Gui.drawRect(x.get() - 1, y.get() - 1, x.get() + size.get() + 1, y.get() + size.get() + 1, new Color(29, 29, 29, 255).getRGB());
-        Gui.drawRect(x.get(), y.get(), x.get() + size.get(), y.get() + size.get(), new Color(40, 40, 40, 255).getRGB());
+        int left = x.get(), top = y.get(), right = left + size.get(), bottom = top + size.get();
+        int border = new Color(29, 29, 29).getRGB();
+        Gui.drawRect(left - 1, top - 1, right + 1, top, border);
+        Gui.drawRect(left - 1, bottom, right + 1, bottom + 1, border);
+        Gui.drawRect(left - 1, top, left, bottom, border);
+        Gui.drawRect(right, top, right + 1, bottom, border);
+        Gui.drawRect(left, top, right, bottom, new Color(40, 40, 40, alpha.get()).getRGB());
 
         Gui.drawRect(x.get() + size.get() / 2 - 0.3 + 1, y.get(), x.get() + size.get() / 2 + 0.3 + 1, y.get() + size.get(), new Color(255, 255, 255, 50).getRGB());
         Gui.drawRect(x.get(), y.get() + size.get() / 2 - 0.3, x.get() + size.get(), y.get() + size.get() / 2 + 0.3, new Color(255, 255, 255, 50).getRGB());
@@ -87,34 +94,21 @@ public final class Radar extends AbstractModule {
                 double distance = Math.sqrt(x * x + z * z) / scale.get();
 
                 int color = new Color(255,255,255).getRGB();
-                if (novoline.playerManager.hasType(entity.getName(), TARGET)) {
+                if (novoline.getPlayerManager().hasType(entity.getName(), TARGET)) {
                     color = new Color(255, 59, 59, 255).getRGB();
-                } else if (novoline.playerManager.hasType(entity.getName(), TARGET)) {
+                } else if (novoline.getPlayerManager().hasType(entity.getName(), FRIEND)) {
                     color = new Color(169, 255, 43, 255).getRGB();
                 } else if (PlayerUtils.inTeam(entity, mc.player)) {
                     color = new Color(0, 231, 255, 255).getRGB();
                 }
 
-                if (Math.sin(yawDiffRad) > 0 && Math.cos(yawDiffRad) < 0 &&
-                        Math.sin(yawDiffRad) * distance < size.get() / 2 && -Math.cos(yawDiffRad) * distance < size.get() / 2 ||
-                        Math.sin(yawDiffRad) < 0 && Math.cos(yawDiffRad) < 0 &&
-                                -Math.sin(yawDiffRad) * distance < size.get() / 2 && -Math.cos(yawDiffRad) * distance < size.get() / 2 ||
-                        Math.sin(yawDiffRad) > 0 && Math.cos(yawDiffRad) > 0 &&
-                                Math.sin(yawDiffRad) * distance < size.get() / 2 && Math.cos(yawDiffRad) * distance < size.get() / 2 ||
-                        Math.sin(yawDiffRad) < 0 && Math.cos(yawDiffRad) > 0 &&
-                                -Math.sin(yawDiffRad) * distance < size.get() / 2 && Math.cos(yawDiffRad) * distance < size.get() / 2) {
-
-                    RenderUtils.drawBorderedRect(
-                            this.x.get() + size.get() / 2 +
-                                    Math.sin(yawDiffRad) * distance - 1f,
-                            this.y.get() + size.get() / 2 +
-                                    Math.cos(yawDiffRad) * distance - 1f,
-
-                            this.x.get() + size.get() / 2 +
-                                    Math.sin(yawDiffRad) * distance + 1f,
-
-                            this.y.get() + size.get() / 2 +
-                                    Math.cos(yawDiffRad) * distance + 1f,
+                double offsetX = Math.sin(yawDiffRad) * distance;
+                double offsetY = Math.cos(yawDiffRad) * distance;
+                int radius = size.get() / 2;
+                if (Math.abs(offsetX) < radius && Math.abs(offsetY) < radius) {
+                    double markerX = this.x.get() + radius + offsetX;
+                    double markerY = this.y.get() + radius + offsetY;
+                    RenderUtils.drawBorderedRect(markerX - 1, markerY - 1, markerX + 1, markerY + 1,
                             0.1f, color, color);
                 }
 

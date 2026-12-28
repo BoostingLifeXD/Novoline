@@ -27,14 +27,11 @@ import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.item.EntityArmorStand;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemTool;
 import org.checkerframework.checker.nullness.qual.NonNull;
-import org.checkerframework.checker.nullness.qual.Nullable;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.Display;
@@ -44,8 +41,8 @@ import org.lwjgl.util.glu.GLU;
 import java.awt.*;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import static cc.novoline.gui.screen.setting.SettingType.COMBOBOX;
 import static cc.novoline.modules.PlayerManager.EnumPlayerType.FRIEND;
@@ -59,7 +56,7 @@ import static net.minecraft.util.EnumChatFormatting.*;
 public final class Nametags extends AbstractModule {
 
     /* fields */
-    private final List<Player> validEntities = new CopyOnWriteArrayList<>();
+    private final List<Player> validEntities = new ArrayList<>();
 
     /* properties @off */
     @Property("render-distance")
@@ -95,65 +92,70 @@ public final class Nametags extends AbstractModule {
         this.validEntities.clear();
     }
 
-    private @Nullable Player getPlayerByEntity(EntityLivingBase entity) {
-        return this.validEntities.stream().filter(player -> player.entity.equals(entity)).findFirst().orElse(null);
+    private boolean shouldRender(Entity entity) {
+        if (!(entity instanceof EntityPlayer) || mc.player == null || entity == mc.player
+                || entity == getModule(Freecam.class).getFreecamEntity() || !entity.isEntityAlive()
+                || entity.isInvisible() || entity.getName() == null || entity.getName().trim().isEmpty()) return false;
+
+        if (novoline.getPlayerManager().getType(entity.getName()) != TARGET
+                && (onlyTargets.get() || mc.player.getDistanceToEntity(entity) > renderDistance.get())) return false;
+
+        return !entity.getDisplayName().getFormattedText().contains("NPC")
+                && !entity.getDisplayName().getUnformattedText().equalsIgnoreCase(entity.getName());
     }
 
     /* events */
     @EventTarget
     public void onNameTagRender(RenderNameTagEvent event) {
-        if (event.getEntity() == getModule(Freecam.class).getFreecamEntity()) {
-            return;
+        if (shouldRender(event.getEntity())) {
+            event.setCancelled(true);
         }
-
-        event.setCancelled(this.novoline.getPlayerManager().getType(event.getEntity().getName()) == TARGET  //
-                || this.mc.player.getDistanceToEntity(event.getEntity()) <= this.renderDistance.get() && !this.onlyTargets.get() //
-                && !(event.getEntity() instanceof EntityArmorStand) || getModule(PlayerESP.class).isEnabled() && getModule(PlayerESP.class).getFilter().get().contains("Name"));
     }
 
     @EventTarget
     public void onRender2D(Render2DEvent render2DEvent) {
-        this.validEntities.forEach(Player::render);
+        if (mc.player != null && mc.world != null) validEntities.forEach(Player::render);
     }
 
     @EventTarget
     private void onRender(Render3DEvent event) {
-        this.mc.world.getLoadedEntityList().stream() //
-                .filter(EntityPlayer.class::isInstance) //
-                .filter(entity -> !entity.isInvisible()) //
-                .filter(Entity::isEntityAlive) //
-                .map(EntityLivingBase.class::cast) //
-                .filter(entity -> !this.validEntities.contains(getPlayerByEntity(entity))) //
-                .forEach(entity -> this.validEntities.add(new Player(entity))); //
-
-        this.validEntities.forEach(player -> {
-            if (!player.entity.isEntityAlive() || this.mc.player.getDistanceToEntity(player.entity) > this.renderDistance.get() && Novoline.getInstance().getPlayerManager().getType(player.entity.getName()) != TARGET) {
-                this.validEntities.remove(player);
-            }
-
-            if (!this.mc.world.getLoadedEntityList().contains(player.entity) || this.onlyTargets.get() && Novoline.getInstance().getPlayerManager().getType(player.entity.getName()) != TARGET || player.entity.getEntityID() == this.mc.player.getEntityID() || player.entity.getDisplayName().getFormattedText().contains("NPC") || player.entity.getDisplayName().getUnformattedText().equalsIgnoreCase(player.entity.getName()))
-                this.validEntities.remove(player);
-
+        validEntities.clear();
+        if (mc.world == null || mc.player == null) return;
+        for (EntityPlayer entity : mc.world.getPlayerEntities()) {
+            if (!shouldRender(entity)) continue;
+            Player player = new Player(entity);
             final float x = (float) (player.entity.lastTickPosX + (player.entity.posX - player.entity.lastTickPosX) * event.getPartialTicks() - this.mc.getRenderManager().renderPosX), //
                     y = (float) (player.entity.lastTickPosY + 2.3 + (player.entity.posY + 2.3 - (player.entity.lastTickPosY + 2.3)) * event.getPartialTicks() - this.mc.getRenderManager().renderPosY), //
                     z = (float) (player.entity.lastTickPosZ + (player.entity.posZ - player.entity.lastTickPosZ) * event.getPartialTicks() - this.mc.getRenderManager().renderPosZ);
             player.positions = player.convertTo2D(x, y, z);
-        });
+            if (player.positions != null && player.positions[2] >= 0 && player.positions[2] < 1) {
+                validEntities.add(player);
+            }
+        }
     }
 
     private Timer tpTimer = new Timer();
 
     private class Player {
 
-        private final EntityLivingBase entity;
-        private double[] positions = {0, 0, 0};
+        private final EntityPlayer entity;
+        private double[] positions;
 
-        public Player(EntityLivingBase entity) {
+        public Player(EntityPlayer entity) {
             this.entity = entity;
         }
 
         void render() {
             GL11.glPushMatrix();
+            try {
+                drawTag();
+            } finally {
+                GlStateManager.enableDepth();
+                GL11.glPopMatrix();
+            }
+        }
+
+        private void drawTag() {
             final ScaledResolution scaledResolution = new ScaledResolution(Minecraft.getInstance());
             final PlayerManager.EnumPlayerType type = Novoline.getInstance().getPlayerManager().getType(this.entity.getName());
             final float x = (float) (this.positions[0] / scaledResolution.getScaleFactor()), //
@@ -186,18 +188,12 @@ public final class Nametags extends AbstractModule {
             }
 
 
-            if (this.positions[2] < 0.0 || this.positions[2] >= 1.0) {
-                GlStateManager.popMatrix();
-                return;
-            }
-
             ScaledResolution res = new ScaledResolution(mc);
             double scale2 = res.getScaleFactor() / Math.pow(res.getScaleFactor(), 2.0);
             GL11.glScaled(scale2, scale2, scale2);
 
             GlStateManager.disableDepth();
             String content = (type == FRIEND ? AQUA + "[FRIEND] " : getModule(KillAura.class).isEnabled() && getModule(KillAura.class).getFilters().contains("Teams") && inTeamWithMinecraftPlayer(this.entity) ? GREEN + "[TEAM] " : type == TARGET ? RED + "[TARGET] " : "") + RESET + formattedName + GRAY + distance;
-            final float rectLength = Math.abs(-(getStringWidth(content) / 2) - 3 - (getStringWidth(content) / 2 + 4)), maxHealth = (int) (this.entity.getMaxHealth() + this.entity.getAbsorptionAmount()), amplifier = 100 / maxHealth, percent = (int) ((this.entity.getHealth() + this.entity.getAbsorptionAmount()) * amplifier), space = rectLength / 100; // @on
             int n = additions.contains("Health") && getModule(Nametags.class).getHealthType().equalsIgnoreCase("Value") ? 5 : 0;
             final float contentWidth = getStringWidth(content) / 2F;
 
@@ -236,18 +232,19 @@ public final class Nametags extends AbstractModule {
             }
 
             if (contentA.contains("Armor")) {
-                renderArmor((EntityPlayer) this.entity);
+                renderArmor(this.entity);
             }
 
             drawString(content, -contentWidth - n, -getYOffset() - 5, new Color(255,255,255).getRGB());
             drawString(health, contentWidth - n, -getYOffset() - 5, getHealthColor());
 
             if (additions.contains("Health") && getModule(Nametags.class).getHealthType().equalsIgnoreCase("Bar")) {
-                Gui.drawRect(-contentWidth - 2, 5 - getYOffset(), -contentWidth - 5 + percent * space, 6 - getYOffset(), getHealthColor());
+                float absorption = entity.getAbsorptionAmount();
+                float fraction = healthFraction(entity.getHealth() + absorption, entity.getMaxHealth() + absorption);
+                float left = -contentWidth - 2;
+                Gui.drawRect(left, 5 - getYOffset(), left + (2 * contentWidth + 4) * fraction, 6 - getYOffset(), getHealthColor());
             }
 
-            GlStateManager.enableDepth();
-            GL11.glPopMatrix();
         }
 
         private void drawString(String string, float x, float y, int color) {
@@ -269,25 +266,14 @@ public final class Nametags extends AbstractModule {
         private float getYOffset() {
             final float distanceToEntity = Minecraft.getInstance().player.getDistanceToEntity(this.entity);
 
-            if (getModule(Nametags.class).getHealthType().equalsIgnoreCase("Bar")) {
-                return (float) Math.max(getDistance() * (distanceToEntity >= 110 ? 0.058 : 0.032 + 4 / distanceToEntity), 1);
-            } else {
-                return (float) Math.max(getDistance() * (distanceToEntity >= 110 ? 0.046 : 0.02 + 4 / distanceToEntity), 1);
-            }
+            boolean bar = healthType.equalsIgnoreCase("Bar");
+            return distanceToEntity >= 110 ? distanceToEntity * (bar ? 0.058F : 0.046F)
+                    : distanceToEntity * (bar ? 0.032F : 0.02F) + 4;
         }
 
         private int getHealthColor() {
-            final float f = this.entity.getHealth(), // @off
-                    f1 = this.entity.getMaxHealth(),
-                    f2 = Math.max(0.0F, Math.min(f, f1) / f1); // @on
-            return Color.HSBtoRGB(f2 / 3.0F, 1, 1) | 0xFF000000;
-        }
-
-        private int getDistance() {
-            final int diffX = (int) Math.abs(Minecraft.getInstance().player.posX - this.entity.posX), // @off
-                    diffY = (int) Math.abs(Minecraft.getInstance().player.posY - this.entity.posY),
-                    diffZ = (int) Math.abs(Minecraft.getInstance().player.posZ - this.entity.posZ); // @on
-            return (int) Math.sqrt(diffX * diffX + diffY * diffY + diffZ * diffZ);
+            float fraction = healthFraction(entity.getHealth(), entity.getMaxHealth());
+            return Color.HSBtoRGB(fraction / 3.0F, 1, 1) | 0xFF000000;
         }
 
         private double[] convertTo2D(double x, double y, double z) {
@@ -342,38 +328,34 @@ public final class Nametags extends AbstractModule {
         }
 
         private void renderItemStack(final ItemStack stack, int x, float y) {
+            float previousZ = mc.getRenderItem().zLevel;
             GlStateManager.pushMatrix();
-            GlStateManager.depthMask(true);
-            GlStateManager.clear(256);
-            RenderHelper.enableStandardItemLighting();
-
-            Minecraft.getInstance().getRenderItem().zLevel = -150.0F;
-
-            GlStateManager.disableDepth();
-            GlStateManager.disableTexture2D();
-            GlStateManager.enableBlend();
-            GlStateManager.enableAlpha();
-            GlStateManager.enableTexture2D();
-            GlStateManager.enableLighting();
-            GlStateManager.enableDepth();
-            GlStateManager.scale(0.7, 0.7, 0.7);
-            Minecraft.getInstance().getRenderItem().renderItemAndEffectIntoGUI(stack, x, y);
-            Minecraft.getInstance().getRenderItem().renderItemOverlaysCR(SFBOLD_18, stack, x, (int) y);
-            Minecraft.getInstance().getRenderItem().zLevel = 0.0f;
-
-            RenderHelper.disableStandardItemLighting();
-            GlStateManager.disableCull();
-            GlStateManager.enableAlpha();
-            GlStateManager.disableBlend();
-            GlStateManager.disableLighting();
-            final float s = 0.5F;
-            GlStateManager.scale(s, s, s);
-            GlStateManager.disableDepth();
-            GlStateManager.enableDepth();
-            GlStateManager.scale(2.0F, 2.0F, 2.0F);
-            GlStateManager.popMatrix();
+            try {
+                GlStateManager.depthMask(true);
+                GlStateManager.clear(256);
+                RenderHelper.enableStandardItemLighting();
+                mc.getRenderItem().zLevel = -150.0F;
+                GlStateManager.enableBlend();
+                GlStateManager.enableAlpha();
+                GlStateManager.enableTexture2D();
+                GlStateManager.enableDepth();
+                GlStateManager.scale(0.7, 0.7, 0.7);
+                mc.getRenderItem().renderItemAndEffectIntoGUI(stack, x, y);
+                mc.getRenderItem().renderItemOverlaysCR(SFBOLD_18, stack, x, (int) y);
+            } finally {
+                mc.getRenderItem().zLevel = previousZ;
+                RenderHelper.disableStandardItemLighting();
+                GlStateManager.enableAlpha();
+                GlStateManager.disableBlend();
+                GlStateManager.disableDepth();
+                GlStateManager.popMatrix();
+            }
         }
+    }
 
+    static float healthFraction(float health, float maximum) {
+        if (!Float.isFinite(health) || !Float.isFinite(maximum) || maximum <= 0) return 0;
+        return Math.max(0, Math.min(health / maximum, 1));
     }
 
     //region Lombok

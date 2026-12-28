@@ -13,6 +13,7 @@ import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.IntProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
+import cc.novoline.modules.visual.motionblur.CustomShaderGroup;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -35,7 +36,8 @@ public class Camera extends AbstractModule {
 	private final IntProperty amount = PropertyFactory.createInt(1).minimum(1).maximum(10);
 
 
-	private boolean released;
+	private int previousView = -1;
+	private int blurAmount;
 
 	public Camera(@NonNull ModuleManager novoline) {
 		super(novoline, EnumModuleType.VISUALS, "Camera");
@@ -48,16 +50,18 @@ public class Camera extends AbstractModule {
 
 	@Override
 	public void onEnable() {
-		if(motion_blur.get()) {
-			mc.entityRenderer.theShaderGroup = null;
+		updateBlur();
+	}
 
-			if(mc.world != null) {
-				try {
-					mc.entityRenderer.loadCustomShader();
-				} catch(IOException e) {
-					e.printStackTrace();
-				}
-			}
+	@Override
+	public void onDisable() {
+		restoreView();
+		removeBlur();
+	}
+
+	private void removeBlur() {
+		if (mc.entityRenderer != null && mc.entityRenderer.theShaderGroup instanceof CustomShaderGroup) {
+			mc.entityRenderer.func_181022_b();
 		}
 	}
 
@@ -70,9 +74,17 @@ public class Camera extends AbstractModule {
 
 	@EventTarget
 	public void on2D(Render2DEvent render2DEvent) {
-		if(motion_blur.get() && mc.entityRenderer.theShaderGroup == null && mc.world != null) {
+		updateBlur();
+	}
+
+	private void updateBlur() {
+		if (!motion_blur.get() || blurAmount != amount.get()) {
+			removeBlur();
+		}
+		if (motion_blur.get() && mc.world != null && mc.entityRenderer != null && mc.entityRenderer.theShaderGroup == null) {
 			try {
 				mc.entityRenderer.loadCustomShader();
+				blurAmount = amount.get();
 			} catch(IOException e) {
 				// Shader loading is retried on the next render event.
 			}
@@ -80,19 +92,21 @@ public class Camera extends AbstractModule {
 	}
 
 	@EventTarget
-	public void onMotionUpdate(MotionUpdateEvent event){
-		if(event.getState() == MotionUpdateEvent.State.POST){
-			if(mcLock.get()) {
-				if (Mouse.isButtonDown(2)) {
-					mc.gameSettings.thirdPersonView = 1;
-					released = false;
-				} else {
-					if (!released) {
-						mc.gameSettings.thirdPersonView = 0;
-						released = true;
-					}
-				}
-			}
+	public void onMotionUpdate(MotionUpdateEvent event) {
+		if (event.getState() != MotionUpdateEvent.State.POST) return;
+
+		if (mcLock.get() && Mouse.isButtonDown(2)) {
+			if (previousView == -1) previousView = mc.gameSettings.thirdPersonView;
+			mc.gameSettings.thirdPersonView = 1;
+		} else {
+			restoreView();
+		}
+	}
+
+	private void restoreView() {
+		if (previousView != -1) {
+			mc.gameSettings.thirdPersonView = previousView;
+			previousView = -1;
 		}
 	}
 

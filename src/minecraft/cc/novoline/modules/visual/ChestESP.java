@@ -17,7 +17,6 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GLAllocation;
-import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderManager;
@@ -77,7 +76,7 @@ public final class ChestESP extends AbstractModule {
     /* methods */
     private void renderOutline(@NonNull TileEntity tileEntity) {
         final double posX = tileEntity.getPos().getX(), posY = tileEntity.getPos().getY(), posZ = tileEntity.getPos().getZ(); // @on
-        AxisAlignedBB axisAlignedBB = null;
+        final AxisAlignedBB axisAlignedBB;
         final Block block;
 
         block = this.mc.world.getBlockState(new BlockPos(posX, posY, posZ)).getBlock();
@@ -87,29 +86,32 @@ public final class ChestESP extends AbstractModule {
                 z2 = this.mc.world.getBlockState(new BlockPos(posX, posY, posZ - 1.0)).getBlock(); // @on
 
 
-        if (x1 == block) {
+        if (tileEntity instanceof TileEntityEnderChest) {
+            axisAlignedBB = renderOutlineSecond(posX, posY, posZ);
+        } else if (x1 == block) {
             axisAlignedBB = renderOutlineZero(posX, posY, posZ);
         } else if (z2 == block) {
             axisAlignedBB = renderOutlineFirst(posX, posY, posZ);
         } else if (x2 != block && z1 != block) {
             axisAlignedBB = renderOutlineSecond(posX, posY, posZ);
+        } else {
+            return; // The other half already covers this double chest.
         }
 
-        GlStateManager.disableAlpha();
-        GlStateManager.enableBlend();
-        GlStateManager.blendFunc(770, 771);
-        GlStateManager.disableTexture2D();
-        GlStateManager.disableDepth();
-        GL11.glEnable(2848);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_LINE_BIT
+                | GL11.GL_HINT_BIT | GL11.GL_CURRENT_BIT);
+        try {
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
 
-        final float[] colors = this.getColorForTileEntity();
-        RenderHelper.drawCompleteBoxFilled(axisAlignedBB, 1.0f, toRGBAHex(colors[0] / 255.0f, colors[1] / 255.0f, colors[2] / 255.0f, 0.2f));
-
-        GL11.glDisable(2848);
-        GlStateManager.enableDepth();
-        GlStateManager.enableTexture2D();
-        GlStateManager.enableBlend();
-        GlStateManager.enableAlpha();
+            final float[] colors = this.getColorForTileEntity();
+            RenderHelper.drawCompleteBoxFilled(axisAlignedBB, 1.0f, toRGBAHex(colors[0] / 255.0f, colors[1] / 255.0f, colors[2] / 255.0f, 0.2f));
+        } finally {
+            GL11.glPopAttrib();
+        }
     }
 
     private @NonNull AxisAlignedBB renderOutlineSecond(double posX, double posY, double posZ) {
@@ -184,7 +186,7 @@ public final class ChestESP extends AbstractModule {
 
                     if (vector != null && vector.z >= 0.0 && vector.z < 1.0) {
                         if (position == null) {
-                            position = new Vector4d(vector.x, vector.y, vector.z, 0.0);
+                            position = new Vector4d(vector.x, vector.y, vector.x, vector.y);
                         }
 
                         position.x = Math.min(vector.x, position.x);

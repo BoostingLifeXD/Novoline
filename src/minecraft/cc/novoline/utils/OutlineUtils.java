@@ -4,9 +4,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.shader.Framebuffer;
 import org.checkerframework.checker.nullness.qual.NonNull;
+import org.lwjgl.opengl.ContextCapabilities;
 import org.lwjgl.opengl.EXTFramebufferObject;
 import org.lwjgl.opengl.EXTPackedDepthStencil;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GLContext;
 
 import java.awt.*;
 
@@ -28,6 +30,7 @@ public final class OutlineUtils {
         GL11.glLineWidth(3f);
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glEnable(GL11.GL_STENCIL_TEST);
+        GL11.glStencilMask(0xF);
         GL11.glClearStencil(0xF);
         GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
         GL11.glStencilFunc(GL11.GL_NEVER, 1, 0xF);
@@ -78,7 +81,8 @@ public final class OutlineUtils {
     }
 
     public static void checkSetupFBO() {
-        final Framebuffer framebuffer = Minecraft.getInstance().getFramebuffer();
+        final Minecraft mc = Minecraft.getInstance();
+        final Framebuffer framebuffer = mc == null ? null : mc.getFramebuffer();
 
         if (framebuffer != null && framebuffer.depthBuffer > -1 && !hasStencilAttachment(framebuffer)) {
             setupFBO(framebuffer);
@@ -87,6 +91,11 @@ public final class OutlineUtils {
 
     public static void setupFBO(@NonNull Framebuffer fbo) {
         if (!OpenGlHelper.isFramebufferEnabled() || fbo.framebufferObject < 0) {
+            return;
+        }
+        final ContextCapabilities capabilities = GLContext.getCapabilities();
+        if (!capabilities.OpenGL30 && !capabilities.GL_ARB_framebuffer_object
+                && !capabilities.GL_EXT_packed_depth_stencil) {
             return;
         }
 
@@ -139,5 +148,4 @@ public final class OutlineUtils {
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previousFramebuffer);
         }
     }
-
 }

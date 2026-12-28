@@ -37,12 +37,12 @@ public final class TabType {
     public void render() {
         double y = 15 + this.tabGUI.getTypes().indexOf(this) * 12;
         double eY = y + 12;
-        double gay = Minecraft.getInstance().getDebugFPS() / 13;
+        double step = 39.0 / Math.max(1, Minecraft.getInstance().getDebugFPS());
 
         if (isSelected()) {
-            if (i < 3) i = (float) MathHelper.clamp_double(i + 3 / gay, 0, 3);
+            if (i < 3) i = (float) MathHelper.clamp_double(i + step, 0, 3);
         } else if (i > 0) {
-            i = (float) MathHelper.clamp_double(i - 3 / gay, 0, 3);
+            i = (float) MathHelper.clamp_double(i - step, 0, 3);
         }
         String name = this.type.name().substring(0, 1) + this.type.name().substring(1).toLowerCase();
         Gui.drawRect(0, y, 65, eY,

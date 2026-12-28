@@ -192,6 +192,7 @@ public final class HUD extends AbstractModule {
     @EventTarget
     public void drawHUD(Render2DEvent event) {
 
+        if (mc.player == null || mc.world == null) return;
         glPushMatrix();
         ScaleUtils.scale(mc);
         if (mc.currentScreen == null) {
@@ -220,7 +221,12 @@ public final class HUD extends AbstractModule {
 
         if (hudElements.contains("ModuleList") && !mc.gameSettings.showDebugInfo) {
 
-            drawArrayList(event);
+            GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+            try {
+                drawArrayList(event);
+            } finally {
+                GL11.glPopAttrib();
+            }
 
         }
         if (hudElements.contains("Inventory")) drawInventory();
@@ -346,8 +352,9 @@ public final class HUD extends AbstractModule {
             double clamp = MathHelper.clamp_double(mc.getDebugFPS() / 30, 1, 9999);
 
             if (m.isEnabled()) {
-                m.offsetX = (float) (m.offsetX + (hudFont.equalsIgnoreCase("Vanilla") ?
-                        mc.fontRendererObj.getStringWidth(m.getFinalDisplayName()) : mc.fontRendererCrack.getStringWidth(m.getFinalDisplayName()) - m.offsetX) * (0.2 / clamp));
+                int width = hudFont.equalsIgnoreCase("Vanilla") ? mc.fontRendererObj.getStringWidth(m.getFinalDisplayName())
+                        : mc.fontRendererCrack.getStringWidth(m.getFinalDisplayName());
+                m.offsetX = (float) (m.offsetX + (width - m.offsetX) * (0.2 / clamp));
             } else if (m.offsetX < 0) {
                 novoline.getModuleManager().getAbstractModules().remove(m);
             } else if (m.offsetX > -2) {
@@ -459,7 +466,6 @@ public final class HUD extends AbstractModule {
                 j -= 300;
                 counter++;
             }
-            endHorizontalScissor();
         }
     }
 
@@ -518,10 +524,6 @@ public final class HUD extends AbstractModule {
 
         GL11.glEnable(GL11.GL_SCISSOR_TEST);
         GL11.glScissor(left, 0, Math.max(0, right - left), mc.displayHeight);
-    }
-
-    private void endHorizontalScissor() {
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
     }
 
     /** Scales the alpha channel of a packed ARGB colour. */
@@ -585,6 +587,7 @@ public final class HUD extends AbstractModule {
             clear(256);
             enableBlend();
 
+            float previousZ = mc.getRenderItem().zLevel;
             mc.getRenderItem().zLevel = -150.0F;
             mc.getRenderItem().renderItemAndEffectIntoGUI(item, split + (int) (scaledWidth / 2F) - 4F,
                     scaledHeight - (onWater ? 66.5F : 56.5F));
@@ -605,7 +608,7 @@ public final class HUD extends AbstractModule {
                 }
             }
 
-            mc.getRenderItem().zLevel = 0.0F;
+            mc.getRenderItem().zLevel = previousZ;
 
             enableBlend();
 
@@ -644,7 +647,9 @@ public final class HUD extends AbstractModule {
         float j = Minecraft.getSystemTime();
 
         for (PotionEffect effect : mc.player.getActivePotionEffects()) {
-            final Potion potion = Potion.potionTypes[effect.getPotionID()];
+            int id = effect.getPotionID();
+            if (id < 0 || id >= Potion.potionTypes.length || Potion.potionTypes[id] == null) continue;
+            final Potion potion = Potion.potionTypes[id];
             final StringBuilder pTypeBuilder = new StringBuilder(I18n.format(potion.getName()));
 
             switch (effect.getAmplifier()) {
@@ -692,11 +697,11 @@ public final class HUD extends AbstractModule {
                     break;
             }
 
-            if (effect.getDuration() < 600 && effect.getDuration() > 300) {
+            if (effect.getDuration() < 600 && effect.getDuration() >= 300) {
                 pTypeBuilder.append("\2477\2476 ").append(Potion.getDurationString(effect));
             } else if (effect.getDuration() < 300) {
                 pTypeBuilder.append("\2477\247c ").append(Potion.getDurationString(effect));
-            } else if (effect.getDuration() > 600) {
+            } else {
                 pTypeBuilder.append("\2477\2477 ").append(Potion.getDurationString(effect));
             }
 
@@ -716,7 +721,7 @@ public final class HUD extends AbstractModule {
                 float v1 = scaledHeight - mc.fontRendererCrack.getHeight() + y - (hudElements.contains("UserInfo") ? mc.fontRendererCrack.getHeight() + 14 : 12.5F) - yChat;
                 mc.fontRendererCrack.drawString(pType, (float) (scaledWidth - mc.fontRendererCrack.getStringWidth(pType) - 2), v1, rgbColor, true);
             } else {
-                mc.fontRendererObj.drawStringWithShadow(pType, 580,
+                mc.fontRendererObj.drawStringWithShadow(pType, scaledWidth - mc.fontRendererObj.getStringWidth(pType) - 2,
                         scaledHeight - mc.fontRendererObj.getHeight()+ y - (hudElements.contains("HotBar") ? 35 :
                                 hudElements.contains("UserInfo") ? 23.5F : 13F) - yChat, rgbColor);
             }

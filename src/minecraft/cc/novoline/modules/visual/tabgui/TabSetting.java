@@ -33,16 +33,14 @@ public final class TabSetting {
                 this.values.add(new TabValue(this));
                 break;
             }
-            case SELECTBOX: {
-                for (String string : setting.getSelectBoxOptions()) {
-                    this.values.add(new TabValue(this, string));
-                }
-
-                break;
-            }
+            case SELECTBOX:
             case COMBOBOX: {
-                for (String string : setting.getComboBoxProperty().getAcceptableValues()) {
-                    this.values.add(new TabValue(this, string));
+                List<String> options = setting.getSettingType() == SettingType.SELECTBOX
+                        ? setting.getSelectBoxOptions() : setting.getComboBoxProperty().getAcceptableValues();
+                if (options != null) {
+                    for (String string : options) {
+                        this.values.add(new TabValue(this, string));
+                    }
                 }
 
                 break;
@@ -56,12 +54,12 @@ public final class TabSetting {
         float y = 15 + this.module.getSettings().indexOf(this) * 12;
         float eY = y + 12;
 
-        double gay = Minecraft.getInstance().getDebugFPS()/13;
+        double step = 39.0 / Math.max(1, Minecraft.getInstance().getDebugFPS());
 
         if(isSelected()){
-            if(i < 3) i = (float) MathHelper.clamp_double(i + 3 / gay,0,3);
+            if(i < 3) i = (float) MathHelper.clamp_double(i + step,0,3);
         }else if(i > 0){
-            i = (float) MathHelper.clamp_double(i - 3 / gay,0,3);
+            i = (float) MathHelper.clamp_double(i - step,0,3);
         }
 
         Gui.drawRect(89 + this.module.getLongest(), y, 108 + this.module.getLongest() + getLongestS(), eY,

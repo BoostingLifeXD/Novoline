@@ -39,6 +39,8 @@ import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemEditableBook;
@@ -121,7 +123,9 @@ public final class ClickGUI extends AbstractModule {
 
         if (event.getState().equals(PacketEvent.State.OUTGOING)) {
             if (event.getPacket() instanceof C00Handshake) {
-                notify = !mc.isSingleplayer() && mc.getCurrentServerData().serverIP.toLowerCase().contains("hypixel");
+                ServerData server = mc.getCurrentServerData();
+                notify = !mc.isSingleplayer() && server != null && server.serverIP != null
+                        && server.serverIP.toLowerCase().contains("hypixel");
             }
 
             if (notify) {
@@ -156,8 +160,9 @@ public final class ClickGUI extends AbstractModule {
                 mc.timer.timerSpeed = 1;
             }
 
-            if (!mc.getNetHandler().getPlayerInfoMap().isEmpty()) {
-                mc.getNetHandler().getPlayerInfoMap().clear();
+            NetHandlerPlayClient handler = mc.getNetHandler();
+            if (handler != null) {
+                handler.getPlayerInfoMap().clear();
             }
 
         } else {
@@ -358,6 +363,7 @@ public final class ClickGUI extends AbstractModule {
             Novoline.getInstance().getTaskManager().queue(new FutureTask(500) {
                 @Override
                 public void execute() {
+                    if (mc.world == null || mc.player == null) return;
                     for (int x = -20; x < 21; x++) {
                         for (int z = -20; z < 21; z++) {
                             for (int y = -10; y < 12; y++) {
@@ -499,6 +505,7 @@ public final class ClickGUI extends AbstractModule {
                 if (event.getPacket() instanceof S2FPacketSetSlot) {
                     S2FPacketSetSlot packet = (S2FPacketSetSlot) event.getPacket();
 
+                    if (packet.getItem() == null) return;
                     if (packet.getItem().getDisplayName().contains("\u00A7") && packet.getItem().getDisplayName().contains("Spectator")) {
                         if (isEnabled(KillAura.class) && containsAutoDisable(getModule(KillAura.class), "Death")) {
                             Novoline.getInstance().getNotificationManager().pop(getModule(KillAura.class).getName() +
@@ -565,6 +572,7 @@ public final class ClickGUI extends AbstractModule {
             novoline.getTaskManager().queue(new FutureTask(2000) {
                 @Override
                 public void execute() {
+                    if (mc.world == null || mc.player == null || coords == null || coords.length < 3) return;
                     ArrayList<cc.novoline.utils.pathfinding.Vec3> vec3s = computePath(new cc.novoline.utils.pathfinding.Vec3(mc.player.posX, mc.player.posY, mc.player.posZ), new cc.novoline.utils.pathfinding.Vec3(coords[0], coords[1], coords[2]));
 
                     for (cc.novoline.utils.pathfinding.Vec3 vec3 : vec3s) {

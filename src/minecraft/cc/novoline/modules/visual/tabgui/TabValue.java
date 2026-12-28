@@ -30,12 +30,12 @@ public final class TabValue {
         float y = 15 + this.setting.getValues().indexOf(this) * 12;
         float ey = y + 12;
 
-        double gay2 = Minecraft.getInstance().getDebugFPS()/13;
+        double step = 39.0 / Math.max(1, Minecraft.getInstance().getDebugFPS());
 
         if(isSelected()){
-            if(i < 3) i = (float) MathHelper.clamp_double(i + 3 / gay2,0,3);
+            if(i < 3) i = (float) MathHelper.clamp_double(i + step,0,3);
         }else if(i > 0){
-            i = (float) MathHelper.clamp_double(i - 3 / gay2,0,3);
+            i = (float) MathHelper.clamp_double(i - step,0,3);
         }
 
         switch (this.setting.getSetting().getSettingType()) {

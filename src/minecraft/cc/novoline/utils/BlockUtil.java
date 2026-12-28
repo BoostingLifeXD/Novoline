@@ -2,6 +2,7 @@ package cc.novoline.utils;
 
 import net.minecraft.block.*;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
@@ -14,20 +15,27 @@ import net.minecraft.util.Vec3;
  */
 public class BlockUtil {
 
-    private static final Minecraft mc = Minecraft.getInstance();
-
     public static boolean isReplaceable(BlockPos blockPos) {
-        return isReplaceable(mc.world.getBlockState(blockPos).getBlock());
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.world == null || blockPos == null) return false;
+        return isReplaceable(mc.world.getBlockState(blockPos));
     }
 
+    /** Checks the default state when no world position is available. */
     public static boolean isReplaceable(Block block) {
-        if (!block.getMaterial().isReplaceable()) return false;
-        if (!(block instanceof BlockSnow)) return true;
-        return !(block.getBlockBoundsMaxY() > 0.125);
+        return block != null && isReplaceable(block.getDefaultState());
+    }
+
+    private static boolean isReplaceable(IBlockState state) {
+        Block block = state.getBlock();
+        return block.getMaterial().isReplaceable()
+                && (!(block instanceof BlockSnow) || state.getValue(BlockSnow.LAYERS) == 1);
     }
 
     public static boolean isContainer(BlockPos blockPos) {
-        return isContainer(mc.world.getBlockState(blockPos).getBlock());
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.world != null && blockPos != null
+                && isContainer(mc.world.getBlockState(blockPos).getBlock());
     }
 
     public static boolean isContainer(Block block) {
@@ -47,6 +55,7 @@ public class BlockUtil {
     }
 
     public static boolean isStairs(Block block) {
+        if (block == null) return false;
         if (block instanceof BlockStairs) return false;
         if (block instanceof BlockSlab) return false;
         if (block instanceof BlockEndPortalFrame) return false;
@@ -76,26 +85,28 @@ public class BlockUtil {
     }
 
     public static Vec3 getHitVec(BlockPos blockPos, EnumFacing enumFacing, float yaw, float pitch) {
-        MovingObjectPosition movingObjectPosition = RotationUtil.rayTrace(yaw, pitch,
-                mc.playerController.getBlockReachDistance(), 1.0f);
-        if (movingObjectPosition != null) {
-            if (movingObjectPosition.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
-                if (movingObjectPosition.getBlockPos().equals(blockPos)) {
-                    if (movingObjectPosition.facing == enumFacing) {
-                        return movingObjectPosition.hitVec;
-                    }
-                }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || blockPos == null || enumFacing == null) return null;
+        if (mc.playerController != null) {
+            MovingObjectPosition hit = RotationUtil.rayTrace(yaw, pitch,
+                    mc.playerController.getBlockReachDistance(), 1.0f);
+            if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK
+                    && blockPos.equals(hit.getBlockPos()) && hit.facing == enumFacing) {
+                return hit.hitVec;
             }
         }
         return getClickVec(blockPos, enumFacing);
     }
 
     public static Vec3 getClickVec(BlockPos blockPos, EnumFacing enumFacing) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.world == null || blockPos == null || enumFacing == null) return null;
         Block block = mc.world.getBlockState(blockPos).getBlock();
+        block.setBlockBoundsBasedOnState(mc.world, blockPos);
         Vec3 vec3 = new Vec3(
-                (double) blockPos.getX() + Math.min(Math.max(Math.random(), block.getBlockBoundsMinX()), block.getBlockBoundsMaxX()),
-                (double) blockPos.getY() + Math.min(Math.max(Math.random(), block.getBlockBoundsMinY()), block.getBlockBoundsMaxY()),
-                (double) blockPos.getZ() + Math.min(Math.max(Math.random(), block.getBlockBoundsMinZ()), block.getBlockBoundsMaxZ()));
+                blockPos.getX() + randomWithin(block.getBlockBoundsMinX(), block.getBlockBoundsMaxX()),
+                blockPos.getY() + randomWithin(block.getBlockBoundsMinY(), block.getBlockBoundsMaxY()),
+                blockPos.getZ() + randomWithin(block.getBlockBoundsMinZ(), block.getBlockBoundsMaxZ()));
 
         switch (enumFacing) {
             case UP:
@@ -111,5 +122,9 @@ public class BlockUtil {
             default:
                 return new Vec3(vec3.xCoord, (double) blockPos.getY() + block.getBlockBoundsMinY(), vec3.zCoord);
         }
+    }
+
+    private static double randomWithin(double min, double max) {
+        return min + (max - min) * Math.random();
     }
 }

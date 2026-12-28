@@ -16,8 +16,6 @@ import static org.lwjgl.opengl.GL11.*;
 
 public final class OpenGLUtil {
 
-    private static final Minecraft mc = Minecraft.getInstance();
-
     private static ShaderGroup blurShader;
     private static Framebuffer blurShaderFramebuffer;
 
@@ -26,18 +24,19 @@ public final class OpenGLUtil {
     private static int lastDisplayWidth, lastDisplayHeight;
 
     public static void blurScissor(int right, int top, int left, int down, boolean overlay) {
-        if (mc.gameSettings.guiScale != 2) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!canRenderBlur(mc) || right >= left || top >= down) {
             return;
         }
         glEnable(GL_SCISSOR_TEST);
         scaledScissor(right, top, left, down);
 
         glPushMatrix();
-        blurShaderFramebuffer.framebufferRenderExt(Minecraft.getInstance().displayWidth, Minecraft.getInstance().displayHeight, true);
+        blurShaderFramebuffer.framebufferRenderExt(mc.displayWidth, mc.displayHeight, true);
         glPopMatrix();
 
         if (overlay) {
-            Minecraft.getInstance().entityRenderer.setupOverlayRendering();
+            mc.entityRenderer.setupOverlayRendering();
         }
 
         GlStateManager.enableDepth();
@@ -46,14 +45,15 @@ public final class OpenGLUtil {
     }
 
     public static void blurFully(boolean overlay) {
-        if (mc.gameSettings.guiScale != 2) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!canRenderBlur(mc)) {
             return;
         }
         mc.getFramebuffer().unbindFramebuffer();
         blurShaderFramebuffer.bindFramebuffer(true);
         mc.getFramebuffer().framebufferRenderExt(mc.displayWidth, mc.displayHeight, true);
 
-        if (OpenGlHelper.shadersSupported && blurShader != null) {
+        if (OpenGlHelper.shadersSupported) {
             GlStateManager.matrixMode(GL_TEXTURE);
             GlStateManager.pushMatrix();
             GlStateManager.loadIdentity();
@@ -70,64 +70,76 @@ public final class OpenGLUtil {
     }
 
     public static void bindShader() {
-        if (mc.gameSettings.guiScale != 2) {
-            return;
-        }
-
-        if (blurShader != null &&
-                mc.displayWidth == lastDisplayWidth &&
-                mc.displayHeight == lastDisplayHeight) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!usesBlurScale(mc) || mc.displayWidth <= 0 || mc.displayHeight <= 0) {
             return;
         }
 
         synchronized (MUTEX) {
-            blurShaderFramebuffer = new Framebuffer(mc.displayWidth, mc.displayHeight, false);
-            blurShaderFramebuffer.setFramebufferColor(0.0f, 0.0f, 0.0f, 0.0f);
-
-            if (OpenGlHelper.isFramebufferEnabled()) {
-                try {
-                    blurShader = new ShaderGroup(mc.getTextureManager(), mc.getResourceManager(), blurShaderFramebuffer, new ResourceLocation("shaders/post/blur.json"));
-                    blurShader.createBindFramebuffers(mc.displayWidth, mc.displayHeight);
-
-                    lastDisplayWidth = mc.displayWidth;
-                    lastDisplayHeight = mc.displayHeight;
-                } catch (Exception ex) {
-                    throw new OpenGLException("Failed to create a shader object");
-                }
-            } else {
+            if (!OpenGlHelper.isFramebufferEnabled()) {
                 throw new OpenGLException("Framebuffer is not supported");
             }
+            if (canRenderBlur(mc)) return;
+
+            int width = mc.displayWidth;
+            int height = mc.displayHeight;
+            Framebuffer framebuffer = null;
+            ShaderGroup shader = null;
+            try {
+                framebuffer = new Framebuffer(width, height, false);
+                framebuffer.setFramebufferColor(0.0f, 0.0f, 0.0f, 0.0f);
+                shader = new ShaderGroup(mc.getTextureManager(), mc.getResourceManager(), framebuffer, new ResourceLocation("shaders/post/blur.json"));
+                shader.createBindFramebuffers(width, height);
+            } catch (Exception ex) {
+                if (shader != null) shader.deleteShaderGroup();
+                if (framebuffer != null) framebuffer.deleteFramebuffer();
+                throw new OpenGLException("Failed to create a shader object", ex);
+            }
+
+            if (blurShader != null) blurShader.deleteShaderGroup();
+            if (blurShaderFramebuffer != null) blurShaderFramebuffer.deleteFramebuffer();
+            blurShader = shader;
+            blurShaderFramebuffer = framebuffer;
+            lastDisplayWidth = width;
+            lastDisplayHeight = height;
         }
+    }
+
+    private static boolean usesBlurScale(Minecraft mc) {
+        return mc != null && mc.gameSettings != null && mc.gameSettings.guiScale == 2;
+    }
+
+    private static boolean canRenderBlur(Minecraft mc) {
+        return usesBlurScale(mc) && blurShader != null && blurShaderFramebuffer != null
+                && mc.displayWidth == lastDisplayWidth && mc.displayHeight == lastDisplayHeight
+                && OpenGlHelper.isFramebufferEnabled();
     }
 
     public static void scaledScissor(int right, int top, int left, int down) {
-        if (mc.gameSettings.guiScale != 2) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!usesBlurScale(mc)) {
             return;
         }
-        left -= right;
-        down -= top;
+        int scale = new ScaledResolution(mc).getScaleFactor();
+        int x0 = clipToDisplay(right, scale, mc.displayWidth);
+        int x1 = clipToDisplay(left, scale, mc.displayWidth);
+        int y0 = clipToDisplay(top, scale, mc.displayHeight);
+        int y1 = clipToDisplay(down, scale, mc.displayHeight);
+        GL11.glScissor(x0, mc.displayHeight - y1, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
+    }
 
-        Minecraft minecraft = Minecraft.getInstance();
-        ScaledResolution scaledResolution = new ScaledResolution(minecraft);
-
-        GL11.glScissor(
-                right * scaledResolution.getScaleFactor(),
-                minecraft.displayHeight - top * scaledResolution.getScaleFactor() - down * scaledResolution.getScaleFactor(),
-                left * scaledResolution.getScaleFactor(),
-                down * scaledResolution.getScaleFactor()
-        );
+    private static int clipToDisplay(int coordinate, int scale, int limit) {
+        return (int) Math.max(0, Math.min(limit, (long) coordinate * scale));
     }
 
     public static int interpolateColor(Color color1, Color color2, float fraction) {
+        if (Float.isNaN(fraction) || fraction <= 0.0f) return color1.getRGB();
+        if (fraction >= 1.0f) return color2.getRGB();
         int red = (int) (color1.getRed() + (color2.getRed() - color1.getRed()) * fraction);
         int green = (int) (color1.getGreen() + (color2.getGreen() - color1.getGreen()) * fraction);
         int blue = (int) (color1.getBlue() + (color2.getBlue() - color1.getBlue()) * fraction);
         int alpha = (int) (color1.getAlpha() + (color2.getAlpha() - color1.getAlpha()) * fraction);
-        try {
-            return new Color(red, green, blue, alpha).getRGB();
-        } catch (Exception ex) {
-            return 0xffffffff;
-        }
+        return ColorUtils.getColor(red, green, blue, alpha);
     }
 
     private OpenGLUtil() {
