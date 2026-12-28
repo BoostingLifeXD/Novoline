@@ -1,152 +1,70 @@
 package cc.novoline.gui.screen.login.textbox;
 
-import net.minecraft.client.Minecraft;
 import cc.novoline.utils.RenderUtils;
-import cc.novoline.utils.Timer;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiTextField;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.MathHelper;
-import org.lwjgl.input.Mouse;
-
-import java.awt.*;
 
 public class UIDField extends GuiTextField {
 
-    private final String shit;
-    private int color, textColor;
-    private final Timer timer = new Timer();
+    private final String label;
 
-    public UIDField(int componentId, FontRenderer fontRenderer, int x, int y, int width, int height, String shit) {
+    public UIDField(int componentId, FontRenderer fontRenderer, int x, int y, int width, int height, String label) {
         super(componentId, fontRenderer, x, y, width, height);
-        this.shit = shit;
-    }
-
-    public String getLabel() {
-        return this.shit;
+        this.label = label;
+        enabledColor = 0xFFFFFFFF;
     }
 
     @Override
     public void drawTextBox() {
-        if (this.getVisible()) {
-            final ScaledResolution scaledresolution = new ScaledResolution(Minecraft.getInstance());
-            int lmx = scaledresolution.getScaledWidth();
-            int imy = scaledresolution.getScaledHeight();
-            final int mouseX = Mouse.getX() * lmx / Minecraft.getInstance().displayWidth;
-            final int mouseY = imy - Mouse.getY() * imy / Minecraft.getInstance().displayHeight - 1;
-            boolean hovered = mouseX >= this.xPosition && mouseY >= this.yPosition && mouseX < this.xPosition + this.width && mouseY < this.yPosition + this.height;
-            RenderUtils.drawBorderedRect(xPosition, yPosition, xPosition + width, yPosition + height, 0.1f,color == 0xffffffff && (hovered || isFocused) ? new Color(0, 0, 0,100).getRGB() : new Color(0, 0, 0,50).getRGB(), new Color(0,0,0,50).getRGB());
-            this.fontRendererInstance.drawString(this.shit, (int) xPosition + 5, (int) yPosition + 5, textColor);
-            int i = this.isEnabled ? this.enabledColor : this.disabledColor;
-            int j = this.cursorPosition - this.lineScrollOffset;
-            int k = this.selectionEnd - this.lineScrollOffset;
-            String s = this.fontRendererInstance.trimStringToWidth(this.text.substring(this.lineScrollOffset), this.getWidth());
-            boolean flag = j >= 0 && j <= s.length();
-            boolean flag1 = this.isFocused && this.cursorCounter / 6 % 2 == 0 && flag;
-            int l = this.enableBackgroundDrawing ? (int) this.xPosition + 4 : (int) this.xPosition;
-            int i1 = this.enableBackgroundDrawing ? (int) this.yPosition + (this.height - 8) / 2 : (int) this.yPosition;
-            int j1 = l;
+        if (!getVisible()) {
+            return;
+        }
 
-            if (k > s.length()) {
-                k = s.length();
+        RenderUtils.drawBorderedRect(xPosition, yPosition, xPosition + width, yPosition + height,
+                0.1f, 0x32000000, 0x32000000);
+        int color = isEnabled ? enabledColor : disabledColor;
+        int textX = (int) xPosition + 4; // Match GuiTextField's mouse hit testing.
+        int textY = (int) yPosition + height - fontRendererInstance.getHeight() - 4;
+        fontRendererInstance.drawString(label, textX, (int) yPosition + 5, color);
+
+        String visibleText = fontRendererInstance.trimStringToWidth(text.substring(lineScrollOffset), getWidth());
+        fontRendererInstance.drawStringWithShadow(visibleText, textX, textY, color);
+
+        int cursorX = textX + visibleWidthTo(visibleText, cursorPosition);
+        int bottom = textY + fontRendererInstance.getHeight() + 1;
+        if (isFocused && cursorCounter / 6 % 2 == 0 && cursorPosition >= lineScrollOffset
+                && cursorPosition <= lineScrollOffset + visibleText.length()) {
+            if (cursorPosition < text.length() || text.length() >= getMaxStringLength()
+                    || cursorX + fontRendererInstance.getStringWidth("_") > xPosition + width) {
+                drawRect(cursorX, textY - 1, cursorX + 1, bottom, 0xFFD0D0D0);
+            } else {
+                fontRendererInstance.drawStringWithShadow("_", cursorX, textY, color);
             }
+        }
 
-            if (!s.isEmpty()) {
-                String s1 = flag ? s.substring(0, j) : s;
-                j1 = this.fontRendererInstance.drawString(s1, (int) xPosition + 5, (int) yPosition + 17, textColor, color != 0xffffffff);
-            }
-
-            boolean flag2 = this.cursorPosition < this.text.length() || this.text.length() >= this.getMaxStringLength();
-            int k1 = j1;
-
-            if (!flag) {
-                k1 = j > 0 ? l + this.width : l;
-            } else if (flag2) {
-                k1 = j1 - 1;
-                --j1;
-            }
-
-            if (!s.isEmpty() && flag && j < s.length()) {
-                this.fontRendererInstance.drawString(s.substring(j), (float) j1, (float) i1, i, true);
-            }
-
-            if (flag1) {
-                if (flag2) {
-                    Gui.drawRect(k1, i1 - 1, k1 + 1, i1 + 1 + this.fontRendererInstance.getHeight(), -3092272);
-                } else {
-                    this.fontRendererInstance.drawString("_", (int) (xPosition + 5 + (getText().isEmpty() ? 0 : this.fontRendererInstance.getStringWidth(getText()) + 1)), (int) yPosition + 17, i, true);
-                }
-            }
-
-            if (k != j) {
-                int l1 = l + this.fontRendererInstance.getStringWidth(s.substring(0, k));
-                this.drawCursorVertical(k1, i1 - 1, l1 - 1, i1 + 1 + this.fontRendererInstance.getHeight());
-            }
+        if (selectionEnd != cursorPosition) {
+            int selectionX = textX + visibleWidthTo(visibleText, selectionEnd);
+            drawCursorVertical(cursorX, textY - 1, selectionX, bottom);
         }
     }
 
-    public void setColor(int color) {
-        this.color = color;
-    }
-
-    public void setTextColor(int textColor) {
-        this.textColor = textColor;
+    private int visibleWidthTo(String visibleText, int position) {
+        int index = MathHelper.clamp_int(position - lineScrollOffset, 0, visibleText.length());
+        return fontRendererInstance.getStringWidth(visibleText.substring(0, index));
     }
 
     @Override
-    public void mouseClicked(int p_146192_1_, int p_146192_2_, int p_146192_3_) {
-        boolean flag = p_146192_1_ >= this.xPosition && p_146192_1_ < this.xPosition + this.width && p_146192_2_ >= this.yPosition && p_146192_2_ < this.yPosition + this.height;
-
-        if (canLoseFocus) {
-            setFocused(flag);
-        }
-
-        if (this.isFocused && flag && p_146192_3_ == 0) {
-            int i = p_146192_1_ - (int) this.xPosition;
-
-            if (this.enableBackgroundDrawing) {
-                i -= 4;
-            }
-
-            final String s = this.fontRendererInstance.trimStringToWidth(this.text.substring(this.lineScrollOffset), this.getWidth());
-            setCursorPosition(this.fontRendererInstance.trimStringToWidth(s, i).length() + this.lineScrollOffset);
-        }
+    public void setSelectionPos(int position) {
+        super.setSelectionPos(position);
+        // GuiTextField scrolls by character count, which can hide a wide suffix after a paste.
+        String beforeSelection = text.substring(0, selectionEnd);
+        int fitting = fontRendererInstance.trimStringToWidth(beforeSelection, getWidth(), true).length();
+        lineScrollOffset = Math.max(lineScrollOffset, selectionEnd - fitting);
     }
 
-    @Override
-    public void setSelectionPos(int p_146199_1_) {
-        final int i = text.length();
-
-        if (p_146199_1_ > i) p_146199_1_ = i;
-        if (p_146199_1_ < 0) p_146199_1_ = 0;
-
-        this.selectionEnd = p_146199_1_;
-
-        if (lineScrollOffset > i) {
-            this.lineScrollOffset = i;
-        }
-
-        final int j = getWidth();
-        final String s = this.fontRendererInstance.trimStringToWidth(text.substring(lineScrollOffset), j);
-        final int k = s.length() + lineScrollOffset;
-
-        if (p_146199_1_ == lineScrollOffset) {
-            this.lineScrollOffset -= this.fontRendererInstance.trimStringToWidth(text, j, true).length();
-        }
-
-        if (p_146199_1_ > k) {
-            this.lineScrollOffset += p_146199_1_ - k;
-        } else if (p_146199_1_ <= this.lineScrollOffset) {
-            this.lineScrollOffset -= lineScrollOffset - p_146199_1_;
-        }
-
-        this.lineScrollOffset = MathHelper.clamp_int(lineScrollOffset, 0, i);
-    }
-
-    public void updateCoordinates(float x, float y) {
+    public void updateCoordinates(int x, int y) {
         xPosition = x;
         yPosition = y;
     }
-
 }

@@ -5,14 +5,15 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Cached {@code Minecraft player name -> client user} roster fetched from the
- * auth server. Used so that every client sharing the server shows
- * {@code Name (username)} for all registered players, not only for itself.
+ * Cached mapping from Minecraft player names to client usernames and roles,
+ * fetched from the auth server. Readers see immutable snapshots, safely
+ * published between the background refresh thread and client threads.
  */
 public final class UserRoster {
 
     /** How long a fetched roster is considered fresh (ms). */
     private static final long REFRESH_INTERVAL_MS = 60_000L;
+    private static final Object REFRESH_LOCK = new Object();
 
     private static volatile Map<String, Entry> roster = Collections.emptyMap();
     private static volatile long lastFetchAt;
@@ -39,7 +40,7 @@ public final class UserRoster {
         return entry == null ? null : entry.username;
     }
 
-    /** @return the user group (Admin/Beta/Default/Youtube) for {@code playerName}. */
+    /** @return the user group (Admin/Beta/Default/Youtube), or {@code null} when unknown. */
     public static String getRole(String playerName) {
         final Entry entry = getEntry(playerName);
         return entry == null ? null : entry.role;
@@ -53,7 +54,7 @@ public final class UserRoster {
         return roster.get(playerName);
     }
 
-    /** @return all known mappings (never null). */
+    /** @return the current immutable snapshot of known mappings (never null). */
     public static Map<String, Entry> getRoster() {
         return roster;
     }
@@ -63,39 +64,44 @@ public final class UserRoster {
      * Safe to call every frame.
      */
     public static void ensureFresh() {
-        if (fetching || System.currentTimeMillis() - lastFetchAt < REFRESH_INTERVAL_MS) {
-            return;
-        }
-
-        refreshAsync();
+        refreshAsync(false);
     }
 
     /** Forces a background refresh right now (e.g. right after a successful login). */
     public static void refreshNow() {
-        refreshAsync();
+        refreshAsync(true);
     }
 
-    private static void refreshAsync() {
-        if (fetching) {
-            return;
-        }
+    private static void refreshAsync(boolean force) {
+        synchronized (REFRESH_LOCK) {
+            if (fetching || !force && System.currentTimeMillis() - lastFetchAt < REFRESH_INTERVAL_MS) {
+                return;
+            }
 
-        fetching = true;
+            fetching = true;
 
-        final Thread thread = new Thread(() -> {
             try {
-                final Map<String, Entry> fetched = UserAuth.fetchRoster();
+                final Thread thread = new Thread(() -> {
+                    try {
+                        final Map<String, Entry> fetched = UserAuth.fetchRoster();
 
-                if (fetched != null) {
-                    roster = Collections.unmodifiableMap(new LinkedHashMap<>(fetched));
-                }
-            } finally {
+                        if (fetched != null) {
+                            roster = Collections.unmodifiableMap(new LinkedHashMap<>(fetched));
+                        }
+                    } finally {
+                        synchronized (REFRESH_LOCK) {
+                            lastFetchAt = System.currentTimeMillis();
+                            fetching = false;
+                        }
+                    }
+                }, "novoline-roster");
+
+                thread.setDaemon(true);
+                thread.start();
+            } catch (RuntimeException ignored) {
                 lastFetchAt = System.currentTimeMillis();
                 fetching = false;
             }
-        }, "novoline-roster");
-
-        thread.setDaemon(true);
-        thread.start();
+        }
     }
 }
