@@ -19,6 +19,8 @@ public class PlayerData {
     public double serverPosX;
     public double serverPosY;
     public double serverPosZ;
+    private int lastObservedTick;
+    private boolean hasObservedTick;
 
     public void update(EntityPlayer entityPlayer) {
         if (entityPlayer == null) {
@@ -26,13 +28,19 @@ public class PlayerData {
         }
 
         final int ticksExisted = entityPlayer.ticksExisted;
+        if (hasObservedTick && ticksExisted < lastObservedTick) {
+            resetForNewEntity();
+        }
+        lastObservedTick = ticksExisted;
+        hasObservedTick = true;
+
         this.posX = entityPlayer.posX - entityPlayer.lastTickPosX;
         this.posY = entityPlayer.posY - entityPlayer.lastTickPosY;
         this.posZ = entityPlayer.posZ - entityPlayer.lastTickPosZ;
+        this.ticksExisted = ticksExisted;
         this.speed = Math.max(Math.abs(this.posX), Math.abs(this.posZ));
         if (this.speed >= 0.07) {
             ++this.fastTick;
-            this.ticksExisted = ticksExisted;
         }
         else {
             this.fastTick = 0;
@@ -68,6 +76,24 @@ public class PlayerData {
         else {
             this.sneakTicks = 0;
         }
+    }
+
+    private void resetForNewEntity() {
+        this.speed = 0;
+        this.aboveVoidTicks = 0;
+        this.fastTick = 0;
+        this.autoBlockTicks = 0;
+        this.ticksExisted = 0;
+        this.lastSneakTick = 0;
+        this.posZ = 0;
+        this.sneakTicks = 0;
+        this.noSlowTicks = 0;
+        this.posY = 0;
+        this.sneaking = false;
+        this.posX = 0;
+        this.serverPosX = 0;
+        this.serverPosY = 0;
+        this.serverPosZ = 0;
     }
 
     public void updateSneak(final EntityPlayer entityPlayer) {

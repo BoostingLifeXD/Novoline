@@ -26,7 +26,8 @@ public final class AnticheatUtils {
 
     /** @return milliseconds between two timestamps. */
     public static long timeBetween(long from, long to) {
-        return Math.abs(to - from);
+        final long difference = from <= to ? to - from : from - to;
+        return difference < 0 ? Long.MAX_VALUE : difference;
     }
 
     /** True when every block from y down to bedrock is air. */
@@ -100,7 +101,7 @@ public final class AnticheatUtils {
 
     public static Block getBlock(BlockPos blockPos) {
         if (blockPos == null || mc.world == null) {
-            return net.minecraft.init.Blocks.air;
+            return null;
         }
         if (!mc.world.isBlockLoaded(blockPos)) {
             return null;
