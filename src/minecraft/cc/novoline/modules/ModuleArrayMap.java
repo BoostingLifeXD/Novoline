@@ -2,13 +2,13 @@ package cc.novoline.modules;
 
 import cc.novoline.modules.configurations.holder.ModuleHolder;
 import cc.novoline.modules.exceptions.UnregisteredModuleException;
+import cc.novoline.utils.java.Checks;
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -24,7 +24,11 @@ public final class ModuleArrayMap extends Object2ObjectArrayMap<@NotNull String,
 
     /* constructors */
     public ModuleArrayMap(Object2ObjectMap<@NotNull String, @NotNull ModuleHolder<?>> m) {
-        super(m);
+        Checks.notNull(m, "map");
+
+        for (Map.Entry<@NotNull String, @NotNull ModuleHolder<?>> entry : m.object2ObjectEntrySet()) {
+            put(entry.getKey(), entry.getValue());
+        }
     }
 
     public ModuleArrayMap(int capacity) {
@@ -32,44 +36,126 @@ public final class ModuleArrayMap extends Object2ObjectArrayMap<@NotNull String,
     }
 
     /* methods */
+    private static @NotNull String normalizeKey(@NotNull String key) {
+        return key.toLowerCase(Locale.ROOT);
+    }
+
+    private static @Nullable String normalizeLookupKey(@Nullable Object key) {
+        if (!(key instanceof String) || StringUtils.isBlank((String) key)) {
+            return null;
+        }
+
+        return normalizeKey((String) key);
+    }
+
+    @Override
+    public synchronized @Nullable ModuleHolder<?> put(@NotNull String key, @NotNull ModuleHolder<?> value) {
+        Checks.notBlank(key, "module name");
+        Checks.notNull(value, "module holder");
+        return super.put(normalizeKey(key), value);
+    }
+
+    @Override
+    public synchronized void putAll(@NotNull Map<? extends String, ? extends ModuleHolder<?>> map) {
+        Checks.notNull(map, "map");
+
+        for (Map.Entry<? extends String, ? extends ModuleHolder<?>> entry : map.entrySet()) {
+            put(entry.getKey(), entry.getValue());
+        }
+    }
+
+    @Override
+    public synchronized @Nullable ModuleHolder<?> get(@Nullable Object key) {
+        String normalizedKey = normalizeLookupKey(key);
+        return normalizedKey == null ? null : super.get(normalizedKey);
+    }
+
+    @Override
+    public synchronized boolean containsKey(@Nullable Object key) {
+        String normalizedKey = normalizeLookupKey(key);
+        return normalizedKey != null && super.containsKey(normalizedKey);
+    }
+
+    @Override
+    public synchronized @Nullable ModuleHolder<?> remove(@Nullable Object key) {
+        String normalizedKey = normalizeLookupKey(key);
+        return normalizedKey == null ? null : super.remove(normalizedKey);
+    }
+
+    @Override
+    public synchronized void clear() {
+        super.clear();
+    }
+
     @SuppressWarnings("unchecked")
     public <Module extends AbstractModule> @NotNull Module getByClass(@NotNull Class<? extends Module> moduleClass) {
-        return (Module) entrySet().stream()
-                .filter(entry -> entry.getValue().getModule().getClass() == moduleClass)
-                .findFirst()
-                .map(Map.Entry::getValue)
-                .map(ModuleHolder::getModule)
-                .orElseThrow(() -> new UnregisteredModuleException("Module " + moduleClass.getCanonicalName() + " is not registered!"));
+        Checks.notNull(moduleClass, "module class");
+
+        synchronized (this) {
+            for (ModuleHolder<?> holder : super.values()) {
+                if (holder.getModule().getClass() == moduleClass) {
+                    return (Module) holder.getModule();
+                }
+            }
+        }
+
+        throw new UnregisteredModuleException("Module " + moduleClass.getCanonicalName() + " is not registered!");
     }
 
     public @NotNull List<AbstractModule> getByCategory(EnumModuleType enumModuleType) {
-        return values().stream().filter(holder -> holder.getModule().getType().equals(enumModuleType)).map(ModuleHolder::getModule)
-                .collect(Collectors.toCollection(ObjectArrayList::new));
+        Checks.notNull(enumModuleType, "module type");
+        ObjectArrayList<AbstractModule> modules = new ObjectArrayList<>();
+
+        synchronized (this) {
+            for (ModuleHolder<?> holder : super.values()) {
+                if (holder.getModule().getType() == enumModuleType) {
+                    modules.add(holder.getModule());
+                }
+            }
+        }
+
+        return modules;
     }
 
     @SuppressWarnings("unchecked")
     @NotNull
     public <Module extends AbstractModule> ModuleHolder<Module> getHolderByClass(@NotNull Class<? extends Module> moduleClass) {
-        //noinspection CastToConcreteClass
-        return (ModuleHolder<Module>) entrySet().stream()
-                .filter(entry -> entry.getValue().getModule().getClass() == moduleClass)
-                .findFirst()
-                .map(Map.Entry::getValue)
-                .orElseThrow(() -> new UnregisteredModuleException("Module " + moduleClass.getCanonicalName() + " is not registered!"));
+        Checks.notNull(moduleClass, "module class");
+
+        synchronized (this) {
+            for (ModuleHolder<?> holder : super.values()) {
+                if (holder.getModule().getClass() == moduleClass) {
+                    //noinspection CastToConcreteClass
+                    return (ModuleHolder<Module>) holder;
+                }
+            }
+        }
+
+        throw new UnregisteredModuleException("Module " + moduleClass.getCanonicalName() + " is not registered!");
     }
 
     @SuppressWarnings("unchecked")
     public <Module extends AbstractModule> @Nullable Module getByName(@Nullable String name, boolean ignoreCase) {
-        if(StringUtils.isBlank(name)) return null;
-        Stream<ModuleHolder<?>> stream = values().stream();
-
-        if(ignoreCase) {
-            stream = stream.filter(holder -> holder.getModule().getName().equalsIgnoreCase(name));
-        } else {
-            stream = stream.filter(holder -> holder.getModule().getName().equals(name));
+        if (StringUtils.isBlank(name)) {
+            return null;
         }
 
-        return (Module) stream.findAny().map(ModuleHolder::getModule).orElse(null);
+        synchronized (this) {
+            for (Map.Entry<String, ModuleHolder<?>> entry : super.entrySet()) {
+                ModuleHolder<?> holder = entry.getValue();
+                String moduleName = holder.getModule().getName();
+                String key = entry.getKey();
+                boolean matches = ignoreCase
+                        ? key.equalsIgnoreCase(name) || moduleName.equalsIgnoreCase(name)
+                        : key.equals(name) || moduleName.equals(name);
+
+                if (matches) {
+                    return (Module) holder.getModule();
+                }
+            }
+        }
+
+        return null;
     }
 
     public <Module extends AbstractModule> @Nullable Module getByNameIgnoreCase(@Nullable String name) {

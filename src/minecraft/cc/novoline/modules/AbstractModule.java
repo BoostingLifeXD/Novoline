@@ -20,6 +20,7 @@ import cc.novoline.modules.visual.ClickGUI;
 import cc.novoline.modules.visual.HUD;
 import cc.novoline.utils.ServerUtils;
 import cc.novoline.utils.Servers;
+import cc.novoline.utils.java.Checks;
 import cc.novoline.utils.messages.MessageFactory;
 import cc.novoline.utils.messages.TextMessage;
 import com.google.common.cache.Cache;
@@ -39,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.input.Keyboard;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
@@ -215,7 +217,9 @@ public abstract class AbstractModule {
             .build();
 
     @SuppressWarnings("unchecked")
-    public <Module extends AbstractModule> @NotNull Module getModule(Class<? extends Module> moduleClass) {
+    public <Module extends AbstractModule> @NotNull Module getModule(@NotNull Class<? extends Module> moduleClass) {
+        Checks.notNull(moduleClass, "module class");
+
         try {
             return (Module) moduleCache.get(moduleClass, () -> moduleManager.getModule(moduleClass));
         } catch (ExecutionException e) {
@@ -355,7 +359,7 @@ public abstract class AbstractModule {
 //        }
     }
 
-    public boolean toggle() {
+    public synchronized boolean toggle() {
         if (enabled.get()) {
             setEnabled(false);
             return false;
@@ -393,31 +397,48 @@ public abstract class AbstractModule {
         return enabled.get();
     }
 
-    public void setEnabled(boolean state) {
-        if (enabled.get() != state) {
-            enabled.set(state);
+    public synchronized void setEnabled(boolean state) {
+        if (enabled.get() == state) {
+            return;
+        }
 
-            if (state) {
-                enable();
-            } else {
-                disable();
-            }
+        if (state) {
+            enable();
+        } else {
+            disable();
         }
     }
 
-    public final void enable() {
+    public final synchronized void enable() {
+        if (enabled.get()) {
+            return;
+        }
+
+        enabled.set(true);
         register(this);
         onEnable();
 
-        if (!novoline.getModuleManager().getAbstractModules().contains(this) && this != novoline.getModuleManager().getModule(ClickGUI.class)) {
-            novoline.getModuleManager().getAbstractModules().add(this);
+        if (this != novoline.getModuleManager().getModule(ClickGUI.class)) {
+            List<AbstractModule> modules = novoline.getModuleManager().getAbstractModules();
+
+            synchronized (modules) {
+                if (!modules.contains(this)) {
+                    modules.add(this);
+                }
+            }
         }
 
         offsetY = novoline.getModuleManager().getModule(HUD.class).getHeight(this) - 1;
         offsetX = 0;
     }
 
-    public final void disable() {
+    public final synchronized void disable() {
+        if (!enabled.get()) {
+            unregister(this);
+            return;
+        }
+
+        enabled.set(false);
         unregister(this);
         onDisable();
     }

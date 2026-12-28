@@ -98,8 +98,8 @@ public final class Config {
             }
 
             this.rootNode = loader.load();
-        } catch(Throwable t) {
-            if(t.getCause() instanceof ConfigException) {
+        } catch(Exception t) {
+            if(isConfigException(t)) {
                 try {
                     Files.move(file,
                             file.resolveSibling(file.getFileName() + "-" + Math.abs(ThreadLocalRandom.current().nextInt())),
@@ -115,6 +115,18 @@ public final class Config {
 
             throw new LoadConfigException("An error occurred while setting up the config!", t);
         }
+    }
+
+    private static boolean isConfigException(Throwable throwable) {
+        while (throwable != null) {
+            if (throwable instanceof ConfigException) {
+                return true;
+            }
+
+            throwable = throwable.getCause();
+        }
+
+        return false;
     }
 
     public void save() throws IOException {
