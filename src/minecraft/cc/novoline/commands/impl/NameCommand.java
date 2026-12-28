@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 
 import static cc.novoline.utils.java.HttpUtils.createConnection;
 import static cc.novoline.utils.java.HttpUtils.parseConnectionInput;
+import static cc.novoline.utils.messages.MessageFactory.usage;
 import static net.minecraft.util.EnumChatFormatting.*;
 
 public final class NameCommand extends NovoCommand {
@@ -43,14 +44,26 @@ public final class NameCommand extends NovoCommand {
     /* methods */
     @Override
     public void process(String[] args) {
-        if (args.length != 1 || args[0].trim().isEmpty()) {
-            notifyError("Use .name (name)");
+        if (args.length != 1) {
+            sendHelp();
+            return;
+        }
+
+        if (args[0] == null || args[0].trim().isEmpty()) {
+            notifyError("Name may not be blank!");
             return;
         }
 
         final String name = args[0];
 
         print(name, 0);
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "Name help:", ".name",
+                usage("(name)", "shows a player's name history")
+        ); // @on
     }
 
     public void print(String name, int retry) {

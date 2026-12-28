@@ -38,10 +38,11 @@ public final class TargetCommand extends NovoCommand {
         if (args.length < 1) {
             sendHelp( // @off
                     "Targets help:", ".target",
-                    usage("add (name)", "adds target"),
-                    usage("remove (name)", "removes target"),
+                    usage("add (name)", "adds a target"),
+                    usage("remove (name)", "removes a target"),
                     usage("list", "shows targets"),
-                    usage("clear", "removes all targets")
+                    usage("clear", "removes all targets"),
+                    usage("(name)", "adds or removes a target")
             ); // @on
             return;
         }

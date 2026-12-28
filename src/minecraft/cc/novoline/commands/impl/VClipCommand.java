@@ -7,6 +7,8 @@ import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.command.CommandException;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
+import static cc.novoline.utils.messages.MessageFactory.usage;
+
 public final class VClipCommand extends NovoCommand {
 
     /* constructors */
@@ -18,7 +20,7 @@ public final class VClipCommand extends NovoCommand {
     @Override
     public void process(String[] args) throws CommandException {
         if (args.length != 1) {
-            notifyError("Use .vclip (height)");
+            sendHelp();
             return;
         }
 
@@ -42,6 +44,13 @@ public final class VClipCommand extends NovoCommand {
         }
 
         p.setPositionAndUpdate(p.posX, targetY, p.posZ);
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "VClip help:", ".vclip",
+                usage("(height)", "moves the player vertically")
+        ); // @on
     }
 
 }

@@ -25,7 +25,7 @@ public final class RenameCommand extends NovoCommand {
                     module.setDisplayNameProperty(module.getVanillaDisplayName());
                 }
             }
-            notify("all module names reseted");
+            notify("all module names reset");
             return;
         }
 
@@ -37,7 +37,7 @@ public final class RenameCommand extends NovoCommand {
             if (module != null) {
                 if (args[1].equalsIgnoreCase("reset")) {
                     module.setDisplayNameProperty(module.getVanillaDisplayName());
-                    notify(args[0] + " name reseted");
+                    notify(args[0] + " name reset");
                 } else {
                     String newName = args[1].replace("_", " ").replace("&", "\u00A7");
                     module.setDisplayNameProperty(newName);
@@ -49,8 +49,8 @@ public final class RenameCommand extends NovoCommand {
 
         sendHelp( // @off
                 "Rename help:", ".rename",
-                MessageFactory.usage("(module name) (new name)", "rename module"),
-                MessageFactory.usage("(module name) reset", "resets module name"),
+                MessageFactory.usage("(module) (new_name)", "renames a module; underscores become spaces"),
+                MessageFactory.usage("(module) reset", "resets a module name"),
                 MessageFactory.usage("reset", "resets names for all modules"));
     }
 }

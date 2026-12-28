@@ -32,6 +32,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import static cc.novoline.utils.messages.MessageFactory.usage;
+
 public class TeleportCommand extends NovoCommand {
 
     public static boolean cancel;
@@ -49,6 +51,11 @@ public class TeleportCommand extends NovoCommand {
 
     @Override
     public void process(String[] args) {
+        if (args == null || args.length != 4) {
+            sendHelp();
+            return;
+        }
+
         if (args == null || args.length != 4 || !"goteleportnigga".equals(args[3]) || !ServerUtils.serverIs(Servers.PIT) && !ServerUtils.serverIs(Servers.BW)) {
             novoline.getNotificationManager().pop("Teleport", "Disabled!", NotificationType.ERROR);
             return;
@@ -81,6 +88,13 @@ public class TeleportCommand extends NovoCommand {
         tempZDiff = 0;
         tpVec = new Vec3(targetX, targetY, targetZ);
         toRender.clear();
+    }
+
+    private void sendHelp() {
+        sendHelp( // @off
+                "Teleport help:", ".teleport",
+                usage("(x) (y) (z) (authorization)", "teleports to coordinates when authorized on supported servers")
+        ); // @on
     }
 
     protected final net.minecraft.util.Vec3 getVectorForRotation(float pitch, float yaw) {

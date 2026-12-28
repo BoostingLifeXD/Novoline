@@ -27,8 +27,8 @@ public class KillsultsCommand extends NovoCommand {
             sendHelp( // @off
                     "Killsults help:", ".killsults",
                     usage("list", "shows all killsults"),
-                    usage("add (\"text\")", "add a killsults"),
-                    usage("remove (index)", "removes a killsults"),
+                    usage("add (\"text\")", "adds a killsult"),
+                    usage("remove (index)", "removes a killsult"),
                     usage("clear", "removes all killsults")
             ); //@on
             return;
@@ -75,7 +75,7 @@ public class KillsultsCommand extends NovoCommand {
 
             case "remove":
                 if (args.length != 2) {
-                    notifyError("please specify the index of the killsult you want to delete");
+                    send("Usage: .killsults remove <index>", RED);
                 } else {
                     final int index;
                     try {

@@ -23,8 +23,8 @@ public final class PanicCommand extends NovoCommand {
         if (args.length > 1) {
             sendHelp( // @off
                     "Panic help:", ".panic",
-                    usage("", "disables enabled modules except AntiBot"),
-                    usage("(module type)", "disables enabled modules of that type")
+                    usage("", "disables all enabled modules except AntiBot"),
+                    usage("(module type)", "disables all enabled modules of that type")
             ); // @on
             return;
         }

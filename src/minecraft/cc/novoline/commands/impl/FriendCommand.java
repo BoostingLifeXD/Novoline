@@ -34,10 +34,11 @@ public final class FriendCommand extends NovoCommand {
     private void sendHelp() {
         sendHelp( // @off
                 "Friends help:", ".friend",
-                usage("add (name)", "adds friend"),
-                usage("remove (name)", "removes friend"),
+                usage("add (name)", "adds a friend"),
+                usage("remove (name)", "removes a friend"),
                 usage("list", "shows friends"),
-                usage("clear", "removes all friends")
+                usage("clear", "removes all friends"),
+                usage("(name)", "toggles a player's friend status")
         ); // @on
     }
 

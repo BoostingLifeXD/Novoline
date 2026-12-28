@@ -38,7 +38,7 @@ public final class ConfigCommand extends NovoCommand {
     public void process(String[] args) {
         if (args.length < 1) {
             sendHelp( // @off
-                    "Configs help:", ".configs",
+                    "Configs help:", ".config",
                     usage("list", "shows all configs"),
                     usage("load (name)", "loads a config"),
                     usage("save (name)", "saves a config"),

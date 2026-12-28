@@ -85,7 +85,7 @@ public final class BindCommand extends NovoCommand {
     private void sendHelp() {
         sendHelp( // @off
                 "Binds help:", ".bind",
-                usage("(module) (key)", "sets keyBind to module")
+                usage("(module) (key)", "sets a key bind for a module")
         ); // @on
 
         sendEmpty();

@@ -23,10 +23,10 @@ public final class WaypointCommand extends NovoCommand {
     private void sendHelp() {
         sendHelp( // @off
                 "Waypoints help:", ".waypoint",
-                usage("add (x) (y) (z) (name)", "add waypoint"),
-                usage("remove (name)", "removes waypoint"),
-                usage("clear", "remove all waypoints"),
-                usage("list", "show waypoints list")
+                usage("add (x) (y) (z) (name)", "adds a waypoint"),
+                usage("remove (name)", "removes a waypoint"),
+                usage("clear", "removes all waypoints"),
+                usage("list", "shows the waypoint list")
         ); // @on
     }
 
