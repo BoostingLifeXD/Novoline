@@ -268,20 +268,6 @@ public final class Novoline {
 
     }
 
-    public String Xor(Object obj, String key) {
-        StringBuilder sb = new StringBuilder();
-        char[] keyChars = key.toCharArray();
-
-        int i = 0;
-
-        for (char c : obj.toString().toCharArray()) {
-            sb.append((char) (c ^ keyChars[i % keyChars.length]));
-            i++;
-        }
-
-        return sb.toString();
-    }
-
     public boolean isAnythingNull() {
         return moduleManager == null || playerManager == null || taskManager == null || notificationManager == null;
     }

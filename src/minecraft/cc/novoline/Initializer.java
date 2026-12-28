@@ -17,24 +17,17 @@ import cc.novoline.modules.move.*;
 import cc.novoline.modules.player.*;
 import cc.novoline.modules.visual.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.ResourceIndex;
 import net.minecraft.init.Blocks;
 import net.optifine.RenderEnv;
-//import net.skidunion.API;
 //import net.skidunion.irc.IRCClientBuilder;
-//import net.skidunion.security.Protection;
-//import net.skidunion.security.annotations.Protect;
-//import net.skidunion.security.crypto.AES;
-//import net.skidunion.security.crypto.Blowfish;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.SimpleDateFormat;
@@ -42,7 +35,6 @@ import java.util.Date;
 
 import static org.lwjgl.opengl.Display.setTitle;
 
-//@Protect.Virtualize
 public class Initializer {
 
     private static final Logger LOGGER = LogManager.getLogger();
@@ -80,56 +72,18 @@ public class Initializer {
         return Singleton.INSTANCE.value;
     }
 
-    public String Xor(Object obj, String key) {
-        StringBuilder sb = new StringBuilder();
-        char[] keyChars = key.toCharArray();
-
-        int i = 0;
-
-        for (char c : obj.toString().toCharArray()) {
-            sb.append((char) (c ^ keyChars[i % keyChars.length]));
-            i++;
-        }
-
-        return sb.toString();
-    }
-
     public void onProtection(String token) {
         try {
-
-//            Blowfish blowfish = new Blowfish();
-//            extra = blowfish.decryptString(extra);
-//            long time = Long.parseLong(extra.split(":")[0]);
-//
-//            // Generic protection checks
-//            if (Novoline.getInstance().getProtection() == null) {
-//                throw new Throwable();
-//            } else if (!Novoline.getInstance().getProtection().isPassed()) {
-//                Novoline.getInstance().getProtection().novoDbgPrint("Protection is not passed");
-//                throw new Throwable();
-//            } else if (System.currentTimeMillis() - time > 8000) {
-//                Novoline.getInstance().getProtection().novoDbgPrint("Failed time check");
-//                throw new Throwable();
-//            } else if (!Gui.protectionIsPassed) {
-//                Novoline.getInstance().getProtection().novoDbgPrint("Failed GUIProtection check");
-//                throw new Throwable();
-//            } else if (API.getHWID().hashCode() == -1617199657) {
-//                Novoline.getInstance().getProtection().novoDbgPrint("Failed hash check");
-//                throw new Throwable();
-//            }
-
-            {
-                secretShit = 0.0001000000001;
-                flight50 = 5.0d;
-                flight90 = 9.0d;
-                flight75 = 0.75d;
-                flightAmp = 0.13d;
-                flightMagicCon1 = 2.1449999809265137;
-                flightMagicCon2 = -0.1552320045166016;
-                flightHypixelGroundCheck = 0.015625;
-                bunnyDivFriction = 159.9;
-                threshold = 0.66;
-            }
+            secretShit = 0.0001000000001;
+            flight50 = 5.0d;
+            flight90 = 9.0d;
+            flight75 = 0.75d;
+            flightAmp = 0.13d;
+            flightMagicCon1 = 2.1449999809265137;
+            flightMagicCon2 = -0.1552320045166016;
+            flightHypixelGroundCheck = 0.015625;
+            bunnyDivFriction = 159.9;
+            threshold = 0.66;
 
             try {
                 Novoline.getInstance().setModuleManager(new ModuleManager(Novoline.getInstance(), 3));
@@ -202,7 +156,6 @@ public class Initializer {
                 register("arrows", Arrows::new);
                 register("bed-breaker", BedBreaker::new);
                 register("auto-heal", AutoHead::new);
-                //   register("click-teleport", ClickTeleport::new);
                 register("flight", Flight::new);
                 register("anti_void", AntiVoid::new);
                 register("long-jump", LongJump::new);
@@ -261,12 +214,6 @@ public class Initializer {
                 LOGGER.error("An unexpected error occurred while loading default config", t);
             }
 
-/*            try {
-                new ViaFabric().onInitialize();
-            } catch (Exception e) {
-                e.printStackTrace();
-            }*/
-
             //endregion
             setTitle("Novoline " + Novoline.getInstance().getVersion());
             Novoline.getInstance().discordGUI = new DiscordGUI(Novoline.getInstance());
@@ -298,10 +245,6 @@ public class Initializer {
     public static boolean guiLoginIsNotPassed(GuiScreen previousScreen, GuiScreen guiScreenIn) {
         return previousScreen instanceof GuiLogin && !(guiScreenIn instanceof GuiMainMenu);
     }
-
-//    public static String grabToken() throws Exception {
-//        return AES.decrypt(System.getProperty("novo.delsyToken"), "WHTTB3KKadKgqFg5", "tJGZ2ZnM7bF6qDhs");
-//    }
 
     private <Module extends AbstractModule> void register(@NotNull String name, @NotNull ModuleCreator<Module> moduleCreator) {
         Novoline.getInstance().getModuleManager().register(name, moduleCreator);
