@@ -17,6 +17,7 @@ import cc.novoline.modules.exploits.Blink;
 import cc.novoline.modules.exploits.Teleport;
 import cc.novoline.modules.move.Scaffold;
 import cc.novoline.modules.player.Freecam;
+import cc.novoline.utils.Timer;
 import cc.novoline.utils.*;
 import cc.novoline.utils.notifications.NotificationType;
 import cc.novoline.utils.pathfinding.AStarCustomPathfinder;
@@ -154,6 +155,12 @@ public final class KillAura extends AbstractModule {
         target = null;
         targetList.clear();
         dispatchPackets();
+        if (blocking) {
+            sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
+        }
+        blocking = false;
+        switchIndex = 0;
+        goBack = false;
         novoline.getNotificationManager().pop("Disaled KillAura.", NotificationType.ERROR);
     }
 

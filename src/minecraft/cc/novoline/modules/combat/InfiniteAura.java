@@ -16,6 +16,7 @@ import cc.novoline.modules.exploits.Blink;
 import cc.novoline.modules.exploits.Teleport;
 import cc.novoline.modules.move.Scaffold;
 import cc.novoline.modules.player.Freecam;
+import cc.novoline.utils.Timer;
 import cc.novoline.utils.*;
 import cc.novoline.utils.notifications.NotificationType;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;

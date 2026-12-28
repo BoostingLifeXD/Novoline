@@ -83,6 +83,27 @@ public final class AimAssist extends AbstractModule {
         put(new Setting("CLICKAIM", "Click Aim", SettingType.CHECKBOX, this, this.clickAim));
     }
 
+    @Override
+    public void onEnable() {
+        resetTargetState();
+    }
+
+    @Override
+    public void onDisable() {
+        resetTargetState();
+    }
+
+    private void resetTargetState() {
+        target = null;
+        targets = new ObjectArrayList<>(0);
+        index = 0;
+
+        if (mc.player != null) {
+            yaw = mc.player.rotationYaw;
+            pitch = mc.player.rotationPitch;
+        }
+    }
+
 
     private List<Entity> loadTargets() {
         return this.mc.world.getLoadedEntityList().stream()

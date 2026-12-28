@@ -81,6 +81,7 @@ public final class Velocity extends AbstractModule {
     }
     @EventTarget
     public void onKeepY(MotionUpdateEvent event){
+        if (event.getState() != MotionUpdateEvent.State.PRE) return;
         if (mc.player != null && velocity_mode.get().equals("Karhu") && KarhuKeepY.get()){
             mc.player.posY -= mc.player.posY - mc.player.lastTickPosY;
             mc.player.lastTickPosY -= mc.player.posY - mc.player.lastTickPosY;
