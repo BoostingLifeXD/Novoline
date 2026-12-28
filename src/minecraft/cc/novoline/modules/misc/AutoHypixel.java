@@ -358,21 +358,6 @@ public class AutoHypixel extends AbstractModule {
         }
     }
 
-    private int getAndurilInHotbar() {
-        int slot = -1;
-
-        for (int i = 0; i < 9; ++i) {
-            if (mc.player.inventory.getStackInSlot(i) != null && mc.player.inventory.getStackInSlot(i).stackSize != 0) {
-                ItemStack itemStack = mc.player.inventory.getStackInSlot(i);
-                if (itemStack.getDisplayName().equalsIgnoreCase("\u00a7aAnd\u00faril") && itemStack != null && itemStack.stackSize != 0) {
-                    slot = i;
-                }
-            }
-        }
-
-        return slot;
-    }
-
     @Override
     public void onDisable() {
         if (!entities.isEmpty()) {
