@@ -2,6 +2,14 @@ import java.util.Arrays;
 import net.minecraft.client.main.Main;
 
 public final class Start {
+	private static final String ASSET_INDEX = "1.8";
+	private static final String[] DEFAULT_ARGUMENTS = {
+		"--version", "mcp",
+		"--accessToken", "0",
+		"--assetsDir", "assets",
+		"--assetIndex", ASSET_INDEX,
+		"--userProperties", "{}"
+	};
 
 	public static <T> T[] concat(T[] first, T[] second) {
 		T[] result = Arrays.copyOf(first, first.length + second.length);
@@ -10,6 +18,6 @@ public final class Start {
 	}
 
 	public static void main(String[] args) {
-		Main.main(concat(new String[] { "--version", "mcp", "--accessToken", "0", "--assetsDir", "assets", "--assetIndex", "1.8", "--userProperties", "{}" }, args));
+		Main.main(concat(DEFAULT_ARGUMENTS, args == null ? new String[0] : args));
 	}
 }
