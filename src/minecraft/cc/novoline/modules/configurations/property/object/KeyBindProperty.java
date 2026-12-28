@@ -2,6 +2,7 @@ package cc.novoline.modules.configurations.property.object;
 
 import cc.novoline.modules.binds.*;
 import cc.novoline.modules.configurations.property.AbstractProperty;
+import cc.novoline.modules.configurations.property.exception.UnacceptableValueException;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.jetbrains.annotations.Contract;
@@ -16,6 +17,14 @@ public final class KeyBindProperty extends AbstractProperty<ModuleKeybind> {
 	@Contract(pure = true)
 	public KeyBindProperty(@Nullable ModuleKeybind value) {
 		super(value);
+	}
+
+	@Override
+	protected Object coerce(@Nullable Object value) {
+		if (value != null && !(value instanceof ModuleKeybind)) {
+			throw new UnacceptableValueException("Expected a module key binding", this);
+		}
+		return value;
 	}
 
 	public boolean isHeld() {

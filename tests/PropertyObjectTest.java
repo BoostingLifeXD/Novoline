@@ -2,6 +2,7 @@ package cc.novoline.modules.configurations.property.object;
 
 import cc.novoline.modules.binds.KeyboardKeybind;
 import cc.novoline.modules.binds.MouseKeybind;
+import cc.novoline.modules.configurations.property.Property;
 import cc.novoline.modules.configurations.property.exception.NumberLimitsException;
 import cc.novoline.modules.configurations.property.exception.UnacceptableValueException;
 import java.util.Arrays;
@@ -26,6 +27,10 @@ public final class PropertyObjectTest {
         if (!flag.get()) throw new AssertionError("Expected null to default to false");
         flag.set(null);
         if (flag.get()) throw new AssertionError("Null update did not reset flag");
+        loadSavedValue(flag, 1);
+        if (!flag.get()) throw new AssertionError("Numeric flag was not converted");
+        loadSavedValue(flag, "false");
+        if (flag.get()) throw new AssertionError("String flag was not converted");
 
         BooleanProperty yes = BooleanProperty.alwaysTrue();
         BooleanProperty no = BooleanProperty.alwaysFalse();
@@ -78,6 +83,9 @@ public final class PropertyObjectTest {
         IntProperty i = IntProperty.of(null).minimum(2);
         expect(IllegalArgumentException.class, () -> i.maximum(1));
         i.maximum(2).set(2);
+        i.maximum(null);
+        expect(IllegalArgumentException.class, () -> i.minimum(3));
+        if (i.getMinimum() != 2 || i.getMaximum() != null) throw new AssertionError("Changed integer limits");
 
         LongProperty l = LongProperty.of(null).maximum(Long.MAX_VALUE - 1);
         expect(IllegalArgumentException.class, () -> l.minimum(Long.MAX_VALUE));
@@ -92,6 +100,9 @@ public final class PropertyObjectTest {
         expect(IllegalArgumentException.class, () -> d.minimum(Double.NEGATIVE_INFINITY));
         expect(IllegalArgumentException.class, () -> d.maximum(Double.NaN));
         d.set(2D);
+        d.maximum(null).set(Double.MAX_VALUE);
+        expect(NumberLimitsException.class, () -> d.add(Double.MAX_VALUE));
+        if (d.get() != Double.MAX_VALUE) throw new AssertionError("Double overflow");
     }
 
     private static void checkColors() {
@@ -130,8 +141,19 @@ public final class PropertyObjectTest {
             key.set(KeyboardKeybind.of(code));
             if (key.isHeld()) throw new AssertionError("Unexpected keyboard input");
         }
-        key.set(MouseKeybind.of(3));
+        MouseKeybind mouse = MouseKeybind.of(3);
+        loadSavedValue(key, mouse);
         if (key.isHeld()) throw new AssertionError("Unexpected mouse input");
+        expect(UnacceptableValueException.class, () -> loadSavedValue(key, "invalid"));
+        if (key.get() != mouse) throw new AssertionError("Invalid config replaced the binding");
+        loadSavedValue(key, null);
+        if (key.get() != null || key.isHeld()) throw new AssertionError("Binding did not clear");
+    }
+
+    // The property mapper applies deserialized values through this erased interface.
+    @SuppressWarnings("unchecked")
+    private static void loadSavedValue(Property<?> property, Object value) {
+        ((Property<Object>) property).setFromConfig(value);
     }
 
     private static void expect(Class<? extends RuntimeException> type, Runnable action) {
