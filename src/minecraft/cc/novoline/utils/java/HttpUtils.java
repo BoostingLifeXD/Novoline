@@ -62,7 +62,6 @@ public final class HttpUtils {
 		connection.setRequestMethod("GET");
 		connection.setDoOutput(true);
 
-		// Novoline.getLogger().info("Opening a connection to " + url);
 		return connection;
 	}
 

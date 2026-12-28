@@ -17,7 +17,6 @@ public class ServerUtils {
     private static Novoline novoline = Novoline.getInstance();
     private static Minecraft mc = Minecraft.getInstance();
     private static ClickGUI clickGUI = novoline.getModuleManager().getModule(ClickGUI.class);
-    private static boolean hypixel;
     private static boolean fakeHypixel;
 
     public static boolean serverIs(Servers server) {
@@ -33,16 +32,12 @@ public class ServerUtils {
     }
 
     public static void checkHypixel(ServerData serverData) {
-        if (serverData.serverIP.toLowerCase().contains("hypixel.net") && !hostModified("hypixel") && !fakeHypixel) {
-            hypixel = true;
-        } else {
-            hypixel = false;
+        if (!serverData.serverIP.toLowerCase().contains("hypixel.net") || hostModified("hypixel") || fakeHypixel) {
             clickGUI.setCurrentServer(Servers.NONE);
         }
     }
 
     public static boolean isHypixel() {
-        //removed shit packetlog check
         return true;
     }
 

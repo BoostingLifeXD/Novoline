@@ -16,7 +16,6 @@ public class GLSLSandboxShader {
     public GLSLSandboxShader(String fragmentShaderLocation) throws IOException {
         int program = glCreateProgram();
 
-        //glAttachShader(program, createShader(GLSLSandboxShader.class.getResourceAsStream("/assets/minecraft/shaders/program/passthrough.vsh"), GL_VERTEX_SHADER));
         glAttachShader(program, createShader(GLSLSandboxShader.class.getResourceAsStream(fragmentShaderLocation), GL_FRAGMENT_SHADER));
 
         glLinkProgram(program);

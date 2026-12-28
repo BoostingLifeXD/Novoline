@@ -1,18 +1,13 @@
 package cc.novoline.utils.notifications;
 
 import cc.novoline.Novoline;
-import cc.novoline.modules.visual.HUD;
-import cc.novoline.utils.OpenGLUtil;
 import cc.novoline.utils.fonts.impl.Fonts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.StringUtils;
-import org.lwjgl.opengl.OpenGLException;
 
 import java.awt.*;
-
-import static cc.novoline.utils.fonts.impl.Fonts.SF.SF_18.SF_18;
 
 public final class NotificationRenderer {
 
@@ -23,8 +18,6 @@ public final class NotificationRenderer {
 
     private static final Minecraft mc = Minecraft.getInstance();
     private static final NotificationManager notificationManager = Novoline.getInstance().getNotificationManager();
-
-    private static int displayHeight = 0, displayWidth = 0;
 
     public static void draw(ScaledResolution resolution) {
         if (!notificationManager.getNotifications().isEmpty()) {

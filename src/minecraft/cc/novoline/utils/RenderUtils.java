@@ -36,7 +36,6 @@ import static org.lwjgl.opengl.GL11.*;
 
 public final class RenderUtils {
 
-    public static double healthPercent;
     private static Minecraft mc = Minecraft.getInstance();
     private static double lastP = 0, diffP = 0;
 
@@ -1112,9 +1111,6 @@ public final class RenderUtils {
         mc.fontRendererCrack.drawString(text, i2 + 40 + 50 * space - mc.fontRendererCrack.getStringWidth(text) / 2,
                 i1 + 18f, 0xffffffff, true);
         mc.fontRendererCrack.drawString(e.getName(), i2 + 40, i1 + 4, 0xffffffff, true);
-        //   mc.fontRendererCrack.drawString(String.format("%.1f", (e.getHealth() + e.getAbsorptionAmount()) / 2), i2 + 41, i1 + 27, 0xffffffff, true);
-        //   mc.fontRendererCrack.drawString(" \u2764", i2 + 40 + mc.fontRendererCrack.getStringWidth(String.format("%.1f", (e.getHealth() + e.getAbsorptionAmount()) / 2.0F)), i1 + 27, hudColor, true);
-
 
         GL11.glPopMatrix();
     }

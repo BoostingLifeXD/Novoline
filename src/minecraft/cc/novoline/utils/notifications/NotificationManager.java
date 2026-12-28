@@ -2,7 +2,6 @@ package cc.novoline.utils.notifications;
 
 import cc.novoline.Novoline;
 import cc.novoline.modules.visual.HUD;
-import cc.novoline.utils.fonts.impl.Fonts;
 
 import java.awt.*;
 import java.util.List;
@@ -10,8 +9,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import org.jetbrains.annotations.NotNull;

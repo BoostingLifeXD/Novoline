@@ -61,8 +61,6 @@ public final class PathfinderAI {
         return points.stream().distinct().collect(Collectors.toCollection(ObjectArrayList::new));
     }
 
-    private static int lastPosX, lastPosZ;
-
     public static List<Point> getPathFromPosToPos(BlockPos pos, BlockPos pos2) {
         List<Point> points = new ObjectArrayList<>();
         double interval = 10D;
