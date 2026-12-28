@@ -2,21 +2,18 @@ package cc.novoline.modules.player;
 
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.TickUpdateEvent;
-import cc.novoline.gui.screen.setting.Manager;
-import cc.novoline.gui.screen.setting.Setting;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.utils.notifications.NotificationType;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
+import net.minecraft.network.play.client.C00PacketKeepAlive;
+import net.minecraft.network.play.client.C02PacketUseEntity;
 import net.minecraft.network.play.client.C07PacketPlayerDigging;
 import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.network.Packet;
-import net.minecraft.network.play.client.*;
 
-import static cc.novoline.gui.screen.setting.SettingType.SLIDER;
 import static cc.novoline.modules.EnumModuleType.PLAYER;
 
 public final class AntiBan extends AbstractModule {

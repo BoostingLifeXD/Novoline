@@ -76,20 +76,6 @@ public class ClickTeleport extends AbstractModule {
         }
     }
 
-/*    public void tpToPos(double xNew, double yNew, double zNew) {
-        double distance = mc.player.getDistance(xNew, yNew, zNew);
-
-        for (double dist = 0.0D; dist < distance; dist += 1.0D) {
-            double xPos = mc.player.posX + (xNew - mc.player.getHorizontalFacing().getFrontOffsetX() - mc.player.posX) * dist / distance;
-            double yPos = mc.player.posY + (yNew - mc.player.posY) * dist / distance;
-            double zPos = mc.player.posZ + (zNew - mc.player.getHorizontalFacing().getFrontOffsetZ() - mc.player.posZ) * dist / distance;
-            setPos(xPos, yPos, zPos);
-        }
-
-        checkModule(Flight.class);
-        setPos(xNew, yNew, zNew);
-    }*/
-
     public MovingObjectPosition rayTrace() {
         if (mc.player == null || mc.world == null) {
             return null;
@@ -108,13 +94,4 @@ public class ClickTeleport extends AbstractModule {
         return new Vec3(f1 * f2, f3, f * f2);
     }
 
-/*    public void setPos(double x, double y, double z) {
-        if (mc.isSingleplayer() || ServerUtils.isHypixel()) {
-            sendPacket(new C04PacketPlayerPosition(x, y, z, true));
-        } else {
-            sendPacket(new C04PacketPlayerPosition(x, y, z, false));
-        }
-
-        //    mc.player.setPositionAndUpdate(x, y, z);
-    }*/
 }

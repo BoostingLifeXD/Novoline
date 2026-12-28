@@ -104,15 +104,10 @@ public final class BedBreaker extends AbstractModule {
     private int breakStage;
     private int tickCounter;
     private float breakProgress;
-    private boolean isBed;
     private int savedSlot = -1;
     private boolean readyToBreak;
-    private boolean breaking;
     private boolean waitingForStart;
     private long lastBreakTime;
-
-    /* lag-back suppression while breaking */
-    private long velocityDelayUntil;
 
     public BedBreaker(@NonNull ModuleManager novoline) {
         super(novoline, "BedBreaker", EnumModuleType.PLAYER, "Breaks bed around you");
@@ -161,9 +156,7 @@ public final class BedBreaker extends AbstractModule {
         breakStage = 0;
         tickCounter = 0;
         breakProgress = 0F;
-        isBed = false;
         readyToBreak = false;
-        breaking = false;
     }
 
     /* ------------------------------------------------------------------ */
@@ -207,7 +200,6 @@ public final class BedBreaker extends AbstractModule {
                 if (mode.get().equals("Swap")) {
                     readyToBreak = false;
                 }
-                breaking = true;
                 tickCounter++;
                 breakProgress += getBreakDelta(mc.world.getBlockState(targetBed), targetBed, slot, mc.player.onGround);
 
@@ -228,7 +220,6 @@ public final class BedBreaker extends AbstractModule {
                         }
                     }
 
-                    breaking = false;
                     sendPacketNoEvent(new C07PacketPlayerDigging(
                             C07PacketPlayerDigging.Action.STOP_DESTROY_BLOCK, targetBed, getHitFacing(targetBed)));
                     doSwing();
@@ -261,7 +252,6 @@ public final class BedBreaker extends AbstractModule {
             breakStage = 0;
             tickCounter = 0;
             breakProgress = 0F;
-            isBed = targetBed != null && mc.world.getBlockState(targetBed).getBlock() instanceof BlockBed;
             restoreSlot();
             if (targetBed != null) {
                 readyToBreak = true;
@@ -353,7 +343,6 @@ public final class BedBreaker extends AbstractModule {
         savedSlot = -1;
         bedWhitelist.clear();
         waitingForStart = false;
-        velocityDelayUntil = 0L;
     }
 
     /* ------------------------------------------------------------------ */
