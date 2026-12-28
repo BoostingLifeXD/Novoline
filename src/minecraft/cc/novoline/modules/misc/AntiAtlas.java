@@ -8,6 +8,7 @@ import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.utils.Timer;
+import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.network.play.client.C01PacketChatMessage;
 import net.minecraft.network.play.server.S02PacketChat;
@@ -28,7 +29,16 @@ public class AntiAtlas extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
-        for (NetworkPlayerInfo playerInfo : mc.getNetHandler().getPlayerInfoMap()) {
+        if (mc.player == null) {
+            return;
+        }
+
+        NetHandlerPlayClient netHandler = mc.getNetHandler();
+        if (netHandler == null) {
+            return;
+        }
+
+        for (NetworkPlayerInfo playerInfo : netHandler.getPlayerInfoMap()) {
             UUID uuid = playerInfo.getGameProfile().getId();
             String name = playerInfo.getGameProfile().getName();
 

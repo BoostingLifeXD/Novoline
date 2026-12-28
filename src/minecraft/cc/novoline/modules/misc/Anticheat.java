@@ -8,6 +8,7 @@ import cc.novoline.gui.screen.setting.Setting;
 import cc.novoline.gui.screen.setting.SettingType;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.ModuleManager;
+import cc.novoline.modules.PlayerManager;
 import cc.novoline.modules.anticheat.AnticheatUtils;
 import cc.novoline.modules.anticheat.PlayerData;
 import cc.novoline.modules.configurations.annotation.Property;
@@ -217,6 +218,10 @@ public final class Anticheat extends AbstractModule {
     /* ------------------------------------------------------------------ */
 
     private void alert(EntityPlayer player, String checkName) {
+        if (player == null || mc.player == null) {
+            return;
+        }
+
         if (ignoreTeammates.get() && mc.player.isOnSameTeam(player)) {
             return;
         }
@@ -233,6 +238,9 @@ public final class Anticheat extends AbstractModule {
         }
 
         flaggedNames.add(player.getName());
+        if (enemyAdd.get() && !novoline.getPlayerManager().hasType(player.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
+            novoline.getPlayerManager().setType(player.getName(), PlayerManager.EnumPlayerType.TARGET);
+        }
         alerts.add(0, new Alert(player.getName(), checkName, now));
 
         while (alerts.size() > 64) {
@@ -250,7 +258,7 @@ public final class Anticheat extends AbstractModule {
             mc.player.addChatMessage(message);
         }
 
-        if (shouldPing.get() && AnticheatUtils.timeBetween(lastAlert, now) >= 1500L) {
+        if (shouldPing.get() && mc.player != null && AnticheatUtils.timeBetween(lastAlert, now) >= 1500L) {
             mc.player.playSound("note.pling", 1.0F, 1.0F);
             lastAlert = now;
         }
