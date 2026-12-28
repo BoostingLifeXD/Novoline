@@ -28,8 +28,8 @@ public final class OutlineUtils {
         GL11.glLineWidth(3f);
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glEnable(GL11.GL_STENCIL_TEST);
-        GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
         GL11.glClearStencil(0xF);
+        GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
         GL11.glStencilFunc(GL11.GL_NEVER, 1, 0xF);
         GL11.glStencilOp(GL11.GL_REPLACE, GL11.GL_REPLACE, GL11.GL_REPLACE);
         GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_LINE);
@@ -80,22 +80,64 @@ public final class OutlineUtils {
     public static void checkSetupFBO() {
         final Framebuffer framebuffer = Minecraft.getInstance().getFramebuffer();
 
-        if (framebuffer != null && framebuffer.depthBuffer > -1) {
+        if (framebuffer != null && framebuffer.depthBuffer > -1 && !hasStencilAttachment(framebuffer)) {
             setupFBO(framebuffer);
-
-            framebuffer.depthBuffer = -1;
         }
     }
 
     public static void setupFBO(@NonNull Framebuffer fbo) {
-        EXTFramebufferObject.glDeleteRenderbuffersEXT(fbo.depthBuffer);
+        if (!OpenGlHelper.isFramebufferEnabled() || fbo.framebufferObject < 0) {
+            return;
+        }
 
-        final int stencilDepthBufferId = EXTFramebufferObject.glGenRenderbuffersEXT();
+        final int previousFramebuffer = GL11.glGetInteger(EXTFramebufferObject.GL_FRAMEBUFFER_BINDING_EXT);
+        final int previousRenderbuffer = GL11.glGetInteger(EXTFramebufferObject.GL_RENDERBUFFER_BINDING_EXT);
+        final int previousRenderbufferToRestore = previousRenderbuffer == fbo.depthBuffer ? 0 : previousRenderbuffer;
+        int stencilDepthBufferId = -1;
 
-        EXTFramebufferObject.glBindRenderbufferEXT(EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
-        EXTFramebufferObject.glRenderbufferStorageEXT(EXTFramebufferObject.GL_RENDERBUFFER_EXT, EXTPackedDepthStencil.GL_DEPTH_STENCIL_EXT, Minecraft.getInstance().displayWidth, Minecraft.getInstance().displayHeight);
-        EXTFramebufferObject.glFramebufferRenderbufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, EXTFramebufferObject.GL_STENCIL_ATTACHMENT_EXT, EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
-        EXTFramebufferObject.glFramebufferRenderbufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, EXTFramebufferObject.GL_DEPTH_ATTACHMENT_EXT, EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
+        try {
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo.framebufferObject);
+            if (fbo.depthBuffer > -1) {
+                EXTFramebufferObject.glDeleteRenderbuffersEXT(fbo.depthBuffer);
+                fbo.depthBuffer = -1;
+            }
+
+            stencilDepthBufferId = EXTFramebufferObject.glGenRenderbuffersEXT();
+            EXTFramebufferObject.glBindRenderbufferEXT(EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
+            EXTFramebufferObject.glRenderbufferStorageEXT(EXTFramebufferObject.GL_RENDERBUFFER_EXT,
+                    EXTPackedDepthStencil.GL_DEPTH_STENCIL_EXT, fbo.framebufferTextureWidth, fbo.framebufferTextureHeight);
+            EXTFramebufferObject.glFramebufferRenderbufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT,
+                    EXTFramebufferObject.GL_STENCIL_ATTACHMENT_EXT, EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
+            EXTFramebufferObject.glFramebufferRenderbufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT,
+                    EXTFramebufferObject.GL_DEPTH_ATTACHMENT_EXT, EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
+
+            fbo.depthBuffer = stencilDepthBufferId;
+            stencilDepthBufferId = -1;
+        } finally {
+            if (stencilDepthBufferId > -1) {
+                EXTFramebufferObject.glDeleteRenderbuffersEXT(stencilDepthBufferId);
+            }
+            OpenGlHelper.glBindRenderbuffer(OpenGlHelper.GL_RENDERBUFFER, previousRenderbufferToRestore);
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previousFramebuffer);
+        }
+    }
+
+    private static boolean hasStencilAttachment(Framebuffer fbo) {
+        if (!OpenGlHelper.isFramebufferEnabled() || fbo.framebufferObject < 0) {
+            return false;
+        }
+
+        final int previousFramebuffer = GL11.glGetInteger(EXTFramebufferObject.GL_FRAMEBUFFER_BINDING_EXT);
+        try {
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, fbo.framebufferObject);
+            final int attachedRenderbuffer = EXTFramebufferObject.glGetFramebufferAttachmentParameterEXT(
+                    EXTFramebufferObject.GL_FRAMEBUFFER_EXT,
+                    EXTFramebufferObject.GL_STENCIL_ATTACHMENT_EXT,
+                    EXTFramebufferObject.GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME_EXT);
+            return attachedRenderbuffer == fbo.depthBuffer;
+        } finally {
+            OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, previousFramebuffer);
+        }
     }
 
 }
