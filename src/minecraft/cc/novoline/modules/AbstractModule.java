@@ -358,11 +358,8 @@ public abstract class AbstractModule {
     }
 
     public void print(Object... debug) {
-        //debug mode for uids < 5
-//        if (Integer.parseInt(Protection.serviceUid) < 5) {
-            String message = Arrays.toString(debug);
-            mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(message));
-//        }
+        String message = Arrays.toString(debug);
+        mc.ingameGUI.getChatGUI().printChatMessage(new ChatComponentText(message));
     }
 
     public synchronized boolean toggle() {
