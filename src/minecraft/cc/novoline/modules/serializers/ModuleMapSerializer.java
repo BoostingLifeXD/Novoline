@@ -51,7 +51,6 @@ public final class ModuleMapSerializer implements TypeSerializer<ModuleArrayMap>
             final String moduleName = entry.getKey();
             final ModuleHolder<?> moduleHolder = entry.getValue();
 
-            // todo Выделенное значение в селект боксе не сохраняется
             if (moduleHolder != null) {
                 final TypeToken<AbstractModule> typeToken = (TypeToken<AbstractModule>) entry.getValue().getTypeToken();
                 final AbstractModule module = entry.getValue().getModule();

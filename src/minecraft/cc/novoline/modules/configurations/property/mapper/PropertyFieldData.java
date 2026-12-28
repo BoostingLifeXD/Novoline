@@ -4,7 +4,6 @@ import cc.novoline.modules.configurations.property.Property;
 import cc.novoline.modules.configurations.property.object.*;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import ninja.leaping.configurate.ConfigurationNode;
-import ninja.leaping.configurate.ValueType;
 import ninja.leaping.configurate.objectmapping.ObjectMapper;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import ninja.leaping.configurate.objectmapping.serialize.TypeSerializer;
@@ -12,7 +11,6 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.lang.reflect.Field;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -29,23 +27,13 @@ public final class PropertyFieldData extends ObjectMapper.SampleFieldData {
     protected void deserializeAndSet(Object container, ConfigurationNode node,
                                      TypeSerializer<?> serial) throws ObjectMappingException {
         try {
-            if (node.getValueType() == ValueType.LIST) {
-                final Property<?> propertyFromContainer = getPropertyFromContainer(this.field, container);
-                final List<?> value = (List<?>) node.getValue();
-                final ObjectArrayList<?> newValue = value != null ?
-                        new ObjectArrayList<>(value) :
-                        new ObjectArrayList<>();
+            final Object newVal = node.isVirtual() ? null : serial.deserialize(this.fieldType, node);
 
-                updatePropertyValue(propertyFromContainer, newValue);
+            if (newVal == null) {
+                final Object existingVal = this.field.get(container);
+                if (existingVal != null) serializeTo(container, node);
             } else {
-                final Object newVal = node.isVirtual() ? null : serial.deserialize(this.fieldType, node);
-
-                if (newVal == null) {
-                    final Object existingVal = this.field.get(container);
-                    if (existingVal != null) serializeTo(container, node);
-                } else {
-                    set(container, this.field, newVal);
-                }
+                set(container, this.field, newVal);
             }
         } catch (IllegalAccessException e) {
             throw new ObjectMappingException("Unable to deserialize field " + this.field.getName(), e);
