@@ -1,6 +1,5 @@
 package cc.novoline.gui.screen.alt.repository;
 
-import cc.novoline.Initializer;
 import cc.novoline.Novoline;
 import cc.novoline.gui.button.RoundedButton;
 import cc.novoline.gui.group.GuiGroupPlayerBox;
@@ -29,7 +28,6 @@ import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.MathHelper;
-import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.Session;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
@@ -52,8 +50,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.DecimalFormat;
-import java.text.SimpleDateFormat;
-import java.util.List;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ForkJoinPool;
@@ -346,8 +342,6 @@ public class AltRepositoryGUI extends GuiScreen {
     }
 
     private static final DecimalFormat DECIMAL_FORMAT = new DecimalFormat("0.##");
-    private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("MM/dd/yyyy HH:mm");
-
     static {
         DECIMAL_FORMAT.setGroupingSize(3);
     }
@@ -386,10 +380,6 @@ public class AltRepositoryGUI extends GuiScreen {
                 .addLine(alt -> "Hypixel Level: " + DECIMAL_FORMAT.format(alt.getNetworkLevel()));
         this.groupPlayerBox.addLine(alt -> "Hypixel Rank: " + alt.getRank());
 
-        //region debug
-		/*this.groupPlayerBox.addLine(alt -> "Alts: " + this.alts.size());
-		this.groupPlayerBox.addLine(alt -> "Scrolled: " + this.scrolled);*/
-        //endregion
         //region Scrolling logic
         this.sliderHeight = -VERTICAL_MARGIN + this.height + -DOWN_MARGIN;
         final int oldVisibleAltsCount = this.visibleAltsCount;
@@ -481,12 +471,6 @@ public class AltRepositoryGUI extends GuiScreen {
                 if (selectedAlt != null) selectedAlt.drawEntity(mouseX, mouseY);
             }
 
-			/*// для дебага слайдера
-			if(this.dragging) {
-				final int normalizedMouseY = MathHelper.clamp_int(mouseY - VERTICAL_MARGIN, 0, (int) sliderHeight);
-				drawFilledCircle(7.5F, (float) (normalizedMouseY + VERTICAL_MARGIN), 3F, 0xFFFF0000);
-			}*/
-
             super.drawScreen(mouseX, mouseY, partialTicks);
         } catch (Throwable t) {
             this.logger.warn("scrolled: " + this.scrolled, t);
@@ -511,7 +495,6 @@ public class AltRepositoryGUI extends GuiScreen {
 
     private void setScrolled(int value) {
         this.scrolled = MathHelper.clamp_int(value, 0, Math.max(0, this.alts.size() - this.visibleAltsCount));
-        // System.out.println("setting value " + scrolled + " (" + value + ")");
     }
 
     private void updateVisibleAlts() {
@@ -574,10 +557,6 @@ public class AltRepositoryGUI extends GuiScreen {
     public Alt getSelectedAlt() {
         return this.alts.stream().filter(Alt::isSelected).findAny().orElse(null);
     }
-
-	/*private Alt getLoggedAlt() {
-		return this.alts.stream().filter(Alt::isLoginSuccessful).findAny().orElse(null);
-	}*/
 
     @Override
     public void onGuiClosed() {

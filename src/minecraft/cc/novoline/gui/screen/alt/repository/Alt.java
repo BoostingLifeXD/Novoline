@@ -28,9 +28,7 @@ import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import static com.mojang.authlib.minecraft.MinecraftProfileTexture.Type.SKIN;
 
 import java.awt.*;
-import java.io.IOException;
 import java.util.Objects;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 
@@ -56,9 +54,6 @@ import org.lwjgl.opengl.GL11;
  * @author xDelsy
  */
 public class Alt {
-
-    private static final GameProfile FAKE_GAME_PROFILE = new GameProfile(new UUID(0, 0), "Ловушка джокера");
-    static final FakeEntityPlayer FAKE_ENTITY_PLAYER = new FakeEntityPlayer(FAKE_GAME_PROFILE, null);
 
     /* fields */
     private final AltRepositoryGUI repository;
@@ -116,13 +111,8 @@ public class Alt {
 
         //endregion
         //region Rendering skull with name
-        // if(this.player != null) { /* rendering skull */
         drawSkull(player, y);
         SFBOLD_20.drawString((invalid ? EnumChatFormatting.STRIKETHROUGH : "") + player.getName(), 53, y + 3, TEXT_SELECTED_COLOR);
-		/*} else {
-			drawSkull(FAKE_ENTITY_PLAYER, y);
-			Fonts.SFBOLD_20.drawString("<Unknown Name>", 53, y + 3, TEXT_SELECTED_COLOR);
-		}*/
         //endregion
         //region Rendering player-related info
         SFBOLD_12.drawString("Email: " + credential.getLogin(), 53, y + AltRepositoryGUI.HORIZONTAL_MARGIN,
@@ -135,9 +125,7 @@ public class Alt {
             SFBOLD_12.drawString("Password:", 53, y + 24, TEXT_SELECTED_COLOR);
             SFBOLD_12.drawString(new String(new char[password.length()]).replace('\0', '*'),
                     SFTHIN_12.stringWidth("Password:") + 57, y + 25, TEXT_SELECTED_COLOR);
-        } /*else if(hypixelProfile != null) {
-			FBOLD.kiona12.drawString("Level: " + hypixelProfile.getLevel(), 53, y + 24, TEXT_SELECTED_COLOR);
-		}*/
+        }
         //endregion
         //region Выделение залогиненного аккаунта
         if (repository.getCurrentAlt() == this) {
@@ -483,7 +471,6 @@ public class Alt {
 
     private static final int DEFAULT_COLOR = new Color(0, 0, 0,75).getRGB();
     private static final int SELECTED_COLOR = new Color(0, 0, 0,100).getRGB();
-    private static final int TEXT_DEFAULT_COLOR = 0xFF868386;
     private static final int TEXT_SELECTED_COLOR = new Color(198, 198, 198).getRGB();
     private static final int SUCCESS_LOGIN_COLOR = 0x6E8D3D;
     private static final int FAILED_LOGIN_COLOR = 0x9E3939;

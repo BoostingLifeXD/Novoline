@@ -174,24 +174,6 @@ public final class GuiAddAlt extends GuiScreen {
 
                     consumer.accept(this,
                             new AlteningAltCredential(account.getToken(), account.getUsername(), account.getInfo()));
-
-					/*getGroupAltInfo().updateStatus(GREEN + "Logging in...");
-
-					new AltLoginThread(new AltCredential(account.getToken(), "1"), new SessionUpdatingAltLoginListener() {
-
-						@Override
-						public void onLoginSuccess(AltType altType, Session session) {
-							super.onLoginSuccess(altType, session);
-
-							final String hypixelRank = account.getInfo().getHypixelRank();
-							GuiAddAlt.this.getGroupAltInfo().updateStatus(GREEN + session.getUsername() + " - " + account.getInfo().getHypixelLevel() + " Lvl" + (hypixelRank != null ? " | " + hypixelRank : ""));
-						}
-
-						@Override
-						public void onLoginFailed() {
-							GuiAddAlt.this.getGroupAltInfo().updateStatus(RED + "Invalid credentials!");
-						}
-					}).run();*/
                 });
 
                 break;
