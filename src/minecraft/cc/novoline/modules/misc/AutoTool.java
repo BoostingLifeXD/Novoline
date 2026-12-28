@@ -11,6 +11,7 @@ import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
+import net.minecraft.util.BlockPos;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.input.Keyboard;
 
@@ -31,22 +32,32 @@ public final class AutoTool extends AbstractModule {
     /* methods */
     @EventTarget
     public void onPre(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            if (mc.playerController.isBreakingBlock()) {
-                tick++;
+        if (event.getState() != MotionUpdateEvent.State.PRE) {
+            return;
+        }
 
-                if (tick == 1) {
-                    oldSlot = mc.player.inventory.currentItem;
-                }
+        if (mc.player == null || mc.world == null || mc.playerController == null) {
+            tick = 0;
+            return;
+        }
 
-                mc.player.updateTool(mc.objectMouseOver.getBlockPos());
-            } else if (tick > 0) {
-                if (switch_back.get()) {
-                    mc.player.inventory.currentItem = oldSlot;
-                }
+        if (mc.playerController.isBreakingBlock()) {
+            tick++;
 
-                tick = 0;
+            if (tick == 1) {
+                oldSlot = mc.player.inventory.currentItem;
             }
+
+            BlockPos blockPos = mc.objectMouseOver == null ? null : mc.objectMouseOver.getBlockPos();
+            if (blockPos != null) {
+                mc.player.updateTool(blockPos);
+            }
+        } else if (tick > 0) {
+            if (switch_back.get()) {
+                mc.player.inventory.currentItem = oldSlot;
+            }
+
+            tick = 0;
         }
     }
 }

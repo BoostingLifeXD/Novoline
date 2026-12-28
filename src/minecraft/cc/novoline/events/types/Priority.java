@@ -11,6 +11,9 @@ package cc.novoline.events.types;
  */
 public final class Priority {
 
+    private Priority() {
+    }
+
     /**
      * Highest priority, called first.
      */

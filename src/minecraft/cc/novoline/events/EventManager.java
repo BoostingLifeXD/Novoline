@@ -6,6 +6,8 @@ import cc.novoline.events.types.Priority;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -24,6 +26,26 @@ public final class EventManager {
     private static final Map<Class<? extends Event>, List<MethodData>> REGISTRY_MAP = new HashMap<>();
 
     /**
+     * Serializes registry updates and map reads. The listener lists are replaced
+     * rather than modified after publication so an in-progress dispatch keeps its
+     * original listener snapshot.
+     */
+    private static final Object REGISTRY_LOCK = new Object();
+
+    /**
+     * Reflection does not define a method order. Sorting methods before registration
+     * makes same-priority handlers within one listener deterministic.
+     */
+    private static final Comparator<Method> METHOD_ORDER = new Comparator<Method>() {
+
+        @Override
+        public int compare(Method left, Method right) {
+            return left.toGenericString().compareTo(right.toGenericString());
+        }
+
+    };
+
+    /**
      * All methods in this class are static so there would be no reason to create an object of the EventManager class.
      */
     private EventManager() {
@@ -35,7 +57,7 @@ public final class EventManager {
      * @param object Object that you want to register.
      */
     public static void register(Object object) {
-        for (final Method method : object.getClass().getDeclaredMethods()) {
+        for (final Method method : getDeclaredMethodsInStableOrder(object)) {
             if (isMethodBad(method)) {
                 continue;
             }
@@ -51,7 +73,7 @@ public final class EventManager {
      * @param eventClass class for the marked method we are looking for.
      */
     public static void register(Object object, Class<? extends Event> eventClass) {
-        for (final Method method : object.getClass().getDeclaredMethods()) {
+        for (final Method method : getDeclaredMethodsInStableOrder(object)) {
             if (isMethodBad(method, eventClass)) {
                 continue;
             }
@@ -65,11 +87,21 @@ public final class EventManager {
      * @param object Object of which you want to unregister all Methods.
      */
     public static void unregister(Object object) {
-        for (final List<MethodData> dataList : REGISTRY_MAP.values()) {
-            dataList.removeIf(data -> data.getSource().equals(object));
-        }
+        synchronized (REGISTRY_LOCK) {
+            final Iterator<Map.Entry<Class<? extends Event>, List<MethodData>>> mapIterator = REGISTRY_MAP.entrySet()
+                    .iterator();
 
-        cleanMap(true);
+            while (mapIterator.hasNext()) {
+                final Map.Entry<Class<? extends Event>, List<MethodData>> entry = mapIterator.next();
+                final List<MethodData> remaining = removeSource(entry.getValue(), object);
+
+                if (remaining == null) {
+                    mapIterator.remove();
+                } else if (remaining != entry.getValue()) {
+                    entry.setValue(remaining);
+                }
+            }
+        }
     }
 
     /**
@@ -79,9 +111,18 @@ public final class EventManager {
      * @param eventClass class for the method to remove.
      */
     public static void unregister(Object object, Class<? extends Event> eventClass) {
-        if (REGISTRY_MAP.containsKey(eventClass)) {
-            REGISTRY_MAP.get(eventClass).removeIf(data -> data.getSource().equals(object));
-            cleanMap(true);
+        synchronized (REGISTRY_LOCK) {
+            final List<MethodData> dataList = REGISTRY_MAP.get(eventClass);
+            if (dataList == null) {
+                return;
+            }
+
+            final List<MethodData> remaining = removeSource(dataList, object);
+            if (remaining == null) {
+                REGISTRY_MAP.remove(eventClass);
+            } else if (remaining != dataList) {
+                REGISTRY_MAP.put(eventClass, remaining);
+            }
         }
     }
 
@@ -108,21 +149,18 @@ public final class EventManager {
             data.getTarget().setAccessible(true);
         }
 
-        if (REGISTRY_MAP.containsKey(indexClass)) {
-            if (!REGISTRY_MAP.get(indexClass).contains(data)) {
-                REGISTRY_MAP.get(indexClass).add(data);
-                sortListValue(indexClass);
+        synchronized (REGISTRY_LOCK) {
+            final List<MethodData> registered = REGISTRY_MAP.get(indexClass);
+            if (registered != null && registered.contains(data)) {
+                return;
             }
-        } else {
-            REGISTRY_MAP.put(indexClass, new CopyOnWriteArrayList<MethodData>() {
 
-                //Eclipse was bitching about a serialVersionUID.
-                private static final long serialVersionUID = 666L;
-
-                {
-                    add(data);
-                }
-            });
+            final List<MethodData> updated = new CopyOnWriteArrayList<>();
+            if (registered != null) {
+                updated.addAll(registered);
+            }
+            updated.add(data);
+            REGISTRY_MAP.put(indexClass, sortListValue(updated));
         }
     }
 
@@ -132,14 +170,8 @@ public final class EventManager {
      * @param indexClass They index key in the map of which the entry should be removed.
      */
     public static void removeEntry(Class<? extends Event> indexClass) {
-        final Iterator<Map.Entry<Class<? extends Event>, List<MethodData>>> mapIterator = REGISTRY_MAP.entrySet()
-                .iterator();
-
-        while (mapIterator.hasNext()) {
-            if (mapIterator.next().getKey().equals(indexClass)) {
-                mapIterator.remove();
-                break;
-            }
+        synchronized (REGISTRY_LOCK) {
+            REGISTRY_MAP.remove(indexClass);
         }
     }
 
@@ -150,34 +182,79 @@ public final class EventManager {
      * @param onlyEmptyEntries If true only remove the entries with an empty list, otherwise remove all the entries.
      */
     public static void cleanMap(boolean onlyEmptyEntries) {
-        final Iterator<Map.Entry<Class<? extends Event>, List<MethodData>>> mapIterator = REGISTRY_MAP.entrySet()
-                .iterator();
+        synchronized (REGISTRY_LOCK) {
+            final Iterator<Map.Entry<Class<? extends Event>, List<MethodData>>> mapIterator = REGISTRY_MAP.entrySet()
+                    .iterator();
 
-        while (mapIterator.hasNext()) {
-            if (!onlyEmptyEntries || mapIterator.next().getValue().isEmpty()) {
-                mapIterator.remove();
+            while (mapIterator.hasNext()) {
+                final Map.Entry<Class<? extends Event>, List<MethodData>> entry = mapIterator.next();
+                if (!onlyEmptyEntries || entry.getValue().isEmpty()) {
+                    mapIterator.remove();
+                }
             }
         }
     }
 
     /**
-     * Sorts the List that matches the corresponding Event class based on priority value.
+     * Sorts a listener list based on priority value.
      *
-     * @param indexClass The Event class index in the HashMap of the List to sort.
+     * @param dataList The listener list to sort.
+     * @return A new sorted listener list.
      */
-    private static void sortListValue(Class<? extends Event> indexClass) {
+    private static List<MethodData> sortListValue(List<MethodData> dataList) {
         final List<MethodData> sortedList = new CopyOnWriteArrayList<>();
 
         for (final byte priority : Priority.VALUE_ARRAY) {
-            for (final MethodData data : REGISTRY_MAP.get(indexClass)) {
+            for (final MethodData data : dataList) {
                 if (data.getPriority() == priority) {
                     sortedList.add(data);
                 }
             }
         }
 
-        //Overwriting the existing entry.
-        REGISTRY_MAP.put(indexClass, sortedList);
+        // Keep custom priority values registered instead of silently dropping them.
+        for (final MethodData data : dataList) {
+            if (!isKnownPriority(data.getPriority())) {
+                sortedList.add(data);
+            }
+        }
+
+        return sortedList;
+    }
+
+    private static boolean isKnownPriority(byte priority) {
+        for (final byte knownPriority : Priority.VALUE_ARRAY) {
+            if (knownPriority == priority) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Method[] getDeclaredMethodsInStableOrder(Object object) {
+        final Method[] methods = object.getClass().getDeclaredMethods();
+        Arrays.sort(methods, METHOD_ORDER);
+        return methods;
+    }
+
+    /**
+     * Creates the next listener snapshot for an event class.
+     *
+     * @return null when every listener came from the specified object; otherwise
+     *         the original list when nothing changed or a filtered replacement.
+     */
+    private static List<MethodData> removeSource(List<MethodData> dataList, Object object) {
+        final List<MethodData> remaining = new CopyOnWriteArrayList<>();
+        for (final MethodData data : dataList) {
+            if (data.getSource() != object) {
+                remaining.add(data);
+            }
+        }
+
+        if (remaining.size() == dataList.size()) {
+            return dataList;
+        }
+        return remaining.isEmpty() ? null : remaining;
     }
 
     /**
@@ -189,7 +266,9 @@ public final class EventManager {
      * @see cc.novoline.events.EventTarget
      */
     private static boolean isMethodBad(Method method) {
-        return method.getParameterTypes().length != 1 || !method.isAnnotationPresent(EventTarget.class);
+        return method.getParameterTypes().length != 1
+                || !method.isAnnotationPresent(EventTarget.class)
+                || !Event.class.isAssignableFrom(method.getParameterTypes()[0]);
     }
 
     /**
@@ -219,7 +298,10 @@ public final class EventManager {
      * @return Event in the state after dispatching it.
      */
     public static Event call(final Event event) {
-        final List<MethodData> dataList = REGISTRY_MAP.get(event.getClass());
+        final List<MethodData> dataList;
+        synchronized (REGISTRY_LOCK) {
+            dataList = REGISTRY_MAP.get(event.getClass());
+        }
 
         if (dataList == null) return event;
 
@@ -303,6 +385,24 @@ public final class EventManager {
          */
         public byte getPriority() {
             return this.priority;
+        }
+
+        @Override
+        public boolean equals(Object object) {
+            if (this == object) {
+                return true;
+            }
+            if (!(object instanceof MethodData)) {
+                return false;
+            }
+
+            final MethodData other = (MethodData) object;
+            return this.source == other.source && this.target.equals(other.target);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * System.identityHashCode(this.source) + this.target.hashCode();
         }
 
     }

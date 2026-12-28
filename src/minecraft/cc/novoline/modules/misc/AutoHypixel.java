@@ -95,7 +95,8 @@ public class AutoHypixel extends AbstractModule {
 
     @EventTarget
     public void onPreUpdate(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (event.getState() == MotionUpdateEvent.State.PRE
+                && mc.player != null && mc.world != null && mc.playerController != null) {
             for (Entity playerEntity : entities) {
                 if (!mc.world.getPlayerEntities().contains(playerEntity)) {
                     entities.remove(playerEntity);
@@ -122,23 +123,14 @@ public class AutoHypixel extends AbstractModule {
                 if (auto_tar.get()) {
                     for (EntityPlayer playerEntity : mc.world.getPlayerEntities()) {
                         if (!playerEntity.equals(mc.player)) {
-                            String displayName = playerEntity.getDisplayName().getUnformattedText();
-                            String name = playerEntity.getName();
-
-                            if (displayName.contains("\u00A76\u00A7l")) {
-                                String[] split = displayName.split(" ");
-                                if (split.length > 2) {
-                                    int bounty = Integer.parseInt(
-                                            split[split.length - 1].
-                                                    replace("\u00A76\u00A7l", "").
-                                                    replace("g", ""));
-                                    if (bounty >= min_bounty.get()) {
-                                        if (!entities.contains(playerEntity) && !novoline.getPlayerManager().hasType(playerEntity.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
-                                            entities.add(playerEntity);
-                                            novoline.getNotificationManager().pop("Found a bountied player", playerEntity.getName() + " has " + EnumChatFormatting.GOLD + bounty + "g" + EnumChatFormatting.RESET + " on him!", 7000, NotificationType.INFO);
-                                        }
-                                    }
-                                }
+                            String displayName = playerEntity.getDisplayName().getFormattedText();
+                            int bounty = parseBounty(displayName);
+                            if (bounty >= min_bounty.get()
+                                    && !entities.contains(playerEntity)
+                                    && !novoline.getPlayerManager().hasType(
+                                    playerEntity.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
+                                entities.add(playerEntity);
+                                novoline.getNotificationManager().pop("Found a bountied player", playerEntity.getName() + " has " + EnumChatFormatting.GOLD + bounty + "g" + EnumChatFormatting.RESET + " on him!", 7000, NotificationType.INFO);
                             }
                         }
                     }
@@ -149,27 +141,11 @@ public class AutoHypixel extends AbstractModule {
                             novoline.getPlayerManager().removeType(playerEntity.getName(), PlayerManager.EnumPlayerType.TARGET);
                             break;
                         }
-                        String displayName = playerEntity.getDisplayName().getUnformattedText();
-                        String name = playerEntity.getName();
+                        String displayName = playerEntity.getDisplayName().getFormattedText();
 
                         novoline.getPlayerManager().setType(playerEntity.getName(), PlayerManager.EnumPlayerType.TARGET);
 
-                        if (displayName.contains("\u00A76\u00A7l")) {
-                            String[] split = displayName.split(" ");
-                            if (split.length < 3) {
-                                entities.remove(playerEntity);
-                                novoline.getPlayerManager().removeType(playerEntity.getName(), PlayerManager.EnumPlayerType.TARGET);
-                            } else {
-                                int bounty = Integer.parseInt(
-                                        split[split.length - 1].
-                                                replace("\u00A76\u00A7l", "").
-                                                replace("g", ""));
-                                if (bounty < min_bounty.get()) {
-                                    entities.remove(playerEntity);
-                                    novoline.getPlayerManager().removeType(playerEntity.getName(), PlayerManager.EnumPlayerType.TARGET);
-                                }
-                            }
-                        } else {
+                        if (parseBounty(displayName) < min_bounty.get()) {
                             entities.remove(playerEntity);
                             novoline.getPlayerManager().removeType(playerEntity.getName(), PlayerManager.EnumPlayerType.TARGET);
                         }
@@ -177,6 +153,24 @@ public class AutoHypixel extends AbstractModule {
                     }
                 }
             }
+        }
+    }
+
+    private int parseBounty(String displayName) {
+        if (displayName == null || !displayName.contains("\u00A76\u00A7l")) {
+            return -1;
+        }
+
+        String[] parts = displayName.split(" ");
+        if (parts.length < 3) {
+            return -1;
+        }
+
+        try {
+            String bounty = EnumChatFormatting.getTextWithoutFormattingCodes(parts[parts.length - 1]);
+            return Integer.parseInt(bounty.replace(",", "").replace("g", ""));
+        } catch (NumberFormatException ignored) {
+            return -1;
         }
     }
 
@@ -219,17 +213,30 @@ public class AutoHypixel extends AbstractModule {
     private void autoplay(PacketEvent packetEventReceive) {
         if (packetEventReceive.getPacket() instanceof S02PacketChat) {
             final S02PacketChat packet = (S02PacketChat) packetEventReceive.getPacket();
-            final String command = packet.getChatComponent().toString().split("action=RUN_COMMAND, value='")[1];
+            final String component = packet.getChatComponent().toString();
+            final String marker = "action=RUN_COMMAND, value='";
+            final int commandStart = component.indexOf(marker);
+
+            if (commandStart < 0) {
+                return;
+            }
+
+            final int valueStart = commandStart + marker.length();
+            final int commandEnd = component.indexOf("'}", valueStart);
+            if (commandEnd < 0) {
+                return;
+            }
+
+            final String command = component.substring(valueStart, commandEnd);
 
             if (command.startsWith("/play ")) {
-                final String split = command.split("'}")[0];
                 Novoline.getInstance().getNotificationManager().pop("Sending you to the next game in ", delay.get() * 1000, NotificationType.INFO);
 
                 Novoline.getInstance().getTaskManager().queue(new FutureTask(this.delay.get() * 1_000) {
 
                     @Override
                     public void execute() {
-                        sendPacket(new C01PacketChatMessage(split));
+                        sendPacket(new C01PacketChatMessage(command));
                     }
 
                     @Override
@@ -264,13 +271,18 @@ public class AutoHypixel extends AbstractModule {
             String text = packetChat.getChatComponent().getUnformattedText();
 
             if (text.contains("QUICK MATHS! Solve:")) {
-                String[] eArray = text.split("Solve: ");
                 ScriptEngineManager mgr = new ScriptEngineManager();
                 ScriptEngine engine = mgr.getEngineByName("JavaScript");
+                int solveIndex = text.indexOf("Solve: ");
+
+                if (engine == null || solveIndex < 0) {
+                    return;
+                }
 
                 try {
-                    sendPacketNoEvent(new C01PacketChatMessage(engine.eval(eArray[1].replace("x", "*")).toString()));
-                } catch (ScriptException e) {
+                    sendPacketNoEvent(new C01PacketChatMessage(
+                            engine.eval(text.substring(solveIndex + "Solve: ".length()).replace("x", "*")).toString()));
+                } catch (ScriptException | RuntimeException e) {
                     e.printStackTrace();
                 }
             }
@@ -278,6 +290,10 @@ public class AutoHypixel extends AbstractModule {
     }
 
     private void deathtp(PacketEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (ServerUtils.isHypixel()) {
             if (event.getState().equals(PacketEvent.State.INCOMING)) {
                 if (ServerUtils.serverIs(Servers.PIT)) {
@@ -314,7 +330,9 @@ public class AutoHypixel extends AbstractModule {
                         novoline.getTaskManager().queue(new FutureTask(5100) {
                             @Override
                             public void execute() {
-                                mc.player.sendChatMessage(".tp " + tpX + " " + tpY + " " + tpZ + " " + "goteleportnigga");
+                                if (mc.player != null) {
+                                    mc.player.sendChatMessage(".tp " + tpX + " " + tpY + " " + tpZ + " " + "goteleportnigga");
+                                }
                                 queued = false;
                             }
 
@@ -331,28 +349,13 @@ public class AutoHypixel extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
-        if (death_tp.get() && ServerUtils.serverIs(Servers.BW)) {
+        if (mc.player != null && death_tp.get() && ServerUtils.serverIs(Servers.BW)) {
             if (mc.player.onGround && mc.player.posY % 0.125 == 0) {
                 tpX = (int) mc.player.posX;
                 tpY = (int) mc.player.posY;
                 tpZ = (int) mc.player.posZ;
             }
         }
-    }
-
-    private int getAndurilInHotbar() {
-        int slot = -1;
-
-        for (int i = 0; i < 9; ++i) {
-            if (mc.player.inventory.getStackInSlot(i) != null && mc.player.inventory.getStackInSlot(i).stackSize != 0) {
-                ItemStack itemStack = mc.player.inventory.getStackInSlot(i);
-                if (itemStack.getDisplayName().equalsIgnoreCase("\u00a7aAnd\u00faril") && itemStack != null && itemStack.stackSize != 0) {
-                    slot = i;
-                }
-            }
-        }
-
-        return slot;
     }
 
     @Override

@@ -26,7 +26,14 @@ public final class GuiMove extends AbstractModule {
     }
 
     public void updatePlayerMoveState() {
+        if (mc.player == null) {
+            return;
+        }
+
         MovementInput movementInput = mc.player.movementInput();
+        if (movementInput == null) {
+            return;
+        }
 
         movementInput.setMoveStrafe(0.0F);
         movementInput.setMoveForward(0.0F);
