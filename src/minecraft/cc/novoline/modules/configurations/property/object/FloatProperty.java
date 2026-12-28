@@ -25,40 +25,49 @@ public final class FloatProperty extends AbstractNumberProperty<FloatProperty, F
 
     /* methods */
     @Override
+    public FloatProperty minimum(@Nullable Float minimum) {
+        if (minimum != null && (!Float.isFinite(minimum) || maximum != null && minimum > maximum)) {
+            throw new IllegalArgumentException("Invalid minimum: " + minimum);
+        }
+        return super.minimum(minimum);
+    }
+
+    @Override
+    public FloatProperty maximum(@Nullable Float maximum) {
+        if (maximum != null && (!Float.isFinite(maximum) || minimum != null && minimum > maximum)) {
+            throw new IllegalArgumentException("Invalid maximum: " + maximum);
+        }
+        return super.maximum(maximum);
+    }
+
+    @Override
     protected void add(@Nullable Float number) {
-        this.value += number;
+        if (number != null) {
+            set((value != null ? value : 0.0F) + number);
+        }
     }
 
     @Override
     protected void subtract(@Nullable Float number) {
-        this.value -= number;
+        if (number != null) {
+            set((value != null ? value : 0.0F) - number);
+        }
     }
 
     @Override
     protected boolean greaterThan(@Nullable Float number) {
-        if(number == null) {
-            return value != null;
-        } else if(value == null) {
-            return true;
-        } else {
-            return value > number;
-        }
+        return value != null && number != null && value > number;
     }
 
     @Override
     protected boolean lessThan(@Nullable Float number) {
-        if(number == null) {
-            return false;
-        } else if(value == null) {
-            return true;
-        } else {
-            return value < number;
-        }
+        return value != null && number != null && value < number;
     }
 
     @Override
     protected boolean inLimits(@NotNull Float number) {
-        return (minimum == null || number >= minimum) && (maximum == null || number <= maximum);
+        return Float.isFinite(number) && (minimum == null || number >= minimum)
+                && (maximum == null || number <= maximum);
     }
 
     @Override

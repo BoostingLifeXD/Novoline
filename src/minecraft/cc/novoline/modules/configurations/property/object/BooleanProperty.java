@@ -49,8 +49,7 @@ public class BooleanProperty extends AbstractProperty<Boolean> {
     }
 
     public void invert() {
-        final Boolean current = value;
-        this.value = current == null || !current;
+        set(!Boolean.TRUE.equals(value));
     }
 
     /**
@@ -79,7 +78,11 @@ public class BooleanProperty extends AbstractProperty<Boolean> {
 
         @Override
         public void set(@Nullable Boolean value) {
-            throw new UnsupportedOperationException("Tried to change immutable property");
+            // AbstractProperty calls set during construction. Booleans are non-null after that.
+            if (this.value != null) {
+                throw new UnsupportedOperationException("Tried to change immutable property");
+            }
+            super.set(value);
         }
     }
 }

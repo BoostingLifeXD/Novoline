@@ -23,12 +23,7 @@ public final class ColorProperty extends IntProperty {
     }
 
     public void setRGBA(@Nullable Integer value) {
-        if (value == null) {
-            this.value = value;
-            return;
-        }
-
-        this.value = value >>> 8 | (value & 0xFF) << 24;
+        setARGB(value == null ? null : Integer.rotateRight(value, 8));
     }
 
     @Nullable
@@ -38,7 +33,7 @@ public final class ColorProperty extends IntProperty {
 
     /* methods */
     public void setARGB(@Nullable Integer value) {
-        this.value = value;
+        super.set(value);
     }
 
     @Override

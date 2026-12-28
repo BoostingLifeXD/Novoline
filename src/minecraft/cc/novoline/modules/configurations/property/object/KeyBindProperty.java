@@ -20,12 +20,14 @@ public final class KeyBindProperty extends AbstractProperty<ModuleKeybind> {
 
 	public boolean isHeld() {
 		ModuleKeybind value = this.value;
+		if (value == null) return false;
+
 		int key = value.getKey();
 
-		if(value instanceof KeyboardKeybind) {
-			return Keyboard.isKeyDown(key);
-		} else {
-			throw new UnsupportedOperationException();
+		if (value instanceof KeyboardKeybind) {
+			return key > Keyboard.KEY_NONE && key < Keyboard.KEYBOARD_SIZE
+					&& Keyboard.isCreated() && Keyboard.isKeyDown(key);
 		}
+		return value instanceof MouseKeybind && key >= 0 && Mouse.isCreated() && Mouse.isButtonDown(key);
 	}
 }
