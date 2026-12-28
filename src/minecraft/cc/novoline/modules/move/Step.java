@@ -16,7 +16,9 @@ import static cc.novoline.modules.EnumModuleType.MOVEMENT;
 
 public class Step extends AbstractModule {
 
-    private boolean resetTimer;
+    private static final float STEP_TIMER_SPEED = 0.3F;
+    private boolean timerSlowed;
+    private float previousTimerSpeed;
 
     public Step(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "Step", MOVEMENT, "");
@@ -24,30 +26,36 @@ public class Step extends AbstractModule {
 
     @Override
     public void onEnable() {
-        resetTimer = false;
+        timerSlowed = false;
         setSuffix("Watchdog");
     }
 
     @Override
     public void onDisable() {
-        mc.timer.timerSpeed = 1.0F;
-        resetTimer = false;
+        restoreTimer();
         if (mc.player != null) {
             mc.player.stepHeight = 0.625F;
         }
     }
 
+    private void restoreTimer() {
+        if (timerSlowed && mc.timer.timerSpeed == STEP_TIMER_SPEED) {
+            mc.timer.timerSpeed = previousTimerSpeed;
+        }
+        timerSlowed = false;
+    }
+
     @EventTarget
     public void onTick(TickUpdateEvent event) {
+        if (mc.player == null || mc.world == null) {
+            restoreTimer();
+        }
         setSuffix("Watchdog");
     }
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
-        if (resetTimer) {
-            mc.timer.timerSpeed = 1.0F;
-            resetTimer = false;
-        }
+        restoreTimer();
 
         if (mc.player == null) {
             return;
@@ -75,8 +83,11 @@ public class Step extends AbstractModule {
                 mc.player.setSpeed(0);
             }
 
-            mc.timer.timerSpeed = 0.3f;
-            resetTimer = true;
+            if (!timerSlowed || mc.timer.timerSpeed != STEP_TIMER_SPEED) {
+                previousTimerSpeed = mc.timer.timerSpeed;
+            }
+            mc.timer.timerSpeed = STEP_TIMER_SPEED;
+            timerSlowed = true;
 
             double first = 0.41999998688698, second = 0.7531999805212;
 

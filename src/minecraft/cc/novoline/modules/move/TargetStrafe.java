@@ -79,6 +79,7 @@ public final class TargetStrafe extends AbstractModule {
     private final IntProperty height = PropertyFactory.createInt(5).minimum(4).maximum(10);
 
     private boolean inverted, thirded;
+    private int previousThirdPersonView;
     private final Timer timer = new Timer();
 
     /* constructors @on */
@@ -107,6 +108,7 @@ public final class TargetStrafe extends AbstractModule {
     @EventTarget
     public void onTick(TickUpdateEvent tickUpdateEvent) {
         if (mc.player == null || mc.world == null) {
+            resetThirdPerson();
             return;
         }
 
@@ -177,7 +179,8 @@ public final class TargetStrafe extends AbstractModule {
         MovingObjectPosition movingObjectPosition = mc.world.rayTraceBlocks(myPos, multiplied, false, false, false);
 
         if (!avoidEdges.get() || movingObjectPosition != null) {
-            if (autoThirdPerson.get()) {
+            if (autoThirdPerson.get() && !thirded && mc.gameSettings != null) {
+                previousThirdPersonView = mc.gameSettings.thirdPersonView;
                 setThirded(true);
                 mc.gameSettings.thirdPersonView = 1;
             }
@@ -266,11 +269,12 @@ public final class TargetStrafe extends AbstractModule {
     }
 
     private boolean space() {
-        return !space.get() || mc.gameSettings.keyBindJump.isKeyDown();
+        return !space.get() || (mc.gameSettings != null && mc.gameSettings.keyBindJump.isKeyDown());
     }
 
     public boolean support() {
-        return space() && modules.contains("Speed") && isEnabled(Speed.class);
+        return space() && ((modules.contains("Fly") && isEnabled(Flight.class))
+                || (modules.contains("Speed") && isEnabled(Speed.class)));
     }
 
     public boolean shouldTarget() {
@@ -375,8 +379,8 @@ public final class TargetStrafe extends AbstractModule {
     }
 
     private void resetThirdPerson() {
-        if (thirded && mc.gameSettings != null) {
-            mc.gameSettings.thirdPersonView = 0;
+        if (thirded && mc.gameSettings != null && mc.gameSettings.thirdPersonView == 1) {
+            mc.gameSettings.thirdPersonView = previousThirdPersonView;
         }
         thirded = false;
     }

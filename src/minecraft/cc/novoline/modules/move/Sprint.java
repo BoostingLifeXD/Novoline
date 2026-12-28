@@ -20,6 +20,9 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
+import static net.minecraft.network.play.client.C0BPacketEntityAction.Action.START_SPRINTING;
+import static net.minecraft.network.play.client.C0BPacketEntityAction.Action.STOP_SPRINTING;
+
 public final class Sprint extends AbstractModule {
 
     private boolean sprinting;
