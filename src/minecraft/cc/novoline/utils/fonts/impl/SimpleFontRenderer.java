@@ -129,6 +129,15 @@ final class SimpleFontRenderer implements FontRenderer {
     }
     //endregion
 
+    // A trailing section sign or one before an unknown code is a literal glyph.
+    private static int formattingCodeAfter(CharSequence text, int prefixIndex) {
+        if (prefixIndex + 1 >= text.length()) return -1;
+
+        char code = text.charAt(prefixIndex + 1);
+        if (code >= 'A' && code <= 'Z') code = Character.toLowerCase(code);
+        return COLORS.indexOf(code);
+    }
+
     @Override
     public float drawString(CharSequence text, double x, double y, int color, boolean dropShadow) {
         if (dropShadow) {
@@ -204,11 +213,9 @@ final class SimpleFontRenderer implements FontRenderer {
 
         for (int i = 0, size = text.length(); i < size; i++) {
             char character = text.charAt(i);
+            int colorIndex = character == COLOR_PREFIX ? formattingCodeAfter(text, i) : -1;
 
-            if (character == COLOR_PREFIX && i + 1 < size) {
-                // TODO: Проверить, будет ли рисовать § без отдельного символа
-                int colorIndex = COLORS.indexOf(text.charAt(i + 1));
-
+            if (colorIndex >= 0) {
                 if (colorIndex < 16) {
                     bold = false;
                     italic = false;
@@ -217,7 +224,6 @@ final class SimpleFontRenderer implements FontRenderer {
                     GlStateManager.bindTexture(texturePlain.getGlTextureId());
                     charData = this.charData;
 
-                    if (colorIndex < 0) colorIndex = 15;
                     if (shadow) colorIndex += 16;
 
                     int colorCode = COLOR_CODES[colorIndex];
@@ -381,13 +387,13 @@ final class SimpleFontRenderer implements FontRenderer {
 
         for (int i = 0, size = text.length(); i < size; i++) {
             char character = text.charAt(i);
+            int colorIndex = character == COLOR_PREFIX ? formattingCodeAfter(text, i) : -1;
 
-            if (character == COLOR_PREFIX && i + 1 < size) {
-                int colorIndex = COLORS.indexOf(text.charAt(i + 1));
-
-                if (colorIndex < 16) { // color
+            if (colorIndex >= 0) {
+                if (colorIndex < 16 || colorIndex == 21) { // color or reset
                     bold = false;
                     italic = false;
+                    currentData = charData;
                 } else if (colorIndex == 17) { // bold
                     bold = true;
                     if (italic) currentData = boldItalicChars;
@@ -396,10 +402,6 @@ final class SimpleFontRenderer implements FontRenderer {
                     italic = true;
                     if (bold) currentData = boldItalicChars;
                     else currentData = italicChars;
-                } else if (colorIndex == 21) { // reset
-                    bold = false;
-                    italic = false;
-                    currentData = charData;
                 }
 
                 //noinspection AssignmentToForLoopParameter
