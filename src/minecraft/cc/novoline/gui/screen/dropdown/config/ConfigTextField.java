@@ -71,6 +71,7 @@ public class ConfigTextField extends Config {
             if (keyCode == Keyboard.KEY_ESCAPE || keyCode == Keyboard.KEY_RETURN) {
                 getParent().setSelectedConfig(null);
             } else if (!(keyCode == Keyboard.KEY_BACK)
+                    && isAllowedCharacter(typedChar)
                     && keyCode != Keyboard.KEY_RCONTROL
                     && keyCode != Keyboard.KEY_LCONTROL
                     && keyCode != Keyboard.KEY_RSHIFT
@@ -114,7 +115,23 @@ public class ConfigTextField extends Config {
     }
 
     public void setValue(String value) {
-        this.value = value;
+        if (value == null) {
+            this.value = null;
+            return;
+        }
+
+        StringBuilder filteredValue = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (isAllowedCharacter(character)) {
+                filteredValue.append(character);
+            }
+        }
+        this.value = filteredValue.toString();
+    }
+
+    private boolean isAllowedCharacter(char character) {
+        return !Character.isISOControl(character) && "<>:\"/\\|?*".indexOf(character) == -1;
     }
 
     @Override

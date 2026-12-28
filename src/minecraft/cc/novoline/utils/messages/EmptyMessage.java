@@ -1,10 +1,10 @@
 package cc.novoline.utils.messages;
 
-import com.google.common.collect.Iterators;
 import net.minecraft.util.ChatStyle;
 import net.minecraft.util.IChatComponent;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.Spliterator;
 import java.util.Spliterators;
@@ -14,11 +14,18 @@ import java.util.Spliterators;
  */
 final class EmptyMessage extends Message {
 
-    private static EmptyMessage INSTANCE;
+    private EmptyMessage(ChatStyle style) {
+        super.setChatStyle(style);
+        siblings = Collections.emptyList();
+    }
 
     static EmptyMessage get() {
-        if (INSTANCE == null) INSTANCE = new EmptyMessage();
-        return INSTANCE;
+        return new EmptyMessage(new ChatStyle());
+    }
+
+    @Override
+    public EmptyMessage createCopy() {
+        return new EmptyMessage(getChatStyle().createShallowCopy());
     }
 
     @Override
@@ -44,7 +51,7 @@ final class EmptyMessage extends Message {
     @Override
     @NonNull
     public Iterator<IChatComponent> iterator() {
-        return Iterators.emptyIterator();
+        return Collections.emptyIterator();
     }
 
     @Override

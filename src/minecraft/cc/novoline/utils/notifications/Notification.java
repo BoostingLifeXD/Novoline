@@ -1,7 +1,7 @@
 package cc.novoline.utils.notifications;
 
 import cc.novoline.utils.Timer;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.StringUtils;
 
 public final class Notification {
 
@@ -12,27 +12,22 @@ public final class Notification {
     final Timer timer = new Timer();
     boolean extending;
     public final int delay;
-    private String callReason;
+    private final String callReason;
     public double x, y;
 
     /* constructors */
     Notification(String message, int delay, NotificationType notificationType) {
-        this.message = message;
-        this.notificationType = notificationType;
-        this.x = 0;
-        this.y = 50;
-        this.delay = delay;
-        this.extending = false;
+        this(null, message, delay, notificationType);
     }
 
     Notification(String callReason, String message, int delay, NotificationType notificationType) {
         this.message = message;
-        this.notificationType = notificationType;
+        this.notificationType = notificationType != null ? notificationType : NotificationType.SUCCESS;
         this.x = 0;
         this.y = 50;
-        this.delay = delay;
+        this.delay = Math.max(0, delay);
         this.extending = false;
-        this.callReason = callReason;
+        this.callReason = callReason != null ? callReason : StringUtils.capitalize(this.notificationType.toString());
     }
 
     /* methods */
@@ -82,7 +77,11 @@ public final class Notification {
     }
 
     public double getCount() {
-        return MathHelper.clamp_float(getTimer().getCurrentMS() - getTimer().getLastMS(), 0, (float) getDelay());
+        return Math.min(delay, Math.max(0L, timer.time()));
+    }
+
+    String getDisplayMessage(int remainingMillis) {
+        return message + " (" + remainingMillis / 1000 + "." + remainingMillis / 100 % 10 + "s) ";
     }
 
     public String getCallReason() {

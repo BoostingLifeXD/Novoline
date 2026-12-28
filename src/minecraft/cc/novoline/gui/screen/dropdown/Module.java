@@ -47,20 +47,20 @@ public class Module {
     public void drawScreen(int mouseX, int mouseY) {
         // интерполяция цвета
         Minecraft instance = Minecraft.getInstance();
-        int debugFPS = instance.getDebugFPS();
+        int debugFPS = Math.max(1, instance.getDebugFPS());
         if (module.isEnabled() && fraction < 1) {
-            fraction += 0.0025 * (2000 / debugFPS);
+            fraction += 0.0025 * (2000.0 / debugFPS);
         }
         if (!module.isEnabled() && fraction > 0) {
-            fraction -= 0.0025 * (2000 / debugFPS);
+            fraction -= 0.0025 * (2000.0 / debugFPS);
         }
 
         if (!module.isEnabled()) {
             if (isHovered(mouseX, mouseY) && fractionBackground < 1) {
-                fractionBackground += 0.0025 * (2000 / debugFPS);
+                fractionBackground += 0.0025 * (2000.0 / debugFPS);
             }
             if (!isHovered(mouseX, mouseY) && fractionBackground > 0) {
-                fractionBackground -= 0.0025 * (2000 / debugFPS);
+                fractionBackground -= 0.0025 * (2000.0 / debugFPS);
             }
 
         }
@@ -117,19 +117,40 @@ public class Module {
         }
         if (opened || yPerModule != 14) {
             ScaledResolution scaledResolution = new ScaledResolution(Minecraft.getInstance());
-            if (yPerModule != getY() && scaledResolution.getScaleFactor() != 1) {
-                GL11.glScissor(0,
-                        scaledResolution.getScaledHeightStatic(Minecraft.getInstance()) * 2 - y * 2 - yPerModule * 2,scaledResolution.getScaledWidthStatic(Minecraft.getInstance()) * 2,
-                        yPerModule * 2);
-                GL11.glEnable(GL11.GL_SCISSOR_TEST);
-                settings.stream().filter(s -> s.setting.getSupplier() != null ? s.setting.getSupplier().get() : true).forEach(setting -> setting.drawScreen(mouseX, mouseY));
-                GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            if (yPerModule != getY()) {
+                float displayScale = getDropdownDisplayScale(scaledResolution);
+                int scissorTop = Math.round(y * displayScale);
+                int scissorBottom = Math.round((y + yPerModule) * displayScale);
+
+                GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+                try {
+                    GL11.glScissor(0, Minecraft.getInstance().displayHeight - scissorBottom,
+                            Minecraft.getInstance().displayWidth, Math.max(0, scissorBottom - scissorTop));
+                    GL11.glEnable(GL11.GL_SCISSOR_TEST);
+                    settings.stream().filter(s -> s.setting.getSupplier() != null ? s.setting.getSupplier().get() : true).forEach(setting -> setting.drawScreen(mouseX, mouseY));
+                } finally {
+                    GL11.glPopAttrib();
+                }
                 settings.stream().filter(s -> s.setting.getSupplier() != null && !s.setting.getSupplier().get()).forEach(setting -> setting.setPercent(0));
             } else {
                 settings.stream().filter(s -> s.setting.getSupplier() != null ? s.setting.getSupplier().get() : true).forEach(setting -> setting.drawScreen(mouseX, mouseY));
             }
         } else {
             settings.forEach(setting -> setting.setPercent(0));
+        }
+    }
+
+    float getDropdownDisplayScale(ScaledResolution scaledResolution) {
+        float scale = scaledResolution.getScaleFactor();
+        switch (Minecraft.getInstance().gameSettings.guiScale) {
+            case 0:
+                return scale * 0.5F;
+            case 1:
+                return scale * 2.0F;
+            case 3:
+                return scale * (2.0F / 3.0F);
+            default:
+                return scale;
         }
     }
 

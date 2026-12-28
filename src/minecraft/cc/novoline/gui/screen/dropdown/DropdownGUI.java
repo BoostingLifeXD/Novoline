@@ -147,7 +147,6 @@ public class DropdownGUI extends GuiScreen {
     private boolean areAnyHovered() {
         for (Setting setting : Manager.getSettingList()) {
             if (setting.isTextHovered()) {
-                System.out.println(setting.getDisplayName());
                 return true;
             }
         }

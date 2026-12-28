@@ -4,6 +4,7 @@ import cc.novoline.Novoline;
 import cc.novoline.modules.combat.KillAura;
 import cc.novoline.modules.move.TargetStrafe;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovementInput;
 
@@ -47,14 +48,19 @@ public class MoveEvent implements Event {
     }
 
     public void setMoveSpeed(double moveSpeed) {
-        Novoline novoline = Novoline.getInstance();
         Minecraft mc = Minecraft.getInstance();
+        EntityPlayerSP player = mc == null ? null : mc.player;
+        MovementInput movementInput = player == null ? null : player.movementInput();
+        if (movementInput == null) {
+            return;
+        }
+
+        Novoline novoline = Novoline.getInstance();
         KillAura killAura = novoline.getModuleManager().getModule(KillAura.class);
         TargetStrafe targetStrafe = novoline.getModuleManager().getModule(TargetStrafe.class);
-        MovementInput movementInput = mc.player.movementInput();
         double moveForward = movementInput.getMoveForward();
         double moveStrafe = movementInput.getMoveStrafe();
-        double yaw = mc.player.rotationYaw;
+        double yaw = player.rotationYaw;
         double modifier = moveForward == 0.0F ? 90.0F : moveForward < 0.0F ? -45.0F : 45.0F;
         boolean moving = moveForward != 0 || moveStrafe != 0;
 

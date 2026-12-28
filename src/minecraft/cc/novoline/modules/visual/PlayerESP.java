@@ -120,7 +120,7 @@ public final class PlayerESP extends AbstractModule {
         put(new Setting("PESP_SELF", "Render Self", SettingType.CHECKBOX, this, this.renderSelf));
         put(new Setting("PESP_BOTS", "Render Bots", SettingType.CHECKBOX, this, this.renderBots));
         put(new Setting("BOX_MODE", "Box mode", SettingType.COMBOBOX, this, this.boxMode, () -> filter.get().contains("Box")));
-        put(new Setting("BOX_MODE", "Box Style", SettingType.COMBOBOX, this, this.boxStyle, () -> filter.get().contains("Box")));
+        put(new Setting("BOX_STYLE", "Box Style", SettingType.COMBOBOX, this, this.boxStyle, () -> filter.get().contains("Box")));
         put(new Setting("BOX_COLOR_MODE", "Box Color", SettingType.COMBOBOX, this, this.boxColorMode, () -> filter.get().contains("Box")));
         put(new Setting("BOX_COLOR", "Color", COLOR_PICKER, this, this.color, null, () -> filter.get().contains("Box")));
         put(new Setting("PESP-ONLYTARGETS", "Targets Only", CHECKBOX, this, onlyTargets));

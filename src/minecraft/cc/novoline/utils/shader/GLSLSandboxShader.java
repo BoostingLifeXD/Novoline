@@ -1,85 +1,55 @@
 package cc.novoline.utils.shader;
 
-import java.io.ByteArrayOutputStream;
+import org.lwjgl.opengl.ContextCapabilities;
+import org.lwjgl.opengl.GLContext;
+
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import static org.lwjgl.opengl.GL20.*;
 
 public class GLSLSandboxShader {
-    private final int programId;
-    private final int timeUniform;
-    private final int mouseUniform;
-    private final int resolutionUniform;
+    // Menu screens are recreated repeatedly. Share their programs for the life of the GL context.
+    private static final Map<ContextCapabilities, Map<String, Program>> PROGRAMS = new WeakHashMap<>();
+    private final Program program;
 
     public GLSLSandboxShader(String fragmentShaderLocation) throws IOException {
-        int program = glCreateProgram();
-
-        //glAttachShader(program, createShader(GLSLSandboxShader.class.getResourceAsStream("/assets/minecraft/shaders/program/passthrough.vsh"), GL_VERTEX_SHADER));
-        glAttachShader(program, createShader(GLSLSandboxShader.class.getResourceAsStream(fragmentShaderLocation), GL_FRAGMENT_SHADER));
-
-        glLinkProgram(program);
-
-        int linked = glGetProgrami(program, GL_LINK_STATUS);
-
-        // If linking failed
-        if (linked == 0) {
-            System.err.println(glGetProgramInfoLog(program, glGetProgrami(program, GL_INFO_LOG_LENGTH)));
-
-            throw new IllegalStateException("link");
+        Map<String, Program> programs = PROGRAMS.computeIfAbsent(GLContext.getCapabilities(), key -> new HashMap<>());
+        Program cached = programs.get(fragmentShaderLocation);
+        if (cached == null) {
+            cached = new Program(fragmentShaderLocation);
+            programs.put(fragmentShaderLocation, cached);
         }
-
-        this.programId = program;
-
-        // Setup uniforms
-        glUseProgram(program);
-
-        this.timeUniform = glGetUniformLocation(program, "time");
-        this.mouseUniform = glGetUniformLocation(program, "mouse");
-        this.resolutionUniform = glGetUniformLocation(program, "resolution");
-
-        glUseProgram(0);
+        this.program = cached;
     }
 
     public void useShader(int width, int height, float mouseX, float mouseY, float time) {
-        glUseProgram(this.programId);
-
-        glUniform2f(this.resolutionUniform, width, height);
-        glUniform2f(this.mouseUniform, mouseX / width, 1.0f - mouseY / height);
-        glUniform1f(this.timeUniform, time);
+        width = Math.max(1, width);
+        height = Math.max(1, height);
+        glUseProgram(program.id);
+        glUniform2f(program.resolution, width, height);
+        glUniform2f(program.mouse, mouseX / width, 1.0f - mouseY / height);
+        glUniform1f(program.time, time);
     }
 
-    private int createShader(InputStream inputStream, int shaderType) throws IOException {
-        int shader = glCreateShader(shaderType);
+    private static final class Program {
+        private final int id;
+        private final int time;
+        private final int mouse;
+        private final int resolution;
 
-        glShaderSource(shader, readStreamToString(inputStream));
-
-        glCompileShader(shader);
-
-        int compiled = glGetShaderi(shader, GL_COMPILE_STATUS);
-
-        // If compilation failed
-        if (compiled == 0) {
-            System.err.println(glGetShaderInfoLog(shader, glGetShaderi(shader, GL_INFO_LOG_LENGTH)));
-
-            throw new IllegalStateException("compile");
+        private Program(String path) throws IOException {
+            id = ShaderProgram.create(null, ShaderProgram.readSource(path));
+            try {
+                time = glGetUniformLocation(id, "time");
+                mouse = glGetUniformLocation(id, "mouse");
+                resolution = glGetUniformLocation(id, "resolution");
+            } catch (RuntimeException | Error e) {
+                glDeleteProgram(id);
+                throw e;
+            }
         }
-
-        return shader;
-    }
-
-    private String readStreamToString(InputStream inputStream) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-
-        byte[] buffer = new byte[512];
-
-        int read;
-
-        while ((read = inputStream.read(buffer, 0, buffer.length)) != -1) {
-            out.write(buffer, 0, read);
-        }
-
-        return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 }

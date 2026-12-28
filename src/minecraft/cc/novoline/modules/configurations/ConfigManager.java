@@ -90,6 +90,8 @@ public final class ConfigManager {
                 try {
                     property.getValue().copyValue(srcHolder.getModule(), destHolder.getModule(), disable);
                 } catch (IllegalAccessException | RuntimeException e) {
+                    getLogger().warn("An error occurred while updating property: value: " + property.getKey()
+                            + ", module: " + destHolder.getName(), e);
                     if (failure == null) {
                         failure = new ObjectMappingException("Could not apply all properties from " + path);
                     }
@@ -203,17 +205,22 @@ public final class ConfigManager {
     @NotNull
     public synchronized Path getConfigsFolder() throws IOException {
         final Path folder = configsFolderPath();
-        if (Files.isRegularFile(folder)) {
-            for (int i = 1; ; i++) {
-                try {
-                    Files.move(folder, folder.resolveSibling("configs-" + i));
-                    break;
-                } catch (FileAlreadyExistsException occupied) {
-                    // Preserve existing backups and try the next suffix.
+        try {
+            if (Files.isRegularFile(folder)) {
+                for (int i = 1; ; i++) {
+                    try {
+                        Files.move(folder, folder.resolveSibling("configs-" + i));
+                        break;
+                    } catch (FileAlreadyExistsException occupied) {
+                        // Preserve existing backups and try the next suffix.
+                    }
                 }
             }
+            return Files.createDirectories(folder);
+        } catch (IOException e) {
+            getLogger().error("An I/O error occurred while creating configs folder", e);
+            throw e;
         }
-        return Files.createDirectories(folder);
     }
 
     //endregion

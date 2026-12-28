@@ -9,6 +9,7 @@ import cc.novoline.modules.configurations.property.object.ListProperty;
 import cc.novoline.modules.configurations.property.object.LongProperty;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import ninja.leaping.configurate.ConfigurationNode;
+import ninja.leaping.configurate.ValueType;
 import ninja.leaping.configurate.objectmapping.ObjectMapper;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import ninja.leaping.configurate.objectmapping.serialize.TypeSerializer;
@@ -33,6 +34,16 @@ public final class PropertyFieldData extends ObjectMapper.SampleFieldData {
     protected void deserializeAndSet(Object container, ConfigurationNode node,
                                      TypeSerializer<?> serial) throws ObjectMappingException {
         try {
+            if (node.getValueType() == ValueType.LIST) {
+                final Property<?> property = (Property<?>) this.field.get(container);
+                if (property == null) {
+                    throw new ObjectMappingException("Uninitialized property field " + this.field.getName());
+                }
+                final List<?> values = (List<?>) node.getValue();
+                updatePropertyValue(property, values == null ? Collections.emptyList() : values);
+                return;
+            }
+
             final Property<?> saved = node.isVirtual() ? null : (Property<?>) serial.deserialize(this.fieldType, node);
             final Property<?> property = (Property<?>) this.field.get(container);
             if (saved == null) {

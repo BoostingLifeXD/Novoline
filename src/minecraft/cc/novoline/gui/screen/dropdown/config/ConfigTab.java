@@ -44,6 +44,12 @@ public class ConfigTab extends Tab {
 	}
 
 	public void refreshConfigs() {
+		Config previousSelection = selectedConfig;
+		String selectedConfigName = previousSelection != null && previousSelection.getClass() == Config.class
+				? previousSelection.getName() : null;
+		boolean wasEditingNewConfigName = previousSelection != null && previousSelection == newConfigName;
+		String newConfigNameValue = wasEditingNewConfigName ? newConfigName.getValue() : null;
+
 		configs.clear();
 		setSelectedConfig(null);
 
@@ -51,7 +57,20 @@ public class ConfigTab extends Tab {
 				configs.add(new Config(config, this))
 		);
 
+		if (selectedConfigName != null) {
+			for (Config config : configs) {
+				if (selectedConfigName.equals(config.getName())) {
+					setSelectedConfig(config);
+					break;
+				}
+			}
+		}
+
 		newConfigName = new ConfigTextField("Config name", this);
+		if (wasEditingNewConfigName) {
+			newConfigName.setValue(newConfigNameValue);
+			setSelectedConfig(newConfigName);
+		}
 
 		configs.add(newConfigName);
 
@@ -81,6 +100,9 @@ public class ConfigTab extends Tab {
 	public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
 		if(isHovered(mouseX, mouseY) && mouseButton == 1) {
 			opened = !opened;
+			if (!opened) {
+				setSelectedConfig(null);
+			}
 		}
 
 		if(opened) {
@@ -89,7 +111,9 @@ public class ConfigTab extends Tab {
 	}
 
 	public void keyTyped(char typedChar, int keyCode) {
-		configs.forEach(config -> config.keyTyped(typedChar, keyCode));
+		if (opened) {
+			configs.forEach(config -> config.keyTyped(typedChar, keyCode));
+		}
 	}
 
 	public List<Config> getConfigs() {

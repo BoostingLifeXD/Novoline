@@ -1,8 +1,8 @@
 package cc.novoline.events.events;
 
 import cc.novoline.events.events.callables.CancellableEvent;
-
-import static cc.novoline.yuxiangll.MinecraftInstance.mc;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 
 /**
  * @author yuxiangll
@@ -61,8 +61,11 @@ public class StrafeEvent extends CancellableEvent {
 
     public void setSpeed(final double speed, final double motionMultiplier) {
         setFriction((float) (getForward() != 0 && getStrafe() != 0 ? speed * 0.98F : speed));
-        mc.player.motionX *= motionMultiplier;
-        mc.player.motionZ *= motionMultiplier;
+        EntityPlayerSP player = getPlayer();
+        if (player != null) {
+            player.motionX *= motionMultiplier;
+            player.motionZ *= motionMultiplier;
+        }
     }
 
     public void setSpeed(final double speed) {
@@ -74,8 +77,16 @@ public class StrafeEvent extends CancellableEvent {
      * Stops the player from moving
      */
     public void stop() {
-        mc.player.motionX = 0;
-        mc.player.motionZ = 0;
+        EntityPlayerSP player = getPlayer();
+        if (player != null) {
+            player.motionX = 0;
+            player.motionZ = 0;
+        }
+    }
+
+    private static EntityPlayerSP getPlayer() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc == null ? null : mc.player;
     }
 
 }

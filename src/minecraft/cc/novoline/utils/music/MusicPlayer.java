@@ -11,8 +11,8 @@ public class MusicPlayer {
     public void setup(String string){
         try {
             activePlayer.setup(string);
-        } catch (Throwable throwable) {
-            throwable.printStackTrace();
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
     public void play(){

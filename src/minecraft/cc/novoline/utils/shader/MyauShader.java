@@ -1,7 +1,11 @@
 package cc.novoline.utils.shader;
 
+import cc.novoline.Novoline;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -11,41 +15,31 @@ public abstract class MyauShader {
             "gl_TexCoord[0] = gl_MultiTexCoord0;\n" +
             "gl_Position = gl_ModelViewProjectionMatrix * gl_Vertex;\n" +
             "}";
-    private final Map<String, Integer> uniformLocations;
+    private final Map<String, Integer> uniformLocations = new HashMap<>();
+    private final Deque<Integer> previousPrograms = new ArrayDeque<>();
     protected int programId;
 
-    private int compileShader(String source, int type) {
-        int shader = GL20.glCreateShader(type);
-        GL20.glShaderSource(shader, source);
-        GL20.glCompileShader(shader);
-        int compile = GL20.glGetShaderi(shader, GL20.GL_COMPILE_STATUS);
-        return compile == 0 ? -1 : shader;
-    }
-
-    private void createProgram(String fragment) {
-        this.programId = GL20.glCreateProgram();
-        GL20.glAttachShader(this.programId, this.compileShader(vertex, GL20.GL_VERTEX_SHADER));
-        GL20.glAttachShader(this.programId, this.compileShader(fragment, GL20.GL_FRAGMENT_SHADER));
-        GL20.glLinkProgram(this.programId);
-        int programId = GL20.glGetProgrami(this.programId, GL20.GL_LINK_STATUS);
-        if (programId == 0) {
-            this.programId = -1;
-        } else {
-            this.onLink();
+    public MyauShader(String fragment) {
+        try {
+            programId = ShaderProgram.create(vertex, fragment);
+            onLink();
+        } catch (RuntimeException e) {
+            deleteShader();
+            Novoline.getLogger().warn("[Shader] Failed to load " + getClass().getSimpleName(), e);
+        } catch (Error e) {
+            deleteShader();
+            throw e;
         }
     }
 
-    public MyauShader(String string) {
-        this.uniformLocations = new HashMap<>();
-        this.createProgram(string);
-    }
-
     public int getUniformLocationCached(String name) {
-        return this.uniformLocations.get(name);
+        return uniformLocations.getOrDefault(name, -1);
     }
 
     public void setUniform(String name) {
-        this.uniformLocations.put(name, GL20.glGetUniformLocation(this.programId, name));
+        if (programId != 0) {
+            uniformLocations.put(name, GL20.glGetUniformLocation(programId, name));
+        }
     }
 
     public abstract void onLink();
@@ -56,7 +50,34 @@ public abstract class MyauShader {
         onUse();
     }
 
+    protected final void bindAndUpdate(Runnable updateUniforms) {
+        if (programId == 0) {
+            return;
+        }
+        previousPrograms.push(GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM));
+        try {
+            GL20.glUseProgram(programId);
+            updateUniforms.run();
+        } catch (RuntimeException | Error e) {
+            stop();
+            throw e;
+        }
+    }
+
     public void stop() {
-        GL20.glUseProgram(0);
+        if (!previousPrograms.isEmpty()) {
+            GL20.glUseProgram(previousPrograms.pop());
+        }
+    }
+
+    public void deleteShader() {
+        while (!previousPrograms.isEmpty()) {
+            stop();
+        }
+        if (programId != 0) {
+            GL20.glDeleteProgram(programId);
+            programId = 0;
+            uniformLocations.clear();
+        }
     }
 }

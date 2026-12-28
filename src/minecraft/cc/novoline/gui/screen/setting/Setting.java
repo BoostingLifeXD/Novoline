@@ -516,8 +516,8 @@ public class Setting {
                     throw new IllegalStateException("Unexpected value: " + this.settingType);
                 }
             }
-        } catch (Throwable t) {
-            t.printStackTrace();
+        } catch (Throwable ignored) {
+            // Keep one malformed setting from interrupting the rest of the GUI draw.
         }
     }
 

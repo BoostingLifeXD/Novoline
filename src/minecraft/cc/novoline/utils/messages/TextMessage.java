@@ -9,15 +9,13 @@ import org.jetbrains.annotations.Nullable;
 
 public class TextMessage extends Message {
 
-	private static final ChatStyle RESET_STYLE = new ChatStyle().setColor(RESET);
-
 	/* fields */
 	private final StringBuilder message;
 
 	/* constructors */
 	protected TextMessage(@Nullable String message, @Nullable EnumChatFormatting color) {
 		this.message = message != null ? new StringBuilder(message) : new StringBuilder();
-		setChatStyle(color != null ? new ChatStyle().setColor(color) : RESET_STYLE);
+		setChatStyle(new ChatStyle().setColor(color != null ? color : RESET));
 	}
 
 	protected TextMessage(@Nullable String message) {
@@ -38,7 +36,7 @@ public class TextMessage extends Message {
 	}
 
 	public TextMessage suffix(@Nullable IChatComponent suffix) {
-		if(suffix != null) siblings.add(suffix);
+		if (suffix != null) appendSibling(suffix);
 		return this;
 	}
 
@@ -76,14 +74,7 @@ public class TextMessage extends Message {
 
 	@Override
 	public TextMessage createCopy() {
-		TextMessage message = of(this.message.toString());
-		message.setChatStyle(getChatStyle().createShallowCopy());
-
-		for(IChatComponent sibling : getSiblings()) {
-			message.appendSibling(sibling.createCopy());
-		}
-
-		return message;
+		return copyTo(of(message.toString()));
 	}
 
 	@Override
