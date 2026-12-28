@@ -52,40 +52,48 @@ public class Setting {
         int y = getY();
         HUD hud = Novoline.getInstance().getModuleManager().getModule(HUD.class);
         ScaledResolution scaledResolution = new ScaledResolution(Minecraft.getInstance());
-        boolean scissor = scaledResolution.getScaleFactor() != 1;
+        float displayScale = module.getDropdownDisplayScale(scaledResolution);
         double clamp = MathHelper.clamp_double(Minecraft.getInstance().getDebugFPS() / 30, 1, 9999);
 
         switch (setting.getSettingType()) {
             case SLIDER:
-                if (module.yPerModule == module.getY() && scissor) {
-                    GL11.glPushMatrix();
-                    GL11.glScissor((int) (module.tab.getPosX() * 2 + 1), 0, 197, 999999999);
-                    GL11.glEnable(GL11.GL_SCISSOR_TEST);
+                boolean clipSlider = module.yPerModule == module.getY();
+                if (clipSlider) {
+                    GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
                 }
 
-                double rounded = (int) (setting.getDouble() * 100.0D) / 100.0D;
-                final double percentBar = (setting.getDouble() - setting.getSliderNumber().getMinimum()
-                        .doubleValue()) / (setting.getSliderNumber().getMaximum().doubleValue() - setting
-                        .getSliderNumber().getMinimum().doubleValue());
+                try {
+                    if (clipSlider) {
+                        int scissorLeft = Math.round((module.tab.getPosX() + 1) * displayScale);
+                        int scissorRight = Math.round((module.tab.getPosX() + 99) * displayScale);
+                        GL11.glScissor(scissorLeft, 0, Math.max(0, scissorRight - scissorLeft),
+                                Minecraft.getInstance().displayHeight);
+                        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+                    }
 
-                percent = Math.max(0, Math.min(1, (float) (percent + (Math.max(0, Math.min(percentBar, 1)) - percent) * (0.2 / clamp))));
-                Gui.drawRect(module.tab.getPosX() + 1, y + 3, module.tab.getPosX() + 99, y + 14, new Color(0, 0, 0, 50).getRGB());
-                Gui.drawRect(module.tab.getPosX() + 1, y + 3, module.tab.getPosX() + 1 + 98 * percent, y + 14, hud.getHUDColor());
-                SF_18.drawString(setting.getDisplayName() + " " + rounded, module.tab.getPosX() + 4, y + 5.5f, 0xffffffff, true);
+                    double rounded = (int) (setting.getDouble() * 100.0D) / 100.0D;
+                    final double percentBar = (setting.getDouble() - setting.getSliderNumber().getMinimum()
+                            .doubleValue()) / (setting.getSliderNumber().getMaximum().doubleValue() - setting
+                            .getSliderNumber().getMinimum().doubleValue());
 
-                if (this.dragging) {
-                    double difference = setting.getSliderNumber().getMaximum().doubleValue() - setting.getSliderNumber().getMinimum().doubleValue();
-                    double value = setting.getSliderNumber().getMinimum().doubleValue() +
-                            MathHelper.clamp_double((mouseX - (module.tab.getPosX() + 1)) / 99, 0, 1) * difference;
-                    double set = MathHelper.incValue(value, setting.getIncrement());
+                    percent = Math.max(0, Math.min(1, (float) (percent + (Math.max(0, Math.min(percentBar, 1)) - percent) * (0.2 / clamp))));
+                    Gui.drawRect(module.tab.getPosX() + 1, y + 3, module.tab.getPosX() + 99, y + 14, new Color(0, 0, 0, 50).getRGB());
+                    Gui.drawRect(module.tab.getPosX() + 1, y + 3, module.tab.getPosX() + 1 + 98 * percent, y + 14, hud.getHUDColor());
+                    SF_18.drawString(setting.getDisplayName() + " " + rounded, module.tab.getPosX() + 4, y + 5.5f, 0xffffffff, true);
 
-                    setting.setSlider(set);
-                    EventManager.call(new SettingEvent(module.getModule(), setting.getName(), setting.getSliderNumber()));
-                }
+                    if (this.dragging) {
+                        double difference = setting.getSliderNumber().getMaximum().doubleValue() - setting.getSliderNumber().getMinimum().doubleValue();
+                        double value = setting.getSliderNumber().getMinimum().doubleValue() +
+                                MathHelper.clamp_double((mouseX - (module.tab.getPosX() + 1)) / 99, 0, 1) * difference;
+                        double set = MathHelper.incValue(value, setting.getIncrement());
 
-                if (module.yPerModule == module.getY() && scissor) {
-                    GL11.glDisable(GL11.GL_SCISSOR_TEST);
-                    GL11.glPopMatrix();
+                        setting.setSlider(set);
+                        EventManager.call(new SettingEvent(module.getModule(), setting.getName(), setting.getSliderNumber()));
+                    }
+                } finally {
+                    if (clipSlider) {
+                        GL11.glPopAttrib();
+                    }
                 }
 
                 break;
@@ -102,8 +110,13 @@ public class Setting {
             case COMBOBOX:
                 SF_17.drawString(setting.getDisplayName(), module.tab.getPosX() + 3, (float) (y + 6),
                         0xffffffff, true);
-                SF_17.drawString(setting.getComboBoxValue().toUpperCase(),
-                        module.tab.getPosX() + 97 - SF_17.stringWidth(setting.getComboBoxValue().toUpperCase()), y + 7f,
+                String comboBoxValue = setting.getComboBoxValue();
+                if (comboBoxValue == null) {
+                    comboBoxValue = "";
+                }
+                String displayedComboBoxValue = comboBoxValue.toUpperCase();
+                SF_17.drawString(displayedComboBoxValue,
+                        module.tab.getPosX() + 97 - SF_17.stringWidth(displayedComboBoxValue), y + 7f,
                         new Color(255, 255, 255, 255).getRGB(), true);
                 break;
 
@@ -273,13 +286,13 @@ public class Setting {
                     break;
                 case COMBOBOX:
                     if (mouseButton == 0) {
-                        setting.setComboBoxValue(setting.getComboBox().getAcceptableValues()
-                                .get(setting.getComboBox().getAcceptableValues()
-                                        .indexOf(setting.getComboBoxValue()) + 1 > setting.getComboBox()
-                                        .getAcceptableValues().size() - 1 ? 0 :
-                                        setting.getComboBox().getAcceptableValues()
-                                                .indexOf(setting.getComboBoxValue()) + 1));
-                        EventManager.call(new SettingEvent(module.getModule(), setting.getName(), setting.getComboBoxProperty()));
+                        List<String> acceptableValues = setting.getComboBox().getAcceptableValues();
+                        if (!acceptableValues.isEmpty()) {
+                            int currentIndex = acceptableValues.indexOf(setting.getComboBoxValue());
+                            int nextIndex = (currentIndex + 1) % acceptableValues.size();
+                            setting.setComboBoxValue(acceptableValues.get(nextIndex));
+                            EventManager.call(new SettingEvent(module.getModule(), setting.getName(), setting.getComboBoxProperty()));
+                        }
                     }
                     break;
                 case SELECTBOX:
@@ -307,7 +320,7 @@ public class Setting {
                 final List<String> acceptableValues = setting.getSelectBoxProperty().getAcceptableValues();
                 for (int i = 0; i < acceptableValues.size(); i++) {
                     final int v = getY() + 17 + i * 17;
-                    if (mouseY >= v && mouseY <= v + 17) {
+                    if (mouseY >= v && mouseY < v + 17) {
                         final String s = acceptableValues.get(i);
 
                         if (setting.getSelectBoxProperty().contains(s)) {
@@ -336,6 +349,7 @@ public class Setting {
 
                     if (!setting.getColorPickedDisabledModes().contains(mode)) {
                         setting.setColorPickerMode(values[(i1 + i) % values.length]);
+                        break;
                     }
                 }
             }
@@ -390,7 +404,7 @@ public class Setting {
                 return mouseX >= module.tab.getPosX() + 97.5f - SF_18.stringWidth(key) && mouseX <= module.tab.getPosX() + 97.5f && mouseY >= y + 4 && mouseY <= y + 14;
             default:
                 return mouseX >= module.tab.getPosX() && mouseY >= y && mouseX <= module.tab
-                        .getPosX() + 90 && mouseY <= y + 17;
+                        .getPosX() + 90 && mouseY < y + 17;
         }
     }
 

@@ -100,6 +100,9 @@ public class ConfigTab extends Tab {
 	public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
 		if(isHovered(mouseX, mouseY) && mouseButton == 1) {
 			opened = !opened;
+			if (!opened) {
+				setSelectedConfig(null);
+			}
 		}
 
 		if(opened) {
@@ -108,7 +111,9 @@ public class ConfigTab extends Tab {
 	}
 
 	public void keyTyped(char typedChar, int keyCode) {
-		configs.forEach(config -> config.keyTyped(typedChar, keyCode));
+		if (opened) {
+			configs.forEach(config -> config.keyTyped(typedChar, keyCode));
+		}
 	}
 
 	public List<Config> getConfigs() {
