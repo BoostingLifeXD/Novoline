@@ -54,7 +54,7 @@ public final class Criticals extends AbstractModule {
 
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
-        if (event.getState() == MotionUpdateEvent.State.PRE && mc.player != null) {
+        if (event.getState() == MotionUpdateEvent.State.PRE && mc.player != null && !ServerUtils.isHypixel()) {
             if (getModule(Blink.class).isEnabled() || isEnabled(Speed.class) && mc.player.isMoving()) {
                 return;
             }
