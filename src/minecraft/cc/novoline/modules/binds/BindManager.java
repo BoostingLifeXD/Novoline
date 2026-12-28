@@ -12,13 +12,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collector;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-
-import it.unimi.dsi.fastutil.objects.ObjectSet;
 import ninja.leaping.configurate.ConfigurationNode;
 import ninja.leaping.configurate.ConfigurationOptions;
 import ninja.leaping.configurate.hocon.HoconConfigurationLoader;
@@ -33,31 +28,46 @@ public final class BindManager {
 
 	/* fields */
 	private final ModuleManager moduleManager;
-	private final int configVersion;
 
 	private Path bindsFile;
 
 	/* constructors */
-	public BindManager(@NotNull ModuleManager moduleManager, int configVersion) {
+	public BindManager(@NotNull ModuleManager moduleManager) {
 		this.moduleManager = moduleManager;
-		this.configVersion = configVersion;
 	}
 
 	/* methods */
 	public void load() {
 		ModuleArrayMap modules = moduleManager.getModuleManager();
-		Map<@NotNull String, @NotNull ModuleKeybind> binds = readBindsFromFile();
+		Map<@Nullable String, @Nullable ModuleKeybind> binds = readBindsFromFile();
 
+		for(Map.Entry<String, ModuleHolder<?>> holderEntry : modules.entrySet()) {
+			ModuleKeybind keybind = findKeybind(binds, holderEntry.getKey());
+			if(keybind != null) holderEntry.getValue().getModule().setKeyBind(keybind);
+		}
+	}
+
+	private @Nullable ModuleKeybind findKeybind(Map<String, ModuleKeybind> binds, @Nullable String moduleName) {
+		if(moduleName == null) return null;
+
+		ModuleKeybind exactKeybind = binds.get(moduleName);
+		if(exactKeybind != null) return exactKeybind;
+
+		String selectedName = null;
+		ModuleKeybind selectedKeybind = null;
 		for(Map.Entry<String, ModuleKeybind> bindEntry : binds.entrySet()) {
-			String moduleName = bindEntry.getKey();
+			String bindName = bindEntry.getKey();
 			ModuleKeybind keybind = bindEntry.getValue();
+			if(bindName == null || keybind == null || !bindName.equalsIgnoreCase(moduleName)) continue;
 
-			for(Map.Entry<String, ModuleHolder<?>> holderEntry : modules.entrySet()) {
-				if(holderEntry.getKey().equalsIgnoreCase(moduleName)) {
-					holderEntry.getValue().getModule().setKeyBind(keybind);
-				}
+			// Choose a stable alias when duplicate names differ only by case.
+			if(selectedName == null || bindName.compareTo(selectedName) < 0) {
+				selectedName = bindName;
+				selectedKeybind = keybind;
 			}
 		}
+
+		return selectedKeybind;
 	}
 
 	public boolean save() {
@@ -68,13 +78,10 @@ public final class BindManager {
 			if(path == null) return false;
 
 			ModuleArrayMap moduleManager = this.moduleManager.getModuleManager();
-			ObjectSet<Map.Entry<String, ModuleHolder<?>>> entries = moduleManager.entrySet();
-			Stream<Map.Entry<String, ModuleHolder<?>>> stream = entries.stream();
-
-			Map<String, ModuleKeybind> modules = stream.collect(Collectors.toMap(
-					Map.Entry::getKey,
-					e -> e.getValue().getModule().getKeybind().get()
-			));
+			Map<String, ModuleKeybind> modules = new LinkedHashMap<>();
+			for(Map.Entry<String, ModuleHolder<?>> entry : moduleManager.entrySet()) {
+				modules.put(entry.getKey(), entry.getValue().getModule().getKeybind().get());
+			}
 
 			ConfigurationOptions options = defaultOptions();
 			HoconConfigurationLoader loader = HoconConfigurationLoader.builder().setDefaultOptions(options).setPath(path).build();
@@ -116,7 +123,7 @@ public final class BindManager {
 		}
 	}
 
-	private @NotNull Map<@NotNull String, @NotNull ModuleKeybind> readBindsFromFile() {
+	private @NotNull Map<@Nullable String, @Nullable ModuleKeybind> readBindsFromFile() {
 		Path path = getBindsFile();
 
 		if(Files.notExists(path)) {

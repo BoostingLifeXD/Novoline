@@ -25,8 +25,9 @@ public final class MouseKeybind implements ModuleKeybind {
 
     /* methods */
     public boolean click() {
-        if (System.currentTimeMillis() > this.lastTime + 200) {
-            this.lastTime = System.currentTimeMillis();
+        long now = System.currentTimeMillis();
+        if (this.lastTime <= now - 200L) {
+            this.lastTime = now;
             return true;
         } else {
             return false;
