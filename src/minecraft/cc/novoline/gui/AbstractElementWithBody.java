@@ -19,14 +19,10 @@ public abstract class AbstractElementWithBody extends AbstractElement implements
 
     /* methods */
     @Override
-    public boolean isHovered(int mouseX, int mouseY) { // @off
-        // noinspection UnnecessaryLocalVariable
-        final boolean b = mouseX >= this.x && mouseX <= this.x + this.width &&
-                mouseY >= this.y && mouseY <= this.y + this.height; // @on
-
-        // if(b) RenderUtils.drawBorderedRect(x, y, x + width, y + height, 1, 0xFFFF0000, 0);
-
-        return b;
+    public boolean isHovered(int mouseX, int mouseY) {
+        return this.width > 0 && this.height > 0 &&
+                mouseX >= this.x && (long) mouseX < (long) this.x + this.width &&
+                mouseY >= this.y && (long) mouseY < (long) this.y + this.height;
     }
 
     @Override
