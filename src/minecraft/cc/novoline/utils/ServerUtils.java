@@ -1,43 +1,62 @@
 package cc.novoline.utils;
 
 import cc.novoline.Novoline;
+import cc.novoline.modules.ModuleManager;
+import cc.novoline.modules.exceptions.UnregisteredModuleException;
 import cc.novoline.modules.visual.ClickGUI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Locale;
+import java.util.stream.Stream;
 
 public class ServerUtils {
 
-    private static Novoline novoline = Novoline.getInstance();
-    private static Minecraft mc = Minecraft.getInstance();
-    private static ClickGUI clickGUI = novoline.getModuleManager().getModule(ClickGUI.class);
     private static boolean hypixel;
     private static boolean fakeHypixel;
 
-    public static boolean serverIs(Servers server) {
-        if (!mc.isSingleplayer() && clickGUI.getCurrentServer() != null) {
-            return clickGUI.getCurrentServer().equals(server);
+    private static ClickGUI getClickGUI() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.mcDataDir == null) return null;
+        ModuleManager modules = Novoline.getInstance().getModuleManager();
+        if (modules == null) return null;
+        try {
+            return modules.getModule(ClickGUI.class);
+        } catch (UnregisteredModuleException e) {
+            return null;
         }
+    }
 
-        return false;
+    public static boolean serverIs(Servers server) {
+        Minecraft mc = Minecraft.getInstance();
+        if (server == null || mc == null || mc.isSingleplayer()) return false;
+        ClickGUI clickGUI = getClickGUI();
+        return clickGUI != null && clickGUI.getCurrentServer() == server;
     }
 
     public static boolean channelIs(Channels channel) {
-        return clickGUI.getChannel().equals(channel);
+        if (channel == null) return false;
+        ClickGUI clickGUI = getClickGUI();
+        return clickGUI != null && clickGUI.getChannel() == channel;
     }
 
     public static void checkHypixel(ServerData serverData) {
-        if (serverData.serverIP.toLowerCase().contains("hypixel.net") && !hostModified("hypixel") && !fakeHypixel) {
+        if (serverData != null && serverData.serverIP != null
+                && serverData.serverIP.toLowerCase(Locale.ROOT).contains("hypixel.net")
+                && !hostModified("hypixel") && !fakeHypixel) {
             hypixel = true;
         } else {
             hypixel = false;
-            clickGUI.setCurrentServer(Servers.NONE);
+            ClickGUI clickGUI = getClickGUI();
+            if (clickGUI != null) clickGUI.setCurrentServer(Servers.NONE);
         }
     }
 
@@ -49,15 +68,17 @@ public class ServerUtils {
     public static boolean hostModified(String server) {
         Path path = Paths.get(System.getenv("SystemDrive") + "\\Windows\\System32\\drivers\\etc\\hosts");
 
-        if (Files.notExists(path)) {
-            return false;
-        } else {
-            try {
-                return Files.lines(path).anyMatch(s -> s.toLowerCase().contains(server));
-            } catch (IOException e) {
-                mc.getNetHandler().getNetworkManager().closeChannel(new ChatComponentText(EnumChatFormatting.RED + "Connection error! Contact staff"));
-                return true;
+        if (Files.notExists(path)) return false;
+
+        try (Stream<String> lines = Files.lines(path)) {
+            return lines.anyMatch(s -> s.toLowerCase(Locale.ROOT).contains(server));
+        } catch (IOException | UncheckedIOException e) {
+            Minecraft mc = Minecraft.getInstance();
+            NetHandlerPlayClient handler = mc == null ? null : mc.getNetHandler();
+            if (handler != null) {
+                handler.getNetworkManager().closeChannel(new ChatComponentText(EnumChatFormatting.RED + "Connection error! Contact staff"));
             }
+            return true;
         }
     }
 
@@ -70,10 +91,11 @@ public class ServerUtils {
     }
 
     public static int inGameSeconds() {
-        return clickGUI.getTicks() / 20;
+        return inGameTicks() / 20;
     }
 
     public static int inGameTicks() {
-        return clickGUI.getTicks();
+        ClickGUI clickGUI = getClickGUI();
+        return clickGUI == null ? 0 : clickGUI.getTicks();
     }
 }

@@ -4,9 +4,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.shader.Framebuffer;
 import org.checkerframework.checker.nullness.qual.NonNull;
+import org.lwjgl.opengl.ContextCapabilities;
 import org.lwjgl.opengl.EXTFramebufferObject;
 import org.lwjgl.opengl.EXTPackedDepthStencil;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GLContext;
 
 import java.awt.*;
 
@@ -28,8 +30,9 @@ public final class OutlineUtils {
         GL11.glLineWidth(3f);
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glEnable(GL11.GL_STENCIL_TEST);
-        GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
+        GL11.glStencilMask(0xF);
         GL11.glClearStencil(0xF);
+        GL11.glClear(GL11.GL_STENCIL_BUFFER_BIT);
         GL11.glStencilFunc(GL11.GL_NEVER, 1, 0xF);
         GL11.glStencilOp(GL11.GL_REPLACE, GL11.GL_REPLACE, GL11.GL_REPLACE);
         GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_LINE);
@@ -78,24 +81,41 @@ public final class OutlineUtils {
     }
 
     public static void checkSetupFBO() {
-        final Framebuffer framebuffer = Minecraft.getInstance().getFramebuffer();
+        final Minecraft mc = Minecraft.getInstance();
+        final Framebuffer framebuffer = mc == null ? null : mc.getFramebuffer();
 
-        if (framebuffer != null && framebuffer.depthBuffer > -1) {
+        if (framebuffer != null) {
             setupFBO(framebuffer);
-
-            framebuffer.depthBuffer = -1;
         }
     }
 
     public static void setupFBO(@NonNull Framebuffer fbo) {
-        EXTFramebufferObject.glDeleteRenderbuffersEXT(fbo.depthBuffer);
+        if (fbo.depthBuffer < 0 || !OpenGlHelper.isFramebufferEnabled()) return;
+        ContextCapabilities caps = GLContext.getCapabilities();
+        if (!caps.OpenGL30 && !caps.GL_ARB_framebuffer_object && !caps.GL_EXT_packed_depth_stencil) return;
 
-        final int stencilDepthBufferId = EXTFramebufferObject.glGenRenderbuffersEXT();
-
-        EXTFramebufferObject.glBindRenderbufferEXT(EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
-        EXTFramebufferObject.glRenderbufferStorageEXT(EXTFramebufferObject.GL_RENDERBUFFER_EXT, EXTPackedDepthStencil.GL_DEPTH_STENCIL_EXT, Minecraft.getInstance().displayWidth, Minecraft.getInstance().displayHeight);
-        EXTFramebufferObject.glFramebufferRenderbufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, EXTFramebufferObject.GL_STENCIL_ATTACHMENT_EXT, EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
-        EXTFramebufferObject.glFramebufferRenderbufferEXT(EXTFramebufferObject.GL_FRAMEBUFFER_EXT, EXTFramebufferObject.GL_DEPTH_ATTACHMENT_EXT, EXTFramebufferObject.GL_RENDERBUFFER_EXT, stencilDepthBufferId);
+        int framebuffer = GL11.glGetInteger(EXTFramebufferObject.GL_FRAMEBUFFER_BINDING_EXT);
+        if (framebuffer != fbo.framebufferObject) fbo.bindFramebuffer(false);
+        try {
+            if (GL11.glGetInteger(GL11.GL_STENCIL_BITS) == 0) {
+                int renderbuffer = GL11.glGetInteger(EXTFramebufferObject.GL_RENDERBUFFER_BINDING_EXT);
+                OpenGlHelper.glBindRenderbuffer(OpenGlHelper.GL_RENDERBUFFER, fbo.depthBuffer);
+                try {
+                    // Reuse the depth renderbuffer so Framebuffer still owns and deletes it.
+                    OpenGlHelper.glRenderbufferStorage(OpenGlHelper.GL_RENDERBUFFER,
+                            EXTPackedDepthStencil.GL_DEPTH24_STENCIL8_EXT,
+                            fbo.framebufferTextureWidth, fbo.framebufferTextureHeight);
+                    OpenGlHelper.glFramebufferRenderbuffer(OpenGlHelper.GL_FRAMEBUFFER,
+                            EXTFramebufferObject.GL_STENCIL_ATTACHMENT_EXT, OpenGlHelper.GL_RENDERBUFFER, fbo.depthBuffer);
+                } finally {
+                    OpenGlHelper.glBindRenderbuffer(OpenGlHelper.GL_RENDERBUFFER, renderbuffer);
+                }
+            }
+        } finally {
+            if (framebuffer != fbo.framebufferObject) {
+                OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER, framebuffer);
+            }
+        }
     }
 
 }

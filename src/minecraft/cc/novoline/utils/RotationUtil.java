@@ -13,8 +13,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class RotationUtil {
 
     private static float[] serverAngles = new float[2];
-    private static Minecraft mc = Minecraft.getInstance();
-
     private RotationUtil() {
         throw new java.lang.UnsupportedOperationException("This is a utility class and cannot be instantiated");
     }
@@ -45,6 +43,7 @@ public final class RotationUtil {
 
     /** OpenNovoline's {@code RotationUtils#getRotationsToBlock}. */
     public static float[] getRotationsToBlock(BlockPos blockPos) {
+        Minecraft mc = Minecraft.getInstance();
         final double d = blockPos.getX() - mc.player.posX;
         final double d1 = blockPos.getY() - (mc.player.posY + mc.player.getEyeHeight());
         final double d2 = blockPos.getZ() - mc.player.posZ;
@@ -75,6 +74,9 @@ public final class RotationUtil {
             x += d;
             z += d;
             y++;
+        } else if (facing == net.minecraft.util.EnumFacing.DOWN) {
+            x += d;
+            z += d;
         } else {
             y += d;
         }
@@ -92,7 +94,9 @@ public final class RotationUtil {
     }
 
     public static net.minecraft.util.MovingObjectPosition rayTrace(float yaw, float pitch, double distance, float partialTicks) {
-        Vec3 eyePos = getPositionEyes(partialTicks);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.player == null || mc.world == null) return null;
+        Vec3 eyePos = mc.player.getPositionEyes(partialTicks);
         Vec3 lookVec = getVectorForRotation(pitch, yaw);
         Vec3 targetPos = eyePos.addVector(lookVec.xCoord * distance, lookVec.yCoord * distance, lookVec.zCoord * distance);
         return mc.world.rayTraceBlocks(eyePos, targetPos);
@@ -107,30 +111,23 @@ public final class RotationUtil {
     }
 
     public static Vec3 getPositionEyes(float partialTicks) {
-        return new Vec3(mc.player.posX, mc.player.posY + (double) mc.player.getEyeHeight(), mc.player.posZ);
+        Minecraft mc = Minecraft.getInstance();
+        return mc == null || mc.player == null ? null : mc.player.getPositionEyes(partialTicks);
     }
 
     public static float getYawChange(double posX, double posZ) {
-        final EntityPlayerSP player = mc.player;
+        final EntityPlayerSP player = Minecraft.getInstance().player;
         final double deltaX = posX - player.posX, // @off
                 deltaZ = posZ - player.posZ; // @on
 
-        final double yawToEntity;
-        final double v1 = Math.toDegrees(Math.atan(deltaZ / deltaX));
-
-        if (deltaZ < 0.0D && deltaX < 0.0D) {
-            yawToEntity = 90.0D + v1;
-        } else if (deltaZ < 0.0D && deltaX > 0.0D) {
-            yawToEntity = -90.0D + v1;
-        } else {
-            yawToEntity = Math.toDegrees(-Math.atan(deltaX / deltaZ));
-        }
+        if (deltaX == 0.0D && deltaZ == 0.0D) return 0.0F;
+        final double yawToEntity = -Math.toDegrees(Math.atan2(deltaX, deltaZ));
 
         return MathHelper.wrapAngleTo180_float(-(player.rotationYaw - (float) yawToEntity));
     }
 
     public static float[] getRotations(double posX, double posY, double posZ) {
-        EntityPlayerSP player = mc.player;
+        EntityPlayerSP player = Minecraft.getInstance().player;
         double x = posX - player.posX;
         double y = posY - (player.posY + (double) player.getEyeHeight());
         double z = posZ - player.posZ;
@@ -141,28 +138,39 @@ public final class RotationUtil {
     }
 
     public static float[] getRotationsEntity(EntityLivingBase entity) {
-        return mc.player.isMoving() ? getRotations(entity.posX + ThreadLocalRandom.current().nextDouble(0.03D, -0.03D), entity.posY + (double) entity.getEyeHeight() - 0.4D + ThreadLocalRandom.current().nextDouble(0.07D, -0.07D), entity.posZ + ThreadLocalRandom.current().nextDouble(0.03D, -0.03D)) : getRotations(entity.posX, entity.posY + (double) entity.getEyeHeight() - 0.4D, entity.posZ);
+        double x = entity.posX;
+        double y = entity.posY + entity.getEyeHeight() - 0.4D;
+        double z = entity.posZ;
+        if (Minecraft.getInstance().player.isMoving()) {
+            ThreadLocalRandom random = ThreadLocalRandom.current();
+            x += random.nextDouble(-0.03D, 0.03D);
+            y += random.nextDouble(-0.07D, 0.07D);
+            z += random.nextDouble(-0.03D, 0.03D);
+        }
+        return getRotations(x, y, z);
     }
 
     public static float getYawToPoint(double posX, double posZ) {
-        Minecraft instance = mc;
+        Minecraft instance = Minecraft.getInstance();
         double xDiff = posX - (instance.player.lastTickPosX + (instance.player.posX - instance.player.lastTickPosX) * instance.timer.elapsedPartialTicks), zDiff = posZ - (instance.player.lastTickPosZ + (instance.player.posZ - instance.player.lastTickPosZ) * instance.timer.elapsedPartialTicks), dist = MathHelper.sqrt_double(
                 xDiff * xDiff + zDiff * zDiff);
         return (float) (Math.atan2(zDiff, xDiff) * 180.0D / Math.PI) - 90.0F;
     }
 
     public static float getPitchChange(Entity entity, double posY) {
+        Minecraft mc = Minecraft.getInstance();
         final double deltaX = entity.posX - mc.player.posX;
 
         final double deltaZ = entity.posZ - mc.player.posZ;
         final double deltaY = posY - 2.2D + (double) entity.getEyeHeight() - mc.player.posY;
         final double distanceXZ = MathHelper.sqrt_double(deltaX * deltaX + deltaZ * deltaZ);
-        final double pitchToEntity = -Math.toDegrees(Math.atan(deltaY / distanceXZ));
+        final double pitchToEntity = -Math.toDegrees(Math.atan2(deltaY, distanceXZ));
 
         return -MathHelper.wrapAngleTo180_float(mc.player.rotationPitch - (float) pitchToEntity) - 2.5F;
     }
 
     public static float[] getRotationFromPosition(double x, double z, double y) {
+        Minecraft mc = Minecraft.getInstance();
         final double xDiff = x - mc.player.posX, zDiff = z - mc.player.posZ, yDiff = y - mc.player.posY - 1.2D, dist = MathHelper.sqrt_double(
                 xDiff * xDiff + zDiff * zDiff);
         final float yaw = (float) (Math.atan2(zDiff, xDiff) * 180.0D / Math.PI) - 90.0F, pitch = (float) -(Math.atan2(yDiff,
@@ -172,6 +180,7 @@ public final class RotationUtil {
     }
 
     public static float[] aimAtLocation(double positionX, double positionY, double positionZ) {
+        Minecraft mc = Minecraft.getInstance();
         final double x = positionX - mc.player.posX, // @off
                 y = positionY - mc.player.posY,
                 z = positionZ - mc.player.posZ,
@@ -182,7 +191,7 @@ public final class RotationUtil {
 
     public static float[] getAngles(EntityLivingBase entity) {
         if (entity == null) return null;
-        final EntityPlayerSP player = mc.player;
+        final EntityPlayerSP player = Minecraft.getInstance().player;
 
         final double diffX = entity.posX - player.posX,
                 diffY = entity.posY + entity.getEyeHeight() * 0.9 - (player.posY + player.getEyeHeight()),
@@ -197,7 +206,7 @@ public final class RotationUtil {
 
     public static float[] getAngles(BlockPos pos) {
         double posX = pos.getX(), posY = pos.getY(), posZ = pos.getZ();
-        final EntityPlayerSP player = mc.player;
+        final EntityPlayerSP player = Minecraft.getInstance().player;
 
         final double diffX = posX - player.posX,
                 diffY = posY - (player.posY + player.getEyeHeight()),
@@ -212,7 +221,7 @@ public final class RotationUtil {
 
     public static float[] getAngles(Vec3 vector) {
         double posX = vector.getX(), posY = vector.getY(), posZ = vector.getZ();
-        final EntityPlayerSP player = mc.player;
+        final EntityPlayerSP player = Minecraft.getInstance().player;
 
         final double diffX = posX - player.posX,
                 diffY = posY - (player.posY + player.getEyeHeight()),
@@ -245,6 +254,7 @@ public final class RotationUtil {
     }
 
     public static double[] getDistance(double x, double z, double y) {
+        Minecraft mc = Minecraft.getInstance();
         final double distance = MathHelper.sqrt_double(x * x + z * z), // @off
                 yaw = Math.atan2(z, x) * 180.0D / Math.PI - 90.0F,
                 pitch = -(Math.atan2(y, distance) * 180.0D / Math.PI); // @on

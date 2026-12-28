@@ -1,6 +1,7 @@
 package cc.novoline.utils;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
@@ -23,7 +24,11 @@ public final class ChatUtils {
     }
 
     public void displayClientSided() {
-        Minecraft.getInstance().player.addChatMessage(this.message);
+        Minecraft mc = Minecraft.getInstance();
+        EntityPlayerSP player = mc == null ? null : mc.player;
+        if (player != null) {
+            player.addChatMessage(this.message);
+        }
     }
 
     //region Lombok
@@ -41,25 +46,20 @@ public final class ChatUtils {
         }
 
         private final ChatComponentText theMessage;
-        private boolean useDefaultMessageColor;
+        private final boolean useDefaultMessageColor;
         private ChatStyle workingStyle;
         private ChatComponentText workerMessage;
 
         public ChatMessageBuilder(final boolean prependDefaultPrefix, final boolean useDefaultMessageColor) {
             this.theMessage = new ChatComponentText("");
-            this.useDefaultMessageColor = false;
             this.workingStyle = new ChatStyle();
-            this.workerMessage = new ChatComponentText("");
             if (prependDefaultPrefix)
                 this.theMessage.appendSibling(new ChatMessageBuilder(false, false).appendText(EnumChatFormatting.AQUA + "Stella ").setColor(EnumChatFormatting.RED).build().getChatComponent());
             this.useDefaultMessageColor = useDefaultMessageColor;
         }
 
         public ChatMessageBuilder() {
-            this.theMessage = new ChatComponentText("");
-            this.useDefaultMessageColor = false;
-            this.workingStyle = new ChatStyle();
-            this.workerMessage = new ChatComponentText("");
+            this(false, false);
         }
 
         public ChatMessageBuilder appendText(final String text) {
@@ -98,12 +98,17 @@ public final class ChatUtils {
         }
 
         public ChatUtils build() {
-            this.appendSibling();
-            return new ChatUtils(this.theMessage);
+            ChatComponentText message = this.theMessage.createCopy();
+            if (this.workerMessage != null) {
+                message.appendSibling(this.workerMessage.createCopy().setChatStyle(this.workingStyle.createShallowCopy()));
+            }
+            return new ChatUtils(message);
         }
 
         private void appendSibling() {
-            this.theMessage.appendSibling(this.workerMessage.setChatStyle(this.workingStyle));
+            if (this.workerMessage != null) {
+                this.theMessage.appendSibling(this.workerMessage.setChatStyle(this.workingStyle));
+            }
         }
 
     }

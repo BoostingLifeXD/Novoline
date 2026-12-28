@@ -12,8 +12,6 @@ import net.minecraft.item.ItemStack;
  */
 public class ItemUtil {
 
-    private static final Minecraft mc = Minecraft.getInstance();
-
     public static boolean isBlock(ItemStack itemStack) {
         if (itemStack == null || itemStack.stackSize < 1) {
             return false;
@@ -26,17 +24,20 @@ public class ItemUtil {
     }
 
     public static boolean isContainerBlock(ItemBlock itemBlock) {
+        if (itemBlock == null) return false;
         Block block = itemBlock.getBlock();
         if (BlockUtil.isContainer(block)) return false;
         return BlockUtil.isStairs(block);
     }
 
     public static boolean isHoldingBlock() {
-        return isBlock(mc.player.getHeldItem());
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.player != null && isBlock(mc.player.getHeldItem());
     }
 
     public static boolean hasHoldItem() {
-        ItemStack itemStack = mc.player.getHeldItem();
+        Minecraft mc = Minecraft.getInstance();
+        ItemStack itemStack = mc == null || mc.player == null ? null : mc.player.getHeldItem();
         return itemStack != null && itemStack.stackSize >= 1;
     }
 }
