@@ -50,7 +50,7 @@ public final class KeybindSerializer implements TypeSerializer<ModuleKeybind> {
         final String type = node.getNode("type").getString();
         if (type == null) return null;
 
-        final Integer key = node.getNode("key").getValue(Types::asInt, null);
+        final Integer key = node.getNode("key").getValue(Types::asInt, (Integer) null);
         if (key == null) return null;
 
         try {
