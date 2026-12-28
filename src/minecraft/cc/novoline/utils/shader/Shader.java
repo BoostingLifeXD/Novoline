@@ -1,109 +1,98 @@
 package cc.novoline.utils.shader;
 
 import cc.novoline.Novoline;
-import org.apache.commons.io.IOUtils;
-import org.lwjgl.opengl.*;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL20;
 
-import java.io.InputStream;
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 
 public abstract class Shader {
     private int program;
-
-    private Map<String, Integer> uniformsMap;
+    private final Deque<Integer> previousPrograms = new ArrayDeque<>();
+    private final Map<String, Integer> uniformsMap = new HashMap<>();
+    private boolean uniformsReady;
 
     public Shader(final String fragmentShader) {
-        int vertexShaderID, fragmentShaderID;
-
+        String base = "/assets/minecraft/liquidbounce/shader/";
         try {
-            final InputStream vertexStream = getClass().getResourceAsStream("/assets/minecraft/liquidbounce/shader/vertex.vert");
-            vertexShaderID = createShader(IOUtils.toString(vertexStream), ARBVertexShader.GL_VERTEX_SHADER_ARB);
-            IOUtils.closeQuietly(vertexStream);
-
-            final InputStream fragmentStream = getClass().getResourceAsStream("/assets/minecraft/liquidbounce/shader/fragment/" + fragmentShader);
-            fragmentShaderID = createShader(IOUtils.toString(fragmentStream), ARBFragmentShader.GL_FRAGMENT_SHADER_ARB);
-            IOUtils.closeQuietly(fragmentStream);
-        }catch(final Exception e) {
-            e.printStackTrace();
+            program = ShaderProgram.create(ShaderProgram.readSource(base + "vertex.vert"),
+                    ShaderProgram.readSource(base + "fragment/" + fragmentShader));
+        } catch (IOException | RuntimeException e) {
+            Novoline.getLogger().warn("[Shader] Failed to load " + fragmentShader, e);
             return;
         }
-
-        if(vertexShaderID == 0 || fragmentShaderID == 0)
-            return;
-
-        program = ARBShaderObjects.glCreateProgramObjectARB();
-
-        if(program == 0)
-            return;
-
-        ARBShaderObjects.glAttachObjectARB(program, vertexShaderID);
-        ARBShaderObjects.glAttachObjectARB(program, fragmentShaderID);
-
-        ARBShaderObjects.glLinkProgramARB(program);
-        ARBShaderObjects.glValidateProgramARB(program);
-
         Novoline.getLogger().info("[Shader] Successfully loaded: " + fragmentShader);
     }
 
     public void startShader() {
-        GL11.glPushMatrix();
-        GL20.glUseProgram(program);
-
-        if(uniformsMap == null) {
-            uniformsMap = new HashMap<>();
-            setupUniforms();
+        if (program == 0) {
+            return;
         }
 
-        updateUniforms();
+        int previous = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        GL11.glPushMatrix();
+        previousPrograms.push(previous);
+        try {
+            GL20.glUseProgram(program);
+            if (!uniformsReady) {
+                setupUniforms();
+                uniformsReady = true;
+            }
+            updateUniforms();
+        } catch (RuntimeException | Error e) {
+            if (!uniformsReady) {
+                uniformsMap.clear();
+            }
+            restoreProgram();
+            throw e;
+        }
     }
 
     public void stopShader() {
-        GL20.glUseProgram(0);
-        GL11.glPopMatrix();
+        if (!previousPrograms.isEmpty()) {
+            restoreProgram();
+        }
+    }
+
+    private void restoreProgram() {
+        try {
+            GL20.glUseProgram(previousPrograms.pop());
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    public void deleteShader() {
+        while (!previousPrograms.isEmpty()) {
+            stopShader();
+        }
+        if (program != 0) {
+            GL20.glDeleteProgram(program);
+            program = 0;
+            uniformsMap.clear();
+        }
     }
 
     public abstract void setupUniforms();
 
     public abstract void updateUniforms();
 
-    private int createShader(String shaderSource, int shaderType) {
-        int shader = 0;
-
-        try {
-            shader = ARBShaderObjects.glCreateShaderObjectARB(shaderType);
-
-            if(shader == 0)
-                return 0;
-
-            ARBShaderObjects.glShaderSourceARB(shader, shaderSource);
-            ARBShaderObjects.glCompileShaderARB(shader);
-
-            if(ARBShaderObjects.glGetObjectParameteriARB(shader, ARBShaderObjects.GL_OBJECT_COMPILE_STATUS_ARB) == GL11.GL_FALSE)
-                throw new RuntimeException("Error creating shader: " + getLogInfo(shader));
-
-            return shader;
-        }catch(final Exception e) {
-            ARBShaderObjects.glDeleteObjectARB(shader);
-            throw e;
-
-        }
-    }
-
-    private String getLogInfo(int i) {
-        return ARBShaderObjects.glGetInfoLogARB(i, ARBShaderObjects.glGetObjectParameteriARB(i, ARBShaderObjects.GL_OBJECT_INFO_LOG_LENGTH_ARB));
-    }
-
     public void setUniform(final String uniformName, final int location) {
         uniformsMap.put(uniformName, location);
     }
 
     public void setupUniform(final String uniformName) {
-        setUniform(uniformName, GL20.glGetUniformLocation(program, uniformName));
+        if (program != 0) {
+            setUniform(uniformName, GL20.glGetUniformLocation(program, uniformName));
+        }
     }
 
     public int getUniform(final String uniformName) {
-        return uniformsMap.get(uniformName);
+        return uniformsMap.getOrDefault(uniformName, -1);
     }
 
     public int getProgramId() {
