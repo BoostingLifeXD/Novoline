@@ -4,6 +4,7 @@ import cc.novoline.utils.fonts.api.FontFamily;
 import cc.novoline.utils.fonts.api.FontRenderer;
 import cc.novoline.utils.fonts.api.FontType;
 import it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
+import java.util.Objects;
 
 /**
  * @author Artyom Popov
@@ -15,8 +16,8 @@ final class SimpleFontFamily extends Int2ObjectAVLTreeMap<FontRenderer> implemen
 	private final java.awt.Font awtFont;
 
 	private SimpleFontFamily(FontType fontType, java.awt.Font awtFont) {
-		this.fontType = fontType;
-		this.awtFont = awtFont;
+		this.fontType = Objects.requireNonNull(fontType, "fontType");
+		this.awtFont = Objects.requireNonNull(awtFont, "awtFont");
 	}
 
 	static FontFamily create(FontType fontType, java.awt.Font awtFont) {
@@ -24,7 +25,11 @@ final class SimpleFontFamily extends Int2ObjectAVLTreeMap<FontRenderer> implemen
 	}
 
 	@Override
-	public FontRenderer ofSize(int size) {
+	public synchronized FontRenderer ofSize(int size) {
+		if (size <= 0) {
+			throw new IllegalArgumentException("Font size must be positive: " + size);
+		}
+
 		return computeIfAbsent(size, ignored -> {
 			return SimpleFontRenderer.create(awtFont.deriveFont(java.awt.Font.PLAIN, size));
 		});

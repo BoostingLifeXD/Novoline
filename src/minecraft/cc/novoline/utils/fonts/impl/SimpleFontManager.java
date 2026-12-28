@@ -4,10 +4,12 @@ import cc.novoline.utils.SneakyThrowing;
 import cc.novoline.utils.fonts.api.FontFamily;
 import cc.novoline.utils.fonts.api.FontManager;
 import cc.novoline.utils.fonts.api.FontType;
-import java.awt.*;
+import java.awt.Font;
+import java.awt.FontFormatException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.EnumMap;
+import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
@@ -39,7 +41,8 @@ public final class SimpleFontManager implements FontManager {
 
 		private FontRegistry() { super(FontType.class); }
 
-		private FontFamily fontFamily(FontType fontType) {
+		private synchronized FontFamily fontFamily(FontType fontType) {
+			Objects.requireNonNull(fontType, "fontType");
 			return computeIfAbsent(fontType, ignored -> {
 				try {
 					return SimpleFontFamily.create(fontType, readFontFromResources(fontType));
@@ -67,10 +70,10 @@ public final class SimpleFontManager implements FontManager {
 		}
 
 		private static java.awt.Font readFont(InputStream resource) {
-			java.awt.Font font;
+			Font font;
 
 			try {
-				font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, resource);
+				font = Font.createFont(Font.TRUETYPE_FONT, resource);
 			} catch(FontFormatException e) {
 				throw new RuntimeException("Resource does not contain the required font tables for the specified format", e);
 			} catch(IOException e) {
