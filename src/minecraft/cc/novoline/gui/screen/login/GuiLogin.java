@@ -2,6 +2,7 @@ package cc.novoline.gui.screen.login;
 
 import cc.novoline.Initializer;
 import cc.novoline.Novoline;
+import cc.novoline.auth.UserRoster;
 import cc.novoline.gui.button.HydraButton;
 import cc.novoline.gui.screen.login.textbox.UIDField;
 import cc.novoline.utils.RenderUtils;
@@ -10,364 +11,243 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
-import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.ResourceLocation;
-
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 
-import java.awt.*;
-import java.io.*;
-import java.util.Objects;
-
-import static cc.novoline.Novoline.getLocalUsername;
-
+import java.awt.Color;
+import java.io.IOException;
 
 public class GuiLogin extends GuiScreen {
 
-    private String status;
-
-
-    private long ticks;
-    private boolean launched = true;
-    private boolean authenticated = false;
-    private boolean darkTheme = false;
-    private boolean falseError;
-    /** True while the HTTP verify request for the current attempt is in flight. */
-    private boolean loggingIn;
-    /** Set once {@link Initializer#onProtection(String)} has been invoked for this login. */
-    private boolean protectionStarted;
-    /** Minimum gap between two login attempts (ms), so failures cannot spam the server. */
+    private static final int CONTROL_WIDTH = 140;
+    private static final int CONTROL_HEIGHT = 30;
+    private static final int GAP = 5;
+    private static final int PADDING = 20;
+    private static final int ACCENT = 0xFF009687;
+    private static final int HOVER_ACCENT = new Color(ACCENT).brighter().getRGB();
     private static final long LOGIN_COOLDOWN_MS = 1500L;
-    private long lastAttemptAt;
-    private String token = null;
-    private float fraction;
-    public int alpha = 0;
+    private static final long SUCCESS_DELAY_MS = 250L;
 
     private BackGround backgroundShader;
-    private long initTime = System.currentTimeMillis(); // Initialize as a failsafe
-
-    private final Color blackish = new Color(20, 23, 26);
-    private final Color black = new Color(40, 46, 51);
-    private final Color blueish = new Color(0, 150, 135);
-    private final Color blue = new Color(0xFF2B71B1);
-    private final String path = Novoline.getInstance().getPathString() + "theme.txt";
-
-    public GuiLogin() {
-        status = "Idle";
-    }
+    private long initTime;
+    private UIDField nameField;
+    private UIDField uidField;
+    private HydraButton loginButton;
+    private String errorMessage;
+    private float bannerY;
+    private long lastAttemptAt;
+    private long authenticatedAt;
+    private Thread loginThread;
 
     @Override
     public void initGui() {
         Display.setTitle("Novoline - GuiLogin");
-        initTime = System.currentTimeMillis();
-        try {
-            backgroundShader = new BackGround("/assets/minecraft/background/mainmenu.fsh");
-        } catch (IOException var9) {
-            throw new IllegalStateException("Failed to load backgound shader", var9);
+        if (backgroundShader == null) {
+            initTime = System.currentTimeMillis();
+            try {
+                backgroundShader = new BackGround("/assets/minecraft/background/mainmenu.fsh");
+            } catch (IOException e) {
+                throw new IllegalStateException("Failed to load background shader", e);
+            }
         }
 
-        buttonList.add(button);
-        nameField = new UIDField(2, mc.fontRendererObj, (int) hWidth - 70, (int) hHeight - 70, 140, 30, "Username");
-        field = new UIDField(1, mc.fontRendererObj, (int) hWidth - 70, (int) hHeight - 35, 140, 30, "User-ID");
-        alpha = 100;
-        darkTheme = true;
-        super.initGui();
+        int left = width / 2 - CONTROL_WIDTH / 2;
+        int uidY = height / 2 - CONTROL_HEIGHT - GAP;
+        int nameY = uidY - CONTROL_HEIGHT - GAP;
+        if (nameField == null) {
+            nameField = new UIDField(2, fontRendererObj, left, nameY, CONTROL_WIDTH, CONTROL_HEIGHT, "Username");
+            uidField = new UIDField(1, fontRendererObj, left, uidY, CONTROL_WIDTH, CONTROL_HEIGHT, "User-ID");
+            // Validate the entire value so typing and pasting follow the same rules.
+            nameField.func_175205_a(value -> value.chars().allMatch(c -> Character.isLetterOrDigit(c) || c == '_'));
+            uidField.func_175205_a(value -> value.chars().allMatch(Character::isDigit));
+            focus(nameField);
+        } else {
+            nameField.updateCoordinates(left, nameY);
+            uidField.updateCoordinates(left, uidY);
+        }
+
+        loginButton = new HydraButton(0, left, height / 2 + GAP, CONTROL_WIDTH, CONTROL_HEIGHT, "Log In");
+        loginButton.enabled = loginThread == null && authenticatedAt == 0;
+        buttonList.add(loginButton);
+        Keyboard.enableRepeatEvents(true);
     }
 
-    private float hHeight = 540;
-    private float hWidth = 960;
-    private float errorBoxHeight = 0;
+    @Override
+    public void onGuiClosed() {
+        Keyboard.enableRepeatEvents(false);
+        loginThread = null;
+        authenticatedAt = 0;
+    }
 
-    HydraButton button = new HydraButton(0, (int) hWidth - 70, (int) (hHeight + 5), 140, 30, "Log In");
-    UIDField field;
-    UIDField nameField;
+    @Override
+    public void updateScreen() {
+        nameField.updateCursorCounter();
+        uidField.updateCursorCounter();
+
+        if (authenticatedAt != 0 && System.currentTimeMillis() - authenticatedAt >= SUCCESS_DELAY_MS) {
+            authenticatedAt = 0;
+            try {
+                // The initializer opens the main menu on success.
+                Initializer.getInstance().onProtection(null);
+            } catch (RuntimeException e) {
+                lastAttemptAt = System.currentTimeMillis();
+                showError("Login failed. Please try again later.", nameField);
+            }
+        }
+    }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-
-        ScaledResolution sr1 = new ScaledResolution(this.mc);
         GlStateManager.disableCull();
-        this.backgroundShader.useShader((int) (sr1.getScaledWidth() * 2.0f), (int) (sr1.getScaledHeight() * 2.0f), (float) mouseX, (float) mouseY, (float) (System.currentTimeMillis() - initTime) / 1000.0F);
-        GL11.glBegin(7);
-        GL11.glVertex2f(-1.0F, -1F);
+        backgroundShader.useShader(mc.displayWidth, mc.displayHeight, mouseX, mouseY,
+                (System.currentTimeMillis() - initTime) / 1000.0F);
+        GL11.glBegin(GL11.GL_QUADS);
+        GL11.glVertex2f(-1.0F, -1.0F);
         GL11.glVertex2f(-1.0F, 1.0F);
         GL11.glVertex2f(1.0F, 1.0F);
         GL11.glVertex2f(1.0F, -1.0F);
         GL11.glEnd();
         GL20.glUseProgram(0);
 
-        ScaledResolution scaledResolution = new ScaledResolution(mc);
-        int scaledWidthScaled = scaledResolution.getScaledWidth();
-        int scaledHeightScaled = scaledResolution.getScaledHeight();
+        int centerX = width / 2;
+        int halfWidth = CONTROL_WIDTH / 2 + PADDING;
+        int top = (int) nameField.yPosition - PADDING;
+        int bottom = (int) loginButton.yPosition + CONTROL_HEIGHT + PADDING;
+        Gui.drawRect(0, 0, width, height, 0x96000000);
+        RenderUtils.drawBorderedRect(centerX - halfWidth, top, centerX + halfWidth, bottom,
+                0.3f, 0x50000000, 0x32000000);
+        drawCenteredStringTop("NOVOLINE", top, ACCENT);
 
-        if (launched && darkTheme && fraction != 1.0049993F) {
-            fraction = 1.0049993F;
-        }
-
-        if (darkTheme && fraction < 1) {
-            fraction += 0.015;
-        } else if (!darkTheme && fraction > 0) {
-            fraction -= 0.015;
-        }
-
-        if (mouseX <= 20 && mouseY <= 20 && alpha < 255) {
-            alpha++;
-        } else if (alpha > 100) {
-            alpha--;
-        }
-
-        Color whiteish = new Color(0xFFF4F5F8);
-        Color white = Color.WHITE;
-        Color shitGray = new Color(150, 150, 150);
-
-        button.setColor(interpolateColor(
-                button.hovered(mouseX, mouseY) ? blue.brighter() : blue,
-                button.hovered(mouseX, mouseY) ? blueish.brighter() : blueish,
-                fraction));
-        field.setColor(interpolateColor(white, black, fraction));
-        field.setTextColor(interpolateColor(shitGray, white, fraction));
-        nameField.setColor(interpolateColor(white, black, fraction));
-        nameField.setTextColor(interpolateColor(shitGray, white, fraction));
-
-        button.updateCoordinates(hWidth - 70, hHeight + 5);
-        field.updateCoordinates(hWidth - 70, hHeight - 35);
-        nameField.updateCoordinates(hWidth - 70, hHeight - 70);
-
-
-        hHeight = hHeight + (scaledHeightScaled / 2 - hHeight) * 0.02f;
-        hWidth = scaledWidthScaled / 2;
-        Gui.drawRect(0, 0, scaledWidthScaled, scaledHeightScaled, new Color(0,0,0,150).getRGB());
-
-        RenderUtils.drawBorderedRect(hWidth - 90, hHeight - 90, hWidth + 90, hHeight + 55, 0.3f, new Color(0,0,0,80).getRGB(),
-                new Color(0,0,0,50).getRGB());
-
-        // LOGO
-        drawCenteredStringTop("NOVOLINE", hWidth, hHeight - 90, interpolateColor(blue, blueish, fraction));
-        //fontRendererObj.drawString("L", (int) (hWidth - 72), (int) (hHeight - 90), interpolateColor(blue, blueish, fraction));
-
-
-        // LOG IN BUTTON
-        button.drawButton(mc, mouseX, mouseY);
-
-        //STATUS
-        if (status.startsWith("Idle") || status.startsWith("Initializing") || status.startsWith("Logging")) {
-            drawCenteredStringTop(status, hWidth, hHeight + 45, interpolateColor(new Color(150, 150, 150), white, fraction));
-            errorBoxHeight = 0;
-        } else {
-            int statusWidth = fontRendererObj.getStringWidth(status);
-            if (status.equals("Success")) {
-                errorBoxHeight = errorBoxHeight + (10 - errorBoxHeight) * 0.01f;
-                RenderUtils.drawBorderedRect(hWidth - statusWidth / 2 - 10, errorBoxHeight, hWidth + statusWidth / 2 + 10, errorBoxHeight + 12, 1f, new Color(170, 253, 126).getRGB(), interpolateColor(new Color(232, 255, 213), new Color(232, 255, 213).darker().darker(), fraction));
-                drawCenteredStringTop(status, hWidth, errorBoxHeight + 7 - fontRendererObj.getHeight() / 2, new Color(201, 255, 167).darker().getRGB());
-            } else {
-                errorBoxHeight = errorBoxHeight + (10 - errorBoxHeight) * 0.01f;
-                RenderUtils.drawBorderedRect(hWidth - statusWidth / 2 - 10, errorBoxHeight, hWidth + statusWidth / 2 + 10, errorBoxHeight + 12, 1f, 0xFFF5DAE1, interpolateColor(new Color(0xFFF8E5E8), new Color(0xFFF8E5E8).darker().darker(), fraction));
-                drawCenteredStringTop(status, hWidth, errorBoxHeight + 7 - fontRendererObj.getHeight() / 2, 0XFFEB6E85);
-            }
-        }
-
-        // USERNAME TEXTBOX
+        // GuiScreen skips the Log In button in its draw loop.
+        loginButton.setColor(loginButton.hovered(mouseX, mouseY) ? HOVER_ACCENT : ACCENT);
+        loginButton.drawButton(mc, mouseX, mouseY);
+        drawStatus(bottom - PADDING / 2);
         nameField.drawTextBox();
-
-        // UID TEXTBOX
-        field.drawTextBox();
-
-        // CREDITS
-        String credits = "made by BoostingLife";
-        drawCenteredStringTop(credits, hWidth, scaledHeightScaled - fontRendererObj.getHeight() - 4, new Color(150, 150, 150).getRGB());
-
-        if (authenticated) {
-            this.status = "Success";
-            if (!protectionStarted && System.currentTimeMillis() - ticks > 250) {
-                protectionStarted = true;
-                try {
-                    Initializer.getInstance().onProtection(token);
-                    mc.displayGuiScreen(new GuiMainMenu());
-                } catch (Throwable t) {
-                    // Do not retry every frame (that spams login attempts); show the error
-                    // and let the user press Log In again after the cooldown.
-                    t.printStackTrace();
-                    authenticated = false;
-                    protectionStarted = false;
-                    falseError = true;
-                    loggingIn = false;
-                    button.enabled = true;
-                    lastAttemptAt = System.currentTimeMillis();
-                    status = "Login failed. Please try again later.";
-                }
-            }
-        }
-
-        if (falseError) {
-            // Previously this called mouseClicked() at the screen centre to restore
-            // focus, but that point lands on the Log In button, which re-triggered
-            // actionPerformed every frame after a failed login (login spam).
-            // Restore focus directly instead and never synthesise a button click.
-            nameField.setFocused(true);
-            field.setFocused(false);
-
-            falseError = false;
-        }
-
+        uidField.drawTextBox();
+        drawCenteredStringTop("made by BoostingLife", height - fontRendererObj.getHeight() - 4, 0xFF969696);
         super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
-    /** Draws vanilla text horizontally centered on {@code centerX}. */
-    private void drawCenteredStringTop(String text, float centerX, float y, int color) {
-        fontRendererObj.drawString(text, (int) (centerX - fontRendererObj.getStringWidth(text) / 2.0f), (int) y, color);
+    private void drawStatus(int y) {
+        boolean success = authenticatedAt != 0;
+        if (!success && errorMessage == null) {
+            drawCenteredStringTop(loginThread == null ? "Idle" : "Logging in", y, 0xFFFFFFFF);
+            bannerY = 0;
+            return;
+        }
+
+        String message = success ? "Success" : errorMessage;
+        int halfWidth = fontRendererObj.getStringWidth(message) / 2 + 10;
+        bannerY += (10 - bannerY) * 0.01f;
+        RenderUtils.drawBorderedRect(width / 2 - halfWidth, bannerY, width / 2 + halfWidth, bannerY + 12,
+                1f, success ? 0xFFAAFD7E : 0xFFF5DAE1, success ? 0xFF717C68 : 0xFF797071);
+        drawCenteredStringTop(message, (int) bannerY + 7 - fontRendererObj.getHeight() / 2,
+                success ? 0xFF8CB274 : 0xFFEB6E85);
+    }
+
+    private void drawCenteredStringTop(String text, int y, int color) {
+        fontRendererObj.drawString(text, (int) (width / 2 - fontRendererObj.getStringWidth(text) / 2.0f), y, color);
+    }
+
+    private void focus(UIDField field) {
+        nameField.setFocused(field == nameField);
+        uidField.setFocused(field == uidField);
     }
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
-        if (nameField.isFocused() && isNameKey(typedChar, keyCode)) {
-            String previous = nameField.getText();
-            nameField.textboxKeyTyped(typedChar, keyCode);
-            if (!previous.equals(nameField.getText())) {
-                resetLoginMessage();
-            }
+        if (!loginButton.enabled) {
+            return;
         }
 
-        if (field.isFocused() && isUidKey(typedChar, keyCode)) {
+        if (keyCode == Keyboard.KEY_TAB) {
+            if (!Keyboard.isRepeatEvent()) {
+                focus(nameField.isFocused() ? uidField : nameField);
+            }
+        } else if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
+            if (!Keyboard.isRepeatEvent()) {
+                actionPerformed(loginButton);
+            }
+        } else {
+            UIDField field = nameField.isFocused() ? nameField : uidField;
             String previous = field.getText();
             field.textboxKeyTyped(typedChar, keyCode);
             if (!previous.equals(field.getText())) {
-                resetLoginMessage();
+                errorMessage = null;
             }
         }
-
-        if (keyCode == 64) {
-            mc.displayGuiScreen(this);
-        }
-    }
-
-    /** Keys the Username field accepts: letters/digits/underscore, editing keys and Ctrl combos. */
-    private boolean isNameKey(char typedChar, int keyCode) {
-        return Character.isLetterOrDigit(typedChar) || typedChar == '_' || isEditKey(keyCode);
-    }
-
-    /**
-     * Keys the UID field accepts: digits (top row or numpad), editing keys and
-     * Ctrl combos. The digit check uses the typed character so the numpad
-     * (keyCode 71..82) works just like the top-row keys.
-     */
-    private boolean isUidKey(char typedChar, int keyCode) {
-        return Character.isDigit(typedChar) || isEditKey(keyCode);
-    }
-
-    /** Editing keys that every text box should get (backspace, delete, arrows, home/end, Ctrl combos). */
-    private boolean isEditKey(int keyCode) {
-        if (keyCode == 14 || keyCode == 211 || keyCode == 203 || keyCode == 205
-                || keyCode == 199 || keyCode == 207 || keyCode == 201 || keyCode == 209) {
-            return true; // backspace, delete, left, right, home, end, up, down
-        }
-
-        // Ctrl+A / C / V / X
-        return isCtrlKeyDown();
     }
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
         nameField.mouseClicked(mouseX, mouseY, mouseButton);
-        field.mouseClicked(mouseX, mouseY, mouseButton);
-
+        uidField.mouseClicked(mouseX, mouseY, mouseButton);
         super.mouseClicked(mouseX, mouseY, mouseButton);
     }
 
     @Override
     protected void actionPerformed(GuiButton button) throws IOException {
-        if (button.id == 0) {
-            // 防刷屏：验证中 / 成功后 / 失败冷却中都不再发起新的登录
-            if (loggingIn || authenticated) {
-                button.enabled = false;
-                return;
-            }
-
-            if (System.currentTimeMillis() - lastAttemptAt < LOGIN_COOLDOWN_MS) {
-                button.enabled = true;
-                return;
-            }
-
-            button.enabled = false;
-            resetLoginMessage();
-
-            final String username = nameField.getText().trim();
-            final String uid = field.getText().trim();
-
-            if (username.isEmpty()) {
-                falseError = true;
-                status = "Please enter your username.";
-                button.enabled = true;
-            } else if (uid.isEmpty()) {
-                falseError = true;
-                status = "Please enter your UID.";
-                button.enabled = true;
-            } else {
-                status = "Logging in";
-                loggingIn = true;
-                lastAttemptAt = System.currentTimeMillis();
-
-                // 验证走 HTTP（内网验证服务），放到后台线程避免卡住界面
-                final Thread thread = new Thread(() -> {
-                    boolean valid = false;
-
-                    try {
-                        valid = Novoline.isValidUser(username, uid);
-                    } catch (Exception ignored) {
-                        // Treat an unexpected verification failure like a rejected login.
-                    }
-
-                    final boolean loginValid = valid;
-                    Minecraft.getInstance().addScheduledTask(() -> {
-                        loggingIn = false;
-                        button.enabled = true;
-
-                        if (loginValid) {
-                            Novoline.setLoggedInUser(username, uid);
-                            cc.novoline.auth.UserRoster.refreshNow();
-                            authenticated = true;
-                            protectionStarted = false;
-                            ticks = System.currentTimeMillis();
-                            status = "Logging in";
-                        } else {
-                            falseError = true;
-                            status = "An error occurred while logging in. Contact the admins.";
-                        }
-                    });
-                }, "novoline-auth");
-
-                thread.setDaemon(true);
-                thread.start();
-            }
-
-            mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("random.orb"), -1F));
+        if (button != loginButton) {
+            super.actionPerformed(button);
+            return;
+        }
+        if (!loginButton.enabled || System.currentTimeMillis() - lastAttemptAt < LOGIN_COOLDOWN_MS) {
             return;
         }
 
-        super.actionPerformed(button);
-    }
-
-    private void resetLoginMessage() {
-        falseError = false;
-
-        if (!loggingIn && !authenticated) {
-            status = "Idle";
+        String username = nameField.getText();
+        String uid = uidField.getText();
+        if (username.isEmpty()) {
+            showError("Please enter your username.", nameField);
+        } else if (uid.isEmpty()) {
+            showError("Please enter your UID.", uidField);
+        } else {
+            errorMessage = null;
+            loginButton.enabled = false;
+            lastAttemptAt = System.currentTimeMillis();
+            Minecraft client = mc;
+            loginThread = new Thread(() -> verifyLogin(client, username, uid), "novoline-auth");
+            loginThread.setDaemon(true);
+            loginThread.start();
         }
+
+        mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("random.orb"), -1F));
     }
 
-    private int interpolateColor(Color color1, Color color2, float fraction) {
-        int red = (int) (color1.getRed() + (color2.getRed() - color1.getRed()) * fraction);
-        int green = (int) (color1.getGreen() + (color2.getGreen() - color1.getGreen()) * fraction);
-        int blue = (int) (color1.getBlue() + (color2.getBlue() - color1.getBlue()) * fraction);
-        int alpha = (int) (color1.getAlpha() + (color2.getAlpha() - color1.getAlpha()) * fraction);
+    private void verifyLogin(Minecraft client, String username, String uid) {
+        Thread attempt = Thread.currentThread();
+        boolean valid = false;
         try {
-            return new Color(red, green, blue, alpha).getRGB();
-        } catch (Exception ex) {
-            return new Color(255,255,255).getRGB();
+            valid = Novoline.isValidUser(username, uid);
+        } catch (Exception ignored) {
+            // Treat a verification failure like a rejected login.
         }
+
+        boolean loginValid = valid;
+        client.addScheduledTask(() -> {
+            // A resize keeps the attempt alive, but closing or reopening the screen invalidates it.
+            if (client.currentScreen != this || loginThread != attempt) {
+                return;
+            }
+            loginThread = null;
+            if (loginValid) {
+                Novoline.setLoggedInUser(username, uid);
+                UserRoster.refreshNow();
+                authenticatedAt = System.currentTimeMillis();
+            } else {
+                showError("An error occurred while logging in. Contact the admins.", nameField);
+            }
+        });
+    }
+
+    private void showError(String message, UIDField field) {
+        errorMessage = message;
+        loginButton.enabled = true;
+        focus(field);
     }
 }
