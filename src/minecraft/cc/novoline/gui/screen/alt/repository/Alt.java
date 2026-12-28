@@ -233,7 +233,7 @@ public class Alt {
                 final double finalNetworkLevel = resolvedNetworkLevel;
                 runOnMinecraftThread(() -> {
                     super.onLoginSuccess(type, session);
-                    repository.getAlts().forEach(Alt::resetLogged);
+                    repository.getAlts().stream().filter(Objects::nonNull).forEach(Alt::resetLogged);
                     repository.setCurrentAlt(Alt.this);
                     setGameProfile(session.getProfile());
                     setLoginProperty(true);
@@ -395,7 +395,8 @@ public class Alt {
     long lastClickTime;
 
     public void select() {
-        Alt selected = repository.getAlts().stream().filter(Alt::isSelected).findAny().orElse(null);
+        Alt selected = repository.getAlts().stream().filter(Objects::nonNull).filter(Alt::isSelected)
+                .findAny().orElse(null);
         if (selected != null) selected.setSelectedProperty(false);
 
         setSelectedProperty(true);

@@ -107,8 +107,8 @@ public class AltRepositoryGUI extends GuiScreen {
     private TokenField searchField;
     private final FilteredArrayList<Alt, Alt> alts = new FilteredArrayList<>(
             ObjectLists.synchronize(new ObjectArrayList<>()), alt -> {
-        if (this.searchField == null || StringUtils.isBlank(this.searchField.getText())) return alt;
         if (alt == null) return null;
+        if (this.searchField == null || StringUtils.isBlank(this.searchField.getText())) return alt;
 
         String s;
 
@@ -744,7 +744,8 @@ public class AltRepositoryGUI extends GuiScreen {
 
     public boolean hasAlt(@NonNull AltCredential credential) {
         return this.alts.getUnfiltered().stream()
-                .anyMatch(alt -> alt.getCredential().getLogin().equals(credential.getLogin()));
+                .anyMatch(alt -> alt != null && alt.getCredential() != null &&
+                        alt.getCredential().getLogin().equals(credential.getLogin()));
     }
 
     public Alt addAlt(@NonNull AltCredential credential) {
@@ -817,7 +818,9 @@ public class AltRepositoryGUI extends GuiScreen {
             final NBTTagList tagList = new NBTTagList();
 
             for (Alt alt : this.alts.getUnfiltered()) {
-                tagList.appendTag(alt.asNBTCompound());
+                if (alt != null) {
+                    tagList.appendTag(alt.asNBTCompound());
+                }
             }
 
             final NBTTagCompound tagCompound = new NBTTagCompound();

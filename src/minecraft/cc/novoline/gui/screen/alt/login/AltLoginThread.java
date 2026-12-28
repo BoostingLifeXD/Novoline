@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class AltLoginThread {
 
     private static final TheAlteningAuthentication MOJANG = TheAlteningAuthentication.mojang();
+    private static final Object AUTHENTICATION_LOCK = new Object();
 
     /* fields */
     @NonNull
@@ -32,12 +33,6 @@ public final class AltLoginThread {
     public AltLoginThread(@NonNull AltCredential credential, @NonNull AltLoginListener handler) {
         this.credentials = Objects.requireNonNull(credential, "credential");
         this.handler = Objects.requireNonNull(handler, "handler");
-
-        if (credential.getLogin().endsWith("@alt.com")) {
-            MOJANG.updateService(AlteningServiceType.THEALTENING);
-        } else {
-            MOJANG.updateService(AlteningServiceType.MOJANG);
-        }
     }
 
     /* methods */
@@ -126,24 +121,29 @@ public final class AltLoginThread {
         Objects.requireNonNull(password, "password");
 
         try {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new AltLoginException("Alt login was interrupted", new InterruptedException());
+            synchronized (AUTHENTICATION_LOCK) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new AltLoginException("Alt login was interrupted", new InterruptedException());
+                }
+
+                MOJANG.updateService(username.endsWith("@alt.com") ?
+                        AlteningServiceType.THEALTENING : AlteningServiceType.MOJANG);
+
+                final YggdrasilAuthenticationService service = new YggdrasilAuthenticationService(Proxy.NO_PROXY, "");
+                final YggdrasilUserAuthentication auth = (YggdrasilUserAuthentication) service
+                        .createUserAuthentication(Agent.MINECRAFT);
+
+                auth.setUsername(username);
+                auth.setPassword(password);
+                auth.logIn();
+                final GameProfile selectedProfile = auth.getSelectedProfile();
+                if (selectedProfile == null || selectedProfile.getName() == null || selectedProfile.getId() == null) {
+                    throw new AltLoginException("Authentication returned no usable profile");
+                }
+
+                return new Session(selectedProfile.getName(), selectedProfile.getId().toString(),
+                        auth.getAuthenticatedToken(), "mojang");
             }
-
-            final YggdrasilAuthenticationService service = new YggdrasilAuthenticationService(Proxy.NO_PROXY, "");
-            final YggdrasilUserAuthentication auth = (YggdrasilUserAuthentication) service
-                    .createUserAuthentication(Agent.MINECRAFT);
-
-            auth.setUsername(username);
-            auth.setPassword(password);
-            auth.logIn();
-            final GameProfile selectedProfile = auth.getSelectedProfile();
-            if (selectedProfile == null || selectedProfile.getName() == null || selectedProfile.getId() == null) {
-                throw new AltLoginException("Authentication returned no usable profile");
-            }
-
-            return new Session(selectedProfile.getName(), selectedProfile.getId().toString(),
-                    auth.getAuthenticatedToken(), "mojang");
         } catch (AuthenticationException e) {
             if (Thread.currentThread().isInterrupted()) {
                 throw new AltLoginException("Alt login was interrupted", new InterruptedException());

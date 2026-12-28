@@ -148,12 +148,7 @@ public final class ConfigManager {
     }
 
     public boolean save(@NotNull String name) throws ReadConfigException, IOException, ObjectMappingException {
-        boolean logged = false;
         final Path path = getConfigPath(name);
-
-        if (notExists(path)) {
-            createFile(path);
-        }
 
         final ConfigurationOptions options = defaultOptions();
         final HoconConfigurationLoader loader = HoconConfigurationLoader.builder().setDefaultOptions(options)
@@ -209,7 +204,14 @@ public final class ConfigManager {
     @NotNull
     public Path getConfigPath(@NotNull String name) {
         Checks.notBlank(name, "name");
-        return getConfigsFolder().resolve(name + EXTENSION);
+        final Path configsFolder = getConfigsFolder().toAbsolutePath().normalize();
+        final Path configPath = configsFolder.resolve(name + EXTENSION).normalize();
+
+        if (!configPath.startsWith(configsFolder)) {
+            throw new IllegalArgumentException("config name must stay within the configs folder");
+        }
+
+        return configPath;
     }
 
     //region Lombok
