@@ -23,10 +23,11 @@ import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.*;
 import net.minecraft.network.play.server.S2DPacketOpenWindow;
+import net.minecraft.network.play.server.S2EPacketCloseWindow;
 import net.minecraft.network.play.server.S30PacketWindowItems;
 import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.util.BlockPos;
 import net.minecraft.util.MathHelper;
-import net.minecraft.util.StringUtils;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.util.Arrays;
@@ -47,8 +48,8 @@ public final class ChestStealer extends AbstractModule {
             "soul", "book", "recipe", "profile", "tele", "port", "map", "kit", "select", "lobby", "vault", "lock", "anticheat", "travel", "settings", //
             "user", "preference", "compass", "cake", "wars", "buy", "upgrade", "ranged", "potions", "utility"};
 
-    private List<Integer> containerSlots = new CopyOnWriteArrayList();
-    private List<Integer> chestIds = new CopyOnWriteArrayList();
+    private final List<Integer> containerSlots = new CopyOnWriteArrayList<>();
+    private final List<BlockPos> chestIds = new CopyOnWriteArrayList<>();
     private Timer timer = new Timer(), timerAura = new Timer();
     private boolean isStealing, slotsFilled;
     private int containerSize, windowID;
@@ -85,21 +86,40 @@ public final class ChestStealer extends AbstractModule {
 
     @Override
     public void onDisable() {
+        resetStealState();
+        timer.reset();
+        timerAura.reset();
+        novoline.getNotificationManager().pop("Disabled ChestStealer.", NotificationType.ERROR);
+    }
+
+    private void resetStealState() {
         slotsFilled = false;
         isStealing = false;
         containerSlots.clear();
-        novoline.getNotificationManager().pop("Disabled ChestStealer.", NotificationType.ERROR);
+        containerSize = 0;
+        windowID = 0;
     }
 
     @EventTarget
     public void onPacket(PacketEvent event) {
+        if (mc.player == null || mc.world == null) {
+            resetStealState();
+            return;
+        }
+
         if (event.getState().equals(PacketEvent.State.INCOMING)) {
+            if (event.getPacket() instanceof S2EPacketCloseWindow && isStealing
+                    && ((S2EPacketCloseWindow) event.getPacket()).getWindowId() == windowID) {
+                resetStealState();
+                return;
+            }
+
             if (event.getPacket() instanceof S2DPacketOpenWindow) {
                 S2DPacketOpenWindow packet = (S2DPacketOpenWindow) event.getPacket();
 
                 for (String blacklisted : list) {
                     if (packet.getWindowTitle().getUnformattedText().toLowerCase().contains(blacklisted)) {
-                        isStealing = false;
+                        resetStealState();
                         return;
                     }
                 }
@@ -111,6 +131,8 @@ public final class ChestStealer extends AbstractModule {
                     windowID = packet.getWindowId();
                     containerSlots.clear();
                     slotsFilled = false;
+                } else {
+                    resetStealState();
                 }
             }
 
@@ -120,8 +142,10 @@ public final class ChestStealer extends AbstractModule {
 
                     if (packet.getWindowID() == windowID) {
                         if (!slotsFilled) {
-                            for (int i = 0; i < containerSize; i++) {
-                                ItemStack stack = packet.getItemStacks()[i];
+                            ItemStack[] itemStacks = packet.getItemStacks();
+                            int availableSlots = itemStacks == null ? 0 : Math.min(containerSize, itemStacks.length);
+                            for (int i = availableSlots - 1; i >= 0; i--) {
+                                ItemStack stack = itemStacks[i];
 
                                 if (stack != null && (!ignore.get() || isNotBad(stack) && checkArmor(stack, packet) && checkTool(stack, packet) && checkSword(stack, packet) && checkBow(stack, packet))) {
                                     containerSlots.add(i);
@@ -137,6 +161,9 @@ public final class ChestStealer extends AbstractModule {
     }
 
     private List<TileEntityChest> tileEntityChestList() {
+        if (mc.world == null || mc.player == null) {
+            return Collections.emptyList();
+        }
         return mc.world.getLoadedTileEntityList()
                 .stream().filter(te -> te instanceof TileEntityChest)
                 .map(te -> (TileEntityChest) te).filter(te -> mc.player.getDistance(te.getPos()) <= aura_range.get())
@@ -145,15 +172,14 @@ public final class ChestStealer extends AbstractModule {
 
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
-        if (aura.get() && ServerUtils.inGameTicks() > 15) {
+        if (mc.player != null && mc.world != null && mc.playerController != null
+                && aura.get() && ServerUtils.inGameTicks() > 15) {
             if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
                 if (!isStealing) {
                     for (TileEntityChest chest : tileEntityChestList()) {
-                        int id = Integer.parseInt(StringUtils.digitString(chest.toString().replace("net.minecraft.tileentity.TileEntityChest@", "")));
-
-                        if (!chestIds.contains(id) && timerAura.delay(300)) {
+                        if (!chestIds.contains(chest.getPos()) && timerAura.delay(300)) {
                             mc.playerController.onPlayerRightClick(mc.player, mc.world, mc.player.getHeldItem(), chest.getPos(), Block.getFacingDirection(chest.getPos()), MathHelper.getVec3(chest.getPos()));
-                            chestIds.add(id);
+                            chestIds.add(chest.getPos());
                             timerAura.reset();
                         }
                     }
@@ -167,21 +193,22 @@ public final class ChestStealer extends AbstractModule {
 
     @EventTarget
     public void onTick(TickUpdateEvent event) {
+        if (mc.player == null || mc.world == null || mc.playerController == null) {
+            resetStealState();
+            return;
+        }
+
         if (isStealing) {
             if (!containerSlots.isEmpty()) {
-                Collections.reverse(containerSlots);
-
-                for (int count = 0; count < containerSlots.size(); count++) {
-                    if (extra_packet.get() || timer.delay(delay.get())) {
-                        mc.playerController.windowClick(windowID, containerSlots.get(count), 0, 1, mc.player);
-                        containerSlots.remove(containerSlots.get(count));
-                        timer.reset();
-                    }
+                while (!containerSlots.isEmpty() && (extra_packet.get() || timer.delay(delay.get()))) {
+                    int slot = containerSlots.remove(0);
+                    mc.playerController.windowClick(windowID, slot, 0, 1, mc.player);
+                    timer.reset();
                 }
 
             } else {
                 mc.player.closeScreen(silent.get() ? mc.currentScreen instanceof GuiInventory ? null : mc.currentScreen : null, windowID);
-                isStealing = false;
+                resetStealState();
             }
         }
     }
@@ -546,7 +573,7 @@ public final class ChestStealer extends AbstractModule {
         return value;
     }
 
-    public List<Integer> getChestIds() {
+    public List<BlockPos> getChestIds() {
         return chestIds;
     }
 

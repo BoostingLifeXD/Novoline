@@ -34,11 +34,17 @@ public final class AntiBan extends AbstractModule {
         setSuffix("");
         novoline.getNotificationManager().pop(getDisplayName(),"⚡AutoBAN⚡ Enabled AntiBan",NotificationType.SUCCESS);
 
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
+
         sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
         sendPacket(new C08PacketPlayerBlockPlacement(mc.player.inventory.getCurrentItem()));
         sendPacketNoEvent(new C00PacketKeepAlive());
         sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.getHeldItem()));
-        sendPacket(new C02PacketUseEntity(mc.objectMouseOver.entityHit, C02PacketUseEntity.Action.INTERACT));
+        if (mc.objectMouseOver != null && mc.objectMouseOver.entityHit != null) {
+            sendPacket(new C02PacketUseEntity(mc.objectMouseOver.entityHit, C02PacketUseEntity.Action.INTERACT));
+        }
     }
     public void onDisable() {
         novoline.getNotificationManager().pop(getDisplayName(), "Disabled AntiBan", NotificationType.ERROR);

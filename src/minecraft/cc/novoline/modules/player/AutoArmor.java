@@ -66,7 +66,7 @@ public class AutoArmor extends AbstractModule {
 
     @EventTarget
     public void onEvent(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (mc.player != null && mc.world != null && event.getState().equals(MotionUpdateEvent.State.PRE)) {
             if (!(mc.currentScreen instanceof GuiInventory) && open_inv.get() || ServerUtils.serverIs(Servers.PRE) || ServerUtils.serverIs(Servers.LOBBY) || getModule(ChestStealer.class).isStealing()) {
                 return;
             }
