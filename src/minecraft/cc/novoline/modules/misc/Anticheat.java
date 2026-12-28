@@ -23,12 +23,15 @@ import net.minecraft.util.EnumChatFormatting;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 import static cc.novoline.modules.EnumModuleType.MISC;
 
@@ -78,8 +81,8 @@ public final class Anticheat extends AbstractModule {
     /* state */
     private final Map<UUID, Map<String, Long>> flags = new HashMap<>();
     private final Map<UUID, PlayerData> players = new HashMap<>();
-    private final List<Alert> alerts = new ArrayList<>();
-    private final Set<String> flaggedNames = new HashSet<>();
+    private final List<Alert> alerts = new CopyOnWriteArrayList<>();
+    private final Set<String> flaggedNames = new CopyOnWriteArraySet<>();
     private long lastAlert;
     private volatile long lastClientBoundPacketTime;
 
@@ -114,6 +117,7 @@ public final class Anticheat extends AbstractModule {
         alerts.clear();
         flaggedNames.clear();
         lastAlert = 0L;
+        lastClientBoundPacketTime = 0L;
     }
 
     /* ------------------------------------------------------------------ */
@@ -137,11 +141,15 @@ public final class Anticheat extends AbstractModule {
         if (mc.isSingleplayer() || mc.world == null || mc.player == null) {
             return;
         }
+
+        final Set<UUID> activePlayers = new HashSet<>();
         for (final EntityPlayer player : mc.world.getPlayerEntities()) {
             if (player == null || player == mc.player || AnticheatUtils.isInvalidTarget(player)) {
                 continue;
             }
-            PlayerData data = players.get(player.getUniqueID());
+            final UUID playerId = player.getUniqueID();
+            activePlayers.add(playerId);
+            PlayerData data = players.get(playerId);
 
             if (data == null) {
                 data = new PlayerData();
@@ -150,8 +158,11 @@ public final class Anticheat extends AbstractModule {
             performCheck(player, data);
             data.updateServerPos(player);
             data.updateSneak(player);
-            players.put(player.getUniqueID(), data);
+            players.put(playerId, data);
         }
+
+        players.keySet().retainAll(activePlayers);
+        flags.keySet().retainAll(activePlayers);
     }
 
     /* ------------------------------------------------------------------ */
@@ -217,13 +228,22 @@ public final class Anticheat extends AbstractModule {
     /* ------------------------------------------------------------------ */
 
     private void alert(EntityPlayer player, String checkName) {
-        if (ignoreTeammates.get() && mc.player.isOnSameTeam(player)) {
+        final EntityPlayer localPlayer = mc.player;
+        if (player == null || checkName == null || checkName.isEmpty()
+                || localPlayer == null || AnticheatUtils.isInvalidTarget(player)) {
+            return;
+        }
+
+        final UUID playerId = player.getUniqueID();
+        final String playerName = player.getName();
+
+        if (ignoreTeammates.get() && localPlayer.isOnSameTeam(player)) {
             return;
         }
         final long now = System.currentTimeMillis();
 
         if (interval.get() > 0) {
-            final Map<String, Long> playerFlags = flags.computeIfAbsent(player.getUniqueID(), k -> new HashMap<>());
+            final Map<String, Long> playerFlags = flags.computeIfAbsent(playerId, k -> new HashMap<>());
             final Long last = playerFlags.get(checkName);
 
             if (last != null && AnticheatUtils.timeBetween(last, now) <= interval.get() * 1000D) {
@@ -232,32 +252,40 @@ public final class Anticheat extends AbstractModule {
             playerFlags.put(checkName, now);
         }
 
-        flaggedNames.add(player.getName());
-        alerts.add(0, new Alert(player.getName(), checkName, now));
+        flaggedNames.add(playerName);
+        alerts.add(0, new Alert(playerName, checkName, now));
 
         while (alerts.size() > 64) {
-            alerts.remove(alerts.size() - 1);
+            final Alert removed = alerts.remove(alerts.size() - 1);
+            boolean stillAlerted = false;
+            for (final Alert alert : alerts) {
+                if (removed.getPlayerName().equals(alert.getPlayerName())) {
+                    stillAlerted = true;
+                    break;
+                }
+            }
+            if (!stillAlerted) {
+                flaggedNames.remove(removed.getPlayerName());
+            }
         }
 
         final ChatComponentText message = new ChatComponentText(
                 EnumChatFormatting.LIGHT_PURPLE + "Novoline"
                         + EnumChatFormatting.GRAY + " \u00BB "
-                        + EnumChatFormatting.WHITE + player.getName()
+                        + EnumChatFormatting.WHITE + playerName
                         + EnumChatFormatting.GRAY + " detected for "
                         + EnumChatFormatting.LIGHT_PURPLE + checkName);
 
-        if (mc.player != null) {
-            mc.player.addChatMessage(message);
-        }
+        localPlayer.addChatMessage(message);
 
         if (shouldPing.get() && AnticheatUtils.timeBetween(lastAlert, now) >= 1500L) {
-            mc.player.playSound("note.pling", 1.0F, 1.0F);
+            localPlayer.playSound("note.pling", 1.0F, 1.0F);
             lastAlert = now;
         }
 
         if (autoReport.get()) {
             sendPacketNoEvent(new net.minecraft.network.play.client.C01PacketChatMessage(
-                    "/wdr " + AnticheatUtils.stripColor(player.getName())));
+                    "/wdr " + AnticheatUtils.stripColor(playerName)));
         }
     }
 
@@ -270,11 +298,11 @@ public final class Anticheat extends AbstractModule {
     }
 
     public List<Alert> getAlerts() {
-        return alerts;
+        return Collections.unmodifiableList(new ArrayList<>(alerts));
     }
 
     public Set<String> getFlaggedNames() {
-        return flaggedNames;
+        return Collections.unmodifiableSet(new HashSet<>(flaggedNames));
     }
 
     /** One recorded cheat flag. */

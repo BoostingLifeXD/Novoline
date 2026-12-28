@@ -21,6 +21,10 @@ public class PlayerData {
     public double serverPosZ;
 
     public void update(EntityPlayer entityPlayer) {
+        if (entityPlayer == null) {
+            return;
+        }
+
         final int ticksExisted = entityPlayer.ticksExisted;
         this.posX = entityPlayer.posX - entityPlayer.lastTickPosX;
         this.posY = entityPlayer.posY - entityPlayer.lastTickPosY;
@@ -67,12 +71,20 @@ public class PlayerData {
     }
 
     public void updateSneak(final EntityPlayer entityPlayer) {
+        if (entityPlayer == null) {
+            return;
+        }
+
         this.sneaking = entityPlayer.isSneaking();
     }
 
     public void updateServerPos(EntityPlayer entityPlayer) {
-        this.serverPosX = entityPlayer.serverPosX / 32;
-        this.serverPosY = entityPlayer.serverPosY / 32;
-        this.serverPosZ = entityPlayer.serverPosZ / 32;
+        if (entityPlayer == null) {
+            return;
+        }
+
+        this.serverPosX = entityPlayer.serverPosX / 32D;
+        this.serverPosY = entityPlayer.serverPosY / 32D;
+        this.serverPosZ = entityPlayer.serverPosZ / 32D;
     }
 }
