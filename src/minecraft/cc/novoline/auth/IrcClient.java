@@ -49,7 +49,7 @@ public final class IrcClient {
 
         final String trimmed = message.trim();
 
-        if (!(trimmed.toLowerCase().startsWith(".irc ") || trimmed.equalsIgnoreCase(".irc"))) {
+        if (!(trimmed.toLowerCase(java.util.Locale.ROOT).startsWith(".irc ") || trimmed.equalsIgnoreCase(".irc"))) {
             return false;
         }
 

@@ -1564,19 +1564,32 @@ public class Minecraft implements IThreadListener, IPlayerUsage {
      * Runs the current tick.
      */
     public void runTick() throws IOException {
-        EventManager.call(new TickUpdateEvent());
-        cc.novoline.auth.IrcClient.tick();
+        try {
+            EventManager.call(new TickUpdateEvent());
+        } catch (Throwable ignored) {
+            // Keep a failing client event hook from interrupting the vanilla tick.
+        }
 
-        if (!Novoline.getInstance().isAnythingNull()) {
-            Novoline.getInstance().getTaskManager().getFutureTasks().forEach(task -> {
-                if (task.delay()) {
-                    task.execute();
-                    Novoline.getInstance().getTaskManager().getFutureTasks().remove(task);
-                    EventManager.unregister(task);
-                } else {
-                    task.run();
-                }
-            });
+        try {
+            cc.novoline.auth.IrcClient.tick();
+        } catch (Throwable ignored) {
+            // Keep a failing IRC hook from interrupting the vanilla tick.
+        }
+
+        try {
+            if (!Novoline.getInstance().isAnythingNull()) {
+                Novoline.getInstance().getTaskManager().getFutureTasks().forEach(task -> {
+                    if (task.delay()) {
+                        task.execute();
+                        Novoline.getInstance().getTaskManager().getFutureTasks().remove(task);
+                        EventManager.unregister(task);
+                    } else {
+                        task.run();
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+            // Keep client task failures from interrupting the vanilla tick.
         }
 
         if (rightClickDelayTimer > 0) {
