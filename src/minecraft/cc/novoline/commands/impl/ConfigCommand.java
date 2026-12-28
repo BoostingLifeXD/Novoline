@@ -205,6 +205,10 @@ public final class ConfigCommand extends NovoCommand {
         } catch (InvalidPathException e) {
             Novoline.getInstance().getNotificationManager().pop("Invalid config name!", 2_000, ERROR);
             return false;
+        } catch (IOException e) {
+            Novoline.getLogger().error("An I/O error occurred while validating config path!", e);
+            Novoline.getInstance().getNotificationManager().pop("Cannot access configs folder!", 2_000, ERROR);
+            return false;
         }
 
         return true;

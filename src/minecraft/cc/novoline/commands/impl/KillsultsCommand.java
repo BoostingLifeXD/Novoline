@@ -23,7 +23,7 @@ public class KillsultsCommand extends NovoCommand {
 
     private void sendHelp() {
         sendHelp( // @off
-                "Killsults help:", ".killsults",
+                "Killsults help:",
                 usage("list", "shows all killsults"),
                 usage("add (\"text\")", "add a killsults"),
                 usage("remove (index)", "removes a killsults"),
