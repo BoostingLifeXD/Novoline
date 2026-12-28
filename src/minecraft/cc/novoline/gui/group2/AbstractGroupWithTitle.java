@@ -42,6 +42,30 @@ public abstract class AbstractGroupWithTitle extends AbstractGroup implements Gr
         this.title.setPosition(x, y);
     }
 
+    @Override
+    public void setX(int x) {
+        super.setX(x);
+        updateTitlePositionIfPresent();
+    }
+
+    @Override
+    public void setY(int y) {
+        super.setY(y);
+        updateTitlePositionIfPresent();
+    }
+
+    @Override
+    public void setWidth(int width) {
+        super.setWidth(width);
+        updateTitlePositionIfPresent();
+    }
+
+    private void updateTitlePositionIfPresent() {
+        if (this.title != null) {
+            updateTitlePosition();
+        }
+    }
+
     //region Lombok
     @Nullable
     public Label getTitle() {
