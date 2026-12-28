@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.stream.Stream;
 
 public class ServerUtils {
 
@@ -33,6 +34,12 @@ public class ServerUtils {
     }
 
     public static void checkHypixel(ServerData serverData) {
+        if (serverData == null || serverData.serverIP == null) {
+            hypixel = false;
+            clickGUI.setCurrentServer(Servers.NONE);
+            return;
+        }
+
         if (serverData.serverIP.toLowerCase().contains("hypixel.net") && !hostModified("hypixel") && !fakeHypixel) {
             hypixel = true;
         } else {
@@ -52,10 +59,13 @@ public class ServerUtils {
         if (Files.notExists(path)) {
             return false;
         } else {
-            try {
-                return Files.lines(path).anyMatch(s -> s.toLowerCase().contains(server));
+            try (Stream<String> lines = Files.lines(path)) {
+                return lines.anyMatch(s -> s.toLowerCase().contains(server));
             } catch (IOException e) {
-                mc.getNetHandler().getNetworkManager().closeChannel(new ChatComponentText(EnumChatFormatting.RED + "Connection error! Contact staff"));
+                if (mc != null && mc.getNetHandler() != null && mc.getNetHandler().getNetworkManager() != null) {
+                    mc.getNetHandler().getNetworkManager().closeChannel(
+                            new ChatComponentText(EnumChatFormatting.RED + "Connection error! Contact staff"));
+                }
                 return true;
             }
         }
