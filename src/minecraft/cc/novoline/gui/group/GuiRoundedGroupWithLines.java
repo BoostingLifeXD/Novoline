@@ -44,6 +44,8 @@ public class GuiRoundedGroupWithLines<T> extends GuiRoundedGroup {
 
     @Override
     public void drawGroup(Minecraft mc, int mouseX, int mouseY) {
+        if (this.hidden) return;
+
         super.drawGroup(mc, mouseX, mouseY);
         drawLines();
     }
@@ -53,10 +55,16 @@ public class GuiRoundedGroupWithLines<T> extends GuiRoundedGroup {
     }
 
     protected void drawLines() {
-        final int perLine = this.lineFontRenderer.getHeight() + 4;
-        int yOffset = this.yPosition + 4;
+        if (this.hidden || this.lines.isEmpty()) return;
 
-        T t = this.supplier.get();
+        drawLines(this.supplier.get());
+    }
+
+    protected void drawLines(T t) {
+        if (this.hidden || this.lines.isEmpty()) return;
+
+        final int perLine = this.lineFontRenderer.getHeight() + 4;
+        int yOffset = 4;
 
         for (GroupLine<T> line : this.lines) {
             final String text = line.getText(t);

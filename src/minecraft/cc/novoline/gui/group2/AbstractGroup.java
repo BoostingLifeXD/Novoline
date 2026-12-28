@@ -33,7 +33,7 @@ public abstract class AbstractGroup extends AbstractElementWithBody implements G
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof AbstractGroup)) return false;
+        if (o == null || this.getClass() != o.getClass()) return false;
         if (!super.equals(o)) return false;
         final AbstractGroup that = (AbstractGroup) o;
         return this.color == that.color;

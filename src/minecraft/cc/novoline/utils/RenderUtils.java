@@ -780,6 +780,7 @@ public final class RenderUtils {
 
         GL11.glPopAttrib();
         GL11.glColor4f(1, 1, 1, 1);
+        disableBlend();
     }
 
 

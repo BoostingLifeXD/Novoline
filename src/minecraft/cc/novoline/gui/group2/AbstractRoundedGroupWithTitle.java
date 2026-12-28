@@ -52,8 +52,9 @@ public abstract class AbstractRoundedGroupWithTitle extends AbstractGroup implem
     }
 
     public void setTitle(@Nullable Label title) {
+        this.title = title;
+
         if (title != null) {
-            this.title = title;
             updateTitlePosition();
         }
     }
