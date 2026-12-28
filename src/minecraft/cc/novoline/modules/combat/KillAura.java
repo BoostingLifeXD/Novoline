@@ -1,7 +1,6 @@
 package cc.novoline.modules.combat;
 
 
-import cc.novoline.Novoline;
 import cc.novoline.events.EventManager;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.*;
@@ -18,9 +17,7 @@ import cc.novoline.modules.exploits.Blink;
 import cc.novoline.modules.exploits.Teleport;
 import cc.novoline.modules.move.Scaffold;
 import cc.novoline.modules.player.Freecam;
-import cc.novoline.utils.Timer;
 import cc.novoline.utils.*;
-import cc.novoline.utils.fonts.impl.Fonts;
 import cc.novoline.utils.notifications.NotificationType;
 import cc.novoline.utils.pathfinding.AStarCustomPathfinder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -121,10 +118,6 @@ public final class KillAura extends AbstractModule {
     private final IntProperty thx = PropertyFactory.createInt((int) screenSize.getWidth() / 4).minimum(1).maximum((int) screenSize.getWidth() / 2);
     @Property("th-y")
     private final IntProperty thy = PropertyFactory.createInt((int) screenSize.getHeight() / 4).minimum(1).maximum((int) screenSize.getHeight() / 2);
-    //  @Property("hvh")
-    //  private final KeyBindProperty hvh = PropertyFactory.keyboardKeyBinding(Keyboard.KEY_N);
-
-
     /* constructors @on */
     public KillAura(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "Killaura", "Kill Aura", EnumModuleType.COMBAT, "Automatically attacks entities around you");
@@ -149,7 +142,6 @@ public final class KillAura extends AbstractModule {
         Manager.put(new Setting("AUTOBLOCK", "AutoBlock", SettingType.CHECKBOX, this, autoBlock));
         Manager.put(new Setting("TAR_HUD", "Target HUD", SettingType.CHECKBOX, this, targetHud));
         Manager.put(new Setting("KADISABLE", "Disable On", SettingType.SELECTBOX, this, autoDisable));
-        //  Manager.put(new Setting("KA_HVH", "HVH preset", SettingType.BINDABLE, this, hvh));
     }
 
     //methods
@@ -379,7 +371,6 @@ public final class KillAura extends AbstractModule {
 
             if (shouldBlock()) {
                 sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-                //   print(mc.player.ticksExisted, "unBlock");
                 blocking = false;
             }
 
@@ -417,9 +408,8 @@ public final class KillAura extends AbstractModule {
             mc.player.setSprinting(mc.player.isMoving());
         }
         if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            if (shouldBlock() || blocking /*&& mc.player.ticksExisted % 2 != 0*/) {
+            if (shouldBlock() || blocking) {
                 sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-                //print(mc.player.ticksExisted, "unBlock");
                 blocking = false;
             }
 
@@ -429,14 +419,10 @@ public final class KillAura extends AbstractModule {
             }
 
             if (shouldBlock()) {
-                //interactAutoBlock();
                 mc.player.getHeldItem().useItemRightClick(mc.world, mc.player);
 
-                //  if (mc.player.ticksExisted % 2 == 0) {
                 sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.getHeldItem()));
-                //print(mc.player.ticksExisted, "Block");
                 blocking = true;
-                //   }
             }
         }
     }
@@ -537,23 +523,6 @@ public final class KillAura extends AbstractModule {
     public float getIPitch() {
         return ipitch;
     }
-
-    private boolean interactable(Block block) {
-        return block == Blocks.chest || block == Blocks.trapped_chest || block == Blocks.crafting_table
-                || block == Blocks.furnace || block == Blocks.ender_chest || block == Blocks.enchanting_table;
-    }
-
-    //private void interactAutoBlock() {
-    //    if (mc.gameSettings.keyBindUseItem.isKeyDown()) {
-    //        if (mc.objectMouseOver.entityHit != null) {
-    //            sendPacket(new C02PacketUseEntity(mc.objectMouseOver.entityHit, C02PacketUseEntity.Action.INTERACT));
-
-    //        } else if (interactable(mc.world.getBlockState(mc.objectMouseOver.getBlockPos()).getBlock())) {
-    //            mc.playerController.onPlayerRightClick(mc.player, mc.world, mc.player.getHeldItem(),
-    //                   mc.objectMouseOver.getBlockPos(), Block.getFacingDirection(mc.objectMouseOver.getBlockPos()), mc.objectMouseOver.hitVec);
-    //        }
-    //    }
-    //}
 
     public boolean isValidEntity(@NonNull Entity target) {
         if (target == null || mc.player == null) {
@@ -668,10 +637,6 @@ public final class KillAura extends AbstractModule {
         }
 
         return null;
-    }
-
-    private float interpolateAngles(float fraction) {
-        return 0;
     }
 
     private float getProtection(ItemStack[] stack1) {

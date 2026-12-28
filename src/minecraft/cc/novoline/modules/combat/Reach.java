@@ -18,8 +18,6 @@ public final class Reach extends AbstractModule {
     @Property("range")
     private final FloatProperty range = createFloat(5.0F).minimum(3.0F).maximum(5.0F);
 
-    private boolean hittingBlock;
-
     /* constructors @on */
     public Reach(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "Reach", EnumModuleType.COMBAT, "Expands reach");

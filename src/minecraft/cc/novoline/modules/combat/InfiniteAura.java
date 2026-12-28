@@ -1,6 +1,5 @@
 package cc.novoline.modules.combat;
 
-import cc.novoline.Novoline;
 import cc.novoline.events.EventManager;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.*;
@@ -16,21 +15,10 @@ import cc.novoline.modules.configurations.property.object.*;
 import cc.novoline.modules.exploits.Blink;
 import cc.novoline.modules.exploits.Teleport;
 import cc.novoline.modules.move.Scaffold;
-import cc.novoline.modules.move.Speed;
 import cc.novoline.modules.player.Freecam;
 import cc.novoline.utils.*;
-import cc.novoline.utils.Timer;
-import cc.novoline.utils.fonts.impl.Fonts;
 import cc.novoline.utils.notifications.NotificationType;
-import cc.novoline.utils.pathfinding.AStarCustomPathfinder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiChat;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityGolem;
@@ -40,18 +28,12 @@ import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Blocks;
-import net.minecraft.init.Items;
-import net.minecraft.item.ItemArmor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ItemSword;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.client.*;
-import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.network.play.server.S45PacketTitle;
 import net.minecraft.util.*;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -78,12 +60,10 @@ public class InfiniteAura extends AbstractModule {
 
     /* fields */
     private Entity target;
-    private int switchIndex;
     private List<Entity> targetList = new CopyOnWriteArrayList<>();
     private final Timer timerAttack = new Timer(), timerSwitch = new Timer(), lossTimer = new Timer();
     private final Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
     private final List<Packet<?>> toDispatch = new ArrayList<>();
-    private boolean blinking, blocking, sentC08;
 
     /* properties @off */
     @Property("aps")
@@ -356,17 +336,6 @@ public class InfiniteAura extends AbstractModule {
     private boolean isInReach(Entity target) {
         return mc.player.getDistanceToEntity(target) <= (mc.player.canEntityBeSeen(target) ?
                 range() : wallRange());
-    }
-
-    @EventTarget
-    public void onRender2D(Render2DEvent event) {
-        if (targetHud.get()) {
-            if (shouldAttack()) {
-                if (target instanceof EntityPlayer && !(mc.currentScreen instanceof GuiChat)) {
-//                    RenderUtils.renderTHUD(this, (EntityPlayer) target);
-                }
-            }
-        }
     }
 
     @EventTarget

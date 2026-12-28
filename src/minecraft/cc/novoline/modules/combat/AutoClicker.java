@@ -41,8 +41,6 @@ public final class AutoClicker extends AbstractModule {
         super(moduleManager, "AutoClicker", "Auto Clicker", Keyboard.KEY_NONE, EnumModuleType.COMBAT);
         Manager.put(new Setting("MINRAND", "Min CPS", SettingType.SLIDER, this, this.minimumCps, 1));
         Manager.put(new Setting("MAXRAND", "Max CPS", SettingType.SLIDER, this, this.maximumCps, 1));
-/*        Manager.put(new Setting("BLOCK_HIT", "Block Hit", SettingType.CHECKBOX, this, this.blockHit));
-        Manager.put(new Setting("DESTROY_BLOCKS", "Destroy Blocks", SettingType.CHECKBOX, this, this.destroyBlocks));*/
         Manager.put(new Setting("ONLY_SWORDAXE", "Only Swords/Tools", SettingType.CHECKBOX, this, this.onlySwordsTools));
     }
 

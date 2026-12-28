@@ -35,7 +35,6 @@ public final class Criticals extends AbstractModule {
 
     @Property("alerts")
     private final BooleanProperty alerts = booleanFalse();
-    private boolean rotating;
 
     /* constructors @on */
     public Criticals(@NonNull ModuleManager moduleManager) {

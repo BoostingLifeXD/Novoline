@@ -16,20 +16,16 @@ import cc.novoline.modules.configurations.property.object.IntProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exploits.Blink;
-import cc.novoline.modules.move.Speed;
 import cc.novoline.utils.DebugUtil;
 import net.minecraft.block.BlockAir;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.network.Packet;
-import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.network.play.server.S12PacketEntityVelocity;
 import net.minecraft.network.play.server.S27PacketExplosion;
 import net.minecraft.util.AxisAlignedBB;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.input.Keyboard;
-
-import java.util.concurrent.ThreadLocalRandom;
 
 import static cc.novoline.gui.screen.setting.Manager.put;
 import static cc.novoline.modules.configurations.property.object.PropertyFactory.booleanFalse;
@@ -65,16 +61,14 @@ public final class Velocity extends AbstractModule {
 
     /* methods */
     public boolean shouldCancel() {
-        return isEnabled(Blink.class) || horizontal.get().equals(0) && vertical.get().equals(0)/* || isEnabled(Speed.class)*/;
+        return isEnabled(Blink.class) || horizontal.get().equals(0) && vertical.get().equals(0);
     }
-    //草拟吗了个逼的gast你往这里写你妈isEnabled(Speed.class)我草你吗
     @Override
     public void onDisable(){
         super.onDisable();
     }
     @EventTarget
     public void onKarhuVelocity(BlockAABBEvent event){
-        //if (getParent().onSwing.getValue() || getParent().onSprint.getValue() && !mc.thePlayer.isSwingInProgress) return;
         if (!velocity_mode.get().equals("Karhu")) return;
         if (mc.player == null) return;
         if (event.getBlock() instanceof BlockAir && mc.player.hurtTime > 0 && mc.player.ticksSinceVelocity <= 9) {
@@ -146,10 +140,6 @@ public final class Velocity extends AbstractModule {
                         entity.ticksSincePlayerVelocity = 0;
                     }
                 }
-//                } else if (packet instanceof S08PacketPlayerPosLook && mc.getNetHandler().doneLoadingTerrain) {
-//                    mc.player.ticksSinceTeleport = 0;
-//                }
-
                 break;
 
             }
@@ -186,7 +176,6 @@ public final class Velocity extends AbstractModule {
 
     @EventTarget
     public void onUpdate(TickUpdateEvent event) {
-        //velocity_mode.get()
         switch (velocity_mode.get()){
             case "Simple":{
                 setSuffix(horizontal.get() + ".0%" + " " + vertical.get() + ".0%");
