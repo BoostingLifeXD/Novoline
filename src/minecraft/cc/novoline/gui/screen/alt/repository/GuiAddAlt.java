@@ -121,6 +121,7 @@ public final class GuiAddAlt extends GuiScreen {
                 }
             } else if (!isEmail(login)) {
                 groupAltInfo.updateStatus(RED + "Illegal e-mail");
+                return;
             }
 
             consumer.accept(this, altCredential);
@@ -173,24 +174,6 @@ public final class GuiAddAlt extends GuiScreen {
 
                     consumer.accept(this,
                             new AlteningAltCredential(account.getToken(), account.getUsername(), account.getInfo()));
-
-					/*getGroupAltInfo().updateStatus(GREEN + "Logging in...");
-
-					new AltLoginThread(new AltCredential(account.getToken(), "1"), new SessionUpdatingAltLoginListener() {
-
-						@Override
-						public void onLoginSuccess(AltType altType, Session session) {
-							super.onLoginSuccess(altType, session);
-
-							final String hypixelRank = account.getInfo().getHypixelRank();
-							GuiAddAlt.this.getGroupAltInfo().updateStatus(GREEN + session.getUsername() + " - " + account.getInfo().getHypixelLevel() + " Lvl" + (hypixelRank != null ? " | " + hypixelRank : ""));
-						}
-
-						@Override
-						public void onLoginFailed() {
-							GuiAddAlt.this.getGroupAltInfo().updateStatus(RED + "Invalid credentials!");
-						}
-					}).run();*/
                 });
 
                 break;
@@ -261,9 +244,12 @@ public final class GuiAddAlt extends GuiScreen {
         }
 
         int index = s.indexOf(':');
+        String login = index == -1 ? s : s.substring(0, index);
+        if (StringUtils.isBlank(login)) return null;
+
         return index == -1 // @off
                 ? s.endsWith("@alt.com") ? new AltCredential(s, null) : null
-                : new AltCredential(s.substring(0, index), s.substring(index + 1)); // @on
+                : new AltCredential(login, s.substring(index + 1)); // @on
     }
 
     @Override

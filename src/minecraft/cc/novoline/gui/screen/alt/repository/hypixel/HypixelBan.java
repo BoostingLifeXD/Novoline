@@ -4,7 +4,6 @@ import cc.novoline.utils.java.Checks;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
-import java.time.Instant;
 import java.util.Date;
 import java.util.Objects;
 
@@ -38,45 +37,51 @@ public class HypixelBan {
 
     /* methods */
     @NonNull
-    private static Date parse(@NonNull String s) {
-        Checks.notBlank(s, "date");
-
-        final String[] split = s.split(" ");
+    private static Date parse(@NonNull String value) {
+        final String s = Checks.notBlank(value, "date").trim();
         long millis = 0;
 
-        for (int i = 0; i < split.length; i++) {
-            final String v = split[i];
+        for (String v : s.split("\\s+")) {
+            if (v.length() < 2) throw new IllegalArgumentException("Invalid duration: " + v);
             final int length = v.length() - 1;
 
-            final int value;
+            final long amount;
             final char type = v.charAt(length);
 
             try {
-                value = Integer.parseInt(v.substring(0, length));
+                amount = Long.parseLong(v.substring(0, length));
             } catch (NumberFormatException e) {
-                throw new RuntimeException("An error occurred while parsing number: " + v.substring(0, length), e);
+                throw new IllegalArgumentException("Invalid duration value: " + v.substring(0, length), e);
             }
 
+            if (amount < 0) throw new IllegalArgumentException("Duration may not be negative: " + v);
+
+            final long multiplier;
             switch (type) {
                 case 'd':
-                    millis += value * 24 * 60 * 60 * 1_000;
+                    multiplier = 24L * 60 * 60 * 1_000;
                     break;
 
                 case 'h':
-                    millis += value * 60 * 60 * 1_000;
+                    multiplier = 60L * 60 * 1_000;
                     break;
 
                 case 'm':
-                    millis += value * 60 * 1_000;
+                    multiplier = 60L * 1_000;
                     break;
 
                 case 's':
-                    millis += value * 1_000;
+                    multiplier = 1_000;
                     break;
+
+                default:
+                    throw new IllegalArgumentException("Unknown duration unit: " + type);
             }
+
+            millis = Math.addExact(millis, Math.multiplyExact(amount, multiplier));
         }
 
-        return Date.from(Instant.now().plusMillis(millis));
+        return new Date(Math.addExact(System.currentTimeMillis(), millis));
     }
 
     //region Lombok

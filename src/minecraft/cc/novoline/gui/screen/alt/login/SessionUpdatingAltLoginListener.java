@@ -10,7 +10,16 @@ public abstract class SessionUpdatingAltLoginListener implements AltLoginListene
 
     @Override
     public void onLoginSuccess(AltType type, Session session) {
-        updateMinecraftSession(session);
+        runOnMinecraftThread(() -> updateMinecraftSession(session));
+    }
+
+    protected final void runOnMinecraftThread(Runnable task) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.isCallingFromMinecraftThread()) {
+            task.run();
+        } else {
+            minecraft.addScheduledTask(task);
+        }
     }
 
     private void updateMinecraftSession(Session newSession) {

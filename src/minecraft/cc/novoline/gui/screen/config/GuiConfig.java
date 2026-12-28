@@ -58,7 +58,7 @@ public class GuiConfig {
 		int xCoordinate = discordGUI.getXCoordinate();
 		int width = discordGUI.getWidth();
 
-		return mouseX >= xCoordinate + 45 + 110 && mouseX <= xCoordinate + 45 + 110 + width && mouseY >= y - 6 && mouseY <= y + SFTHIN_17
+		return !isOutsideOfMenu() && mouseX >= xCoordinate + 45 + 110 && mouseX <= xCoordinate + 45 + 110 + width && mouseY >= y - 6 && mouseY <= y + SFTHIN_17
 				.getHeight() + 5;
 	}
 
@@ -66,9 +66,20 @@ public class GuiConfig {
 		DiscordGUI discordGUI = Novoline.getInstance().getDiscordGUI();
 
 		int yCoordinate = discordGUI.getYCoordinate();
-		int height = yCoordinate + discordGUI.getHeight();
+		int menuBottom = yCoordinate + discordGUI.getHeight() - 9;
 
-		return y < yCoordinate + 30 || y > height - 9;
+		return y - 6 < yCoordinate + 20 || isBelowMenu(menuBottom);
+	}
+
+	boolean isBelowMenu() {
+		DiscordGUI discordGUI = Novoline.getInstance().getDiscordGUI();
+		int menuBottom = discordGUI.getYCoordinate() + discordGUI.getHeight() - 9;
+
+		return isBelowMenu(menuBottom);
+	}
+
+	private boolean isBelowMenu(int menuBottom) {
+		return y + SFTHIN_17.getHeight() + 5 > menuBottom;
 	}
 
 	//region Lombok

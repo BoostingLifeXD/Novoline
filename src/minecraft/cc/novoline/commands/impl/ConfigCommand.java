@@ -164,6 +164,9 @@ public final class ConfigCommand extends NovoCommand {
 
         try {
             return configManager.saveToString(name);
+        } catch (IllegalArgumentException e) {
+            Novoline.getLogger().warn("An invalid config name was provided while saving config!", e);
+            Novoline.getInstance().getNotificationManager().pop("Cannot save config!", 2_000, ERROR);
         } catch (IOException e) {
             Novoline.getLogger().warn("An I/O error occurred while saving config!", e);
             Novoline.getInstance().getNotificationManager().pop("Cannot save config!", 2_000, ERROR);
