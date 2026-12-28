@@ -13,7 +13,6 @@ import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.ListProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
-import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
@@ -62,21 +61,23 @@ public final class NoSlow extends AbstractModule {
     }
 
     public boolean isUsingBow() {
-        if (!this.items.contains("Bow")) {
+        if (!this.isEnabled() || mc.player == null || !this.items.contains("Bow")) {
             return false;
         }
         final ItemStack held = mc.player.getHeldItem();
-        return this.isEnabled()
-                && mc.gameSettings.keyBindUseItem.isKeyDown()
+        return mc.gameSettings.keyBindUseItem.isKeyDown()
                 && mc.player.inventory.hasItem(Items.arrow)
                 && held != null
                 && held.getItem() instanceof ItemBow;
     }
 
     public boolean isBlockingSword() {
+        if (!this.isEnabled() || mc.player == null) {
+            return false;
+        }
         final KillAura killAura = getModule(KillAura.class);
 
-        if (!this.isEnabled() || killAura.shouldBlock() || isEnabled(Scaffold.class)) {
+        if (killAura.shouldBlock() || isEnabled(Scaffold.class)) {
             return false;
         } else if (!this.items.contains("Sword")) {
             return false;
@@ -87,13 +88,12 @@ public final class NoSlow extends AbstractModule {
     }
 
     public boolean isConsuming() {
-        if (!this.items.contains("Consumables")) {
+        if (!this.isEnabled() || mc.player == null || !this.items.contains("Consumables")) {
             return false;
         }
 
         final ItemStack held = mc.player.getHeldItem();
-        return this.isEnabled()
-                && mc.gameSettings.keyBindUseItem.isKeyDown()
+        return mc.gameSettings.keyBindUseItem.isKeyDown()
                 && held != null
                 && (held.getItem() instanceof ItemFood
                         && (mc.player.getFoodStats().needFood() || held.getItem() == Items.golden_apple || held.getItem() == Items.golden_carrot)
@@ -114,6 +114,9 @@ public final class NoSlow extends AbstractModule {
     }
 
     public boolean isInteractableBlock(BlockPos blockPos) {
+        if (mc.world == null || blockPos == null) {
+            return false;
+        }
         final Block block = mc.world.getBlockState(blockPos).getBlock();
         return block == Blocks.chest
                 || block == Blocks.crafting_table
@@ -140,15 +143,6 @@ public final class NoSlow extends AbstractModule {
         setSuffix(this.mode.get());
     }
 
-    /*@EventTarget
-    public void onSetting(SettingEvent event) {
-        if (event.getSettingName().equals("NS_MODE") && !this.mode.get().equals("Hypixel")) {
-            novoline.getNotificationManager().pop(getDisplayName(),
-                    "Mode was set to HYPIXEL due to unstable " + this.mode.get() + " bypass", 3500, NotificationType.WARNING);
-            this.mode.set("Hypixel");
-        }
-    }*/
-
     @EventTarget
     public void onPacket(PacketEvent event) {
         if (event.getState() != PacketEvent.State.OUTGOING) {
@@ -173,6 +167,12 @@ public final class NoSlow extends AbstractModule {
 
     @EventTarget(cc.novoline.events.types.Priority.HIGHEST)
     public void onMotionUpdate(MotionUpdateEvent event) {
+        if (mc.player == null || mc.world == null || event.getState() == null
+                || (event.getState() != MotionUpdateEvent.State.PRE
+                && event.getState() != MotionUpdateEvent.State.POST)) {
+            return;
+        }
+
         if (this.isModeForSword("NCP")) {
             if (event.getState() == MotionUpdateEvent.State.PRE) {
                 this.unblock();
@@ -198,6 +198,9 @@ public final class NoSlow extends AbstractModule {
                 event.setPitch(rotations[1]);
             } else {
                 final EnumFacing facing = createEnumFacing(nearestBlockPos);
+                if (facing == null) {
+                    return;
+                }
                 final float[] hit = cc.novoline.utils.RotationUtil.getHitVecOffset(nearestBlockPos, facing);
                 sendPacketNoEvent(new C08PacketPlayerBlockPlacement(nearestBlockPos,
                         mc.isSingleplayer() ? 255 : facing.getIndex(), mc.player.getHeldItem(), hit[0], hit[1], hit[2]));
@@ -223,7 +226,7 @@ public final class NoSlow extends AbstractModule {
 
     /** OpenNovoline's {@code ModuleRegistry#transactionThenUnblock}. */
     private void transactionThenUnblock() {
-        if (mc.player == null) {
+        if (mc.player == null || mc.world == null) {
             return;
         }
 
@@ -240,6 +243,9 @@ public final class NoSlow extends AbstractModule {
 
     /** OpenNovoline's {@code Block#createEnumFacing}. */
     private EnumFacing createEnumFacing(BlockPos blockPos) {
+        if (mc.player == null || mc.world == null || blockPos == null) {
+            return null;
+        }
         EnumFacing facing = null;
         final Block above = mc.world.getBlockState(blockPos.add(0, 1, 0)).getBlock();
 
@@ -256,7 +262,16 @@ public final class NoSlow extends AbstractModule {
 
     @Override
     public void onEnable() {
+        this.flag = false;
         setSuffix(this.mode.get());
         super.onEnable();
+    }
+
+    @Override
+    public void onDisable() {
+        if (this.flag) {
+            this.transactionThenUnblock();
+            this.flag = false;
+        }
     }
 }

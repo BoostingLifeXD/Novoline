@@ -1,6 +1,5 @@
 package cc.novoline.modules.move;
 
-import cc.novoline.Novoline;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.*;
 import cc.novoline.gui.screen.setting.Manager;
@@ -47,7 +46,7 @@ public final class ScaffoldOld extends AbstractModule {
     private final Timer timer = new Timer();
     private BlockData blockData;
     private BlockPos blockBelow;
-    private int floorY, oldSlot, towerTick;
+    private int floorY, oldSlot;
     private boolean canDisable, canPlace;
     private float yaw, pitch;
 
@@ -58,8 +57,6 @@ public final class ScaffoldOld extends AbstractModule {
     private final BooleanProperty tower_move = PropertyFactory.createBoolean(false);
     @Property("keep_y")
     private final BooleanProperty keep_y = PropertyFactory.createBoolean(false);
-    //@Property("autojump")
-    //private final BooleanProperty AutoJump = PropertyFactory.createBoolean(false);
     @Property("mode")
     private final StringProperty keep_y_mode = PropertyFactory.createString("Always").acceptableValues("Always", "Speed Only");
     @Property("render-rotations")
@@ -114,6 +111,7 @@ public final class ScaffoldOld extends AbstractModule {
 
                 return true;
             } catch (Exception ignored) {
+                i++;
             }
         }
 
@@ -192,7 +190,7 @@ public final class ScaffoldOld extends AbstractModule {
         Block underBlock = mc.world.getBlockState(underPos).getBlock();
         MovementInput movementInput = mc.player.movementInput();
         float forward = movementInput.getMoveForward(), strafe = movementInput.getMoveStrafe(), yaw = mc.player.rotationYaw;
-        double xCalc = -999, zCalc = -999, dist = 0, expandDist = mc.player.getDistanceY(blockBelow.getY()) == 4.0 ? 0.0 : 0.0;
+        double xCalc = -999, zCalc = -999, dist = 0, expandDist = 0.0;
 
         while (!isAirBlock(underBlock)) {
             xCalc = mc.player.posX;
@@ -211,7 +209,7 @@ public final class ScaffoldOld extends AbstractModule {
 
     @EventTarget
     public void onPre2(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (mc.player != null && mc.world != null && event.getState() == MotionUpdateEvent.State.PRE) {
             if (addons.contains("Swapper")) {
                 if (timer.delay(250)) {
                     final int bestInvSlot = getBiggestBlockSlotInv(), bestHotBarSlot = getBiggestBlockSlotHotbar();
@@ -245,7 +243,7 @@ public final class ScaffoldOld extends AbstractModule {
                         }
                     }
 
-                    if (mc.player.inventoryContainer.getSlot(spoofSlot).slotNumber != bestSlot) {
+                    if (bestSlot >= 0 && mc.player.inventoryContainer.getSlot(spoofSlot).slotNumber != bestSlot) {
                         if (hotBarContainBlock()) {
                             mc.player.swap(bestSlot, spoofSlot - 36);
                         } else {
@@ -258,7 +256,10 @@ public final class ScaffoldOld extends AbstractModule {
 
             } else {
                 if (getBlockCountHotBar() <= 0) {
-                    mc.player.swap(getBiggestBlockSlotInv(), slot.get() - 1);
+                    int inventorySlot = getBiggestBlockSlotInv();
+                    if (inventorySlot >= 0) {
+                        mc.player.swap(inventorySlot, slot.get() - 1);
+                    }
                 }
             }
         }
@@ -279,14 +280,14 @@ public final class ScaffoldOld extends AbstractModule {
 
     @EventTarget
     public void onJump(JumpEvent event) {
-        if (towering() || towerMoving()) {
+        if (mc.player != null && (towering() || towerMoving())) {
             event.setCancelled(true);
         }
     }
 
     @EventTarget
     public void onPreUpdate(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (mc.player != null && mc.world != null && event.getState() == MotionUpdateEvent.State.PRE) {
             if (towerMoving()) {
                 towerMove();
             }
@@ -294,22 +295,13 @@ public final class ScaffoldOld extends AbstractModule {
             if (towering() || towerMoving()) {
                 mc.player.cameraPitch = 0.0F;
                 mc.player.cameraYaw = 0.0F;
-            } else if (mc.player.getDistanceY(blockBelow.getY()) == 1.0) {
+            } else if (blockBelow != null && mc.player.getDistanceY(blockBelow.getY()) == 1.0) {
                 mc.player.cameraYaw = 0.1F;
                 mc.player.onGround = true;
                 mc.player.motionY = 0.0;
                 event.setOnGround(true);
             }
         }
-    }
-
-    @EventTarget
-    public void onMove(MoveEvent event) {
-        if (mc.player.isMoving() && mc.player.isOnGround(0.0001)) {
-            //event.setMoveSpeed(mc.player.getBaseMoveSpeed() * 0.84);
-        }
-        //mc.player.setSprinting(false);
-
     }
 
     private void towerMove() {
@@ -324,7 +316,6 @@ public final class ScaffoldOld extends AbstractModule {
         } else if (mc.player.posY >= Math.round(mc.player.posY) - 0.0001 && mc.player.posY <= Math.round(mc.player.posY) + 0.0001 && !Keyboard.isKeyDown(mc.gameSettings.keyBindSneak.getKeyCode())) {
             mc.player.motionY = 0.0;
         }
-        //mc.player.setSprinting(false);
     }
 
     private void tower() {
@@ -335,7 +326,7 @@ public final class ScaffoldOld extends AbstractModule {
 
     @EventTarget
     public void onPost(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (mc.player != null && mc.world != null && event.getState() == MotionUpdateEvent.State.PRE) {
             if (blockData != null) {
                 EntityPig entity = new EntityPig(mc.world);
                 entity.posX = blockData.position.getX() + 0.5;
@@ -357,13 +348,17 @@ public final class ScaffoldOld extends AbstractModule {
 
     @EventTarget
     public void onRightClick(RightClickEvent event) {
-        if (blockData != null && (!towering() || canPlace)) {
+        if (mc.player != null && mc.world != null && blockData != null && (!towering() || canPlace)) {
             placeBlock();
         }
     }
 
     @EventTarget
     public void onTower(PacketEvent event) {
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
+
         if (event.getState().equals(PacketEvent.State.OUTGOING)) {
             if (addons.contains("Silent")) {
                 if (event.getPacket() instanceof C09PacketHeldItemChange) {
@@ -378,7 +373,7 @@ public final class ScaffoldOld extends AbstractModule {
             if (event.getPacket() instanceof C03PacketPlayer) {
                 C03PacketPlayer packet = (C03PacketPlayer) event.getPacket();
 
-                if (towering()) {
+                if (mc.player != null && towering()) {
                     canPlace = packet.isMoving();
                 }
             }
@@ -412,14 +407,19 @@ public final class ScaffoldOld extends AbstractModule {
     }
 
     private void placeBlock() {
-        if (addons.contains("Silent")) {
-            sendPacketNoEvent(new C09PacketHeldItemChange(neededSlot()));
-
-        } else if (mc.player.inventory.currentItem != neededSlot()) {
-            mc.player.inventory.currentItem = neededSlot();
+        final int placementSlot = neededSlot();
+        ItemStack stack = mc.player.inventory.getStackInSlot(placementSlot);
+        if (stack == null || stack.stackSize <= 0 || !isValid(stack.getItem())) {
+            return;
         }
 
-        ItemStack stack = mc.player.inventory.getStackInSlot(neededSlot());
+        if (addons.contains("Silent")) {
+            sendPacketNoEvent(new C09PacketHeldItemChange(placementSlot));
+
+        } else if (mc.player.inventory.currentItem != placementSlot) {
+            mc.player.inventory.currentItem = placementSlot;
+        }
+
         BlockPos pos = blockData.position;
         EnumFacing facing = blockData.facing;
         Vec3 vector = MathHelper.getVec3(pos, facing);
@@ -431,7 +431,6 @@ public final class ScaffoldOld extends AbstractModule {
                 sendPacket(new C0APacketAnimation());
             }
         }
-//        mc.player.setSprinting(false);
         if (addons.contains("AutoJump")){
             if (mc.player.onGround){
                 mc.player.jump();
@@ -441,7 +440,7 @@ public final class ScaffoldOld extends AbstractModule {
 
     @EventTarget
     public void onPre(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (mc.player != null && mc.world != null && event.getState() == MotionUpdateEvent.State.PRE) {
             if (!keepY() || mc.player.onGround) {
                 floorY = MathHelper.floor_double(mc.player.posY);
             }
@@ -454,10 +453,13 @@ public final class ScaffoldOld extends AbstractModule {
             boolean setBlockData = mc.world.getBlockState(blockBelow).getBlock().getMaterial().isReplaceable() || mc.world.getBlockState(blockBelow).getBlock() == Blocks.air;
             blockData = setBlockData ? getBlockData(blockBelow) : null;
         }
-        //mc.player.setSprinting(false);
     }
 
     public int getBlockCount() {
+        if (mc.player == null) {
+            return 0;
+        }
+
         int blockCount = 0;
 
         for (int i = 0; i < 45; ++i) {
@@ -477,6 +479,10 @@ public final class ScaffoldOld extends AbstractModule {
     }
 
     private int getBlockCountHotBar() {
+        if (mc.player == null) {
+            return 0;
+        }
+
         int blockCount = 0;
 
         for (int i = 36; i < 45; ++i) {
@@ -497,6 +503,10 @@ public final class ScaffoldOld extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
+
         if (getBlockCount() == 0) {
             novoline.getNotificationManager().pop("No Blocks", NotificationType.WARNING);
             toggle();
@@ -505,19 +515,20 @@ public final class ScaffoldOld extends AbstractModule {
 
     @EventTarget
     public void onRender2D(Render2DEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         GL11.glPushMatrix();
         ScaleUtils.scale(mc);
         ItemStack stack = mc.player.inventory.getStackInSlot(neededSlot());
-
         if (stack != null && stack.getItem() instanceof ItemBlock && isValid(stack.getItem())) {
             ScaledResolution sr = event.getResolution();
             float width = Fonts.SF.SF_18.SF_18.stringWidth("/" + getBlockCount());
             float x = sr.getScaledWidthStatic(mc) / 2 - width / 2, y = sr.getScaledHeightStatic(mc) / 2;
 
-            //RenderUtils.drawStack(Fonts.SF.SF_18.SF_18, false, stack, x - 5.0F, y + 11);
             mc.fontRendererCrack.drawString(Integer.toString(getBlockCount())+" blocks", x + 55F, y + 0F, 0xFFFFFF, true);
         }
-//        Novoline.getInstance().fontLoaders.PingFang18.drawString("SIMPLE sprint mode may get banned from Vulcan!" , 387,96, /*sr.getScaledWidthStatic(mc) / 2 - 26, sr.getScaledHeightStatic(mc) / 2 + 10, */ 0xFFFF00, true);
 
         GL11.glPopMatrix();
     }
@@ -593,58 +604,58 @@ public final class ScaffoldOld extends AbstractModule {
 
         BlockPos pos19 = pos.add(-2, 0, 0);
 
-        if (isPosSolid(pos1.add(0, -1, 0))) {
-            return new BlockData(pos1.add(0, -1, 0), EnumFacing.UP);
-        } else if (isPosSolid(pos1.add(-1, 0, 0))) {
-            return new BlockData(pos1.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(pos1.add(1, 0, 0))) {
-            return new BlockData(pos1.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(pos1.add(0, 0, 1))) {
-            return new BlockData(pos1.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(pos1.add(0, 0, -1))) {
-            return new BlockData(pos1.add(0, 0, -1), EnumFacing.SOUTH);
+        if (isPosSolid(pos19.add(0, -1, 0))) {
+            return new BlockData(pos19.add(0, -1, 0), EnumFacing.UP);
+        } else if (isPosSolid(pos19.add(-1, 0, 0))) {
+            return new BlockData(pos19.add(-1, 0, 0), EnumFacing.EAST);
+        } else if (isPosSolid(pos19.add(1, 0, 0))) {
+            return new BlockData(pos19.add(1, 0, 0), EnumFacing.WEST);
+        } else if (isPosSolid(pos19.add(0, 0, 1))) {
+            return new BlockData(pos19.add(0, 0, 1), EnumFacing.NORTH);
+        } else if (isPosSolid(pos19.add(0, 0, -1))) {
+            return new BlockData(pos19.add(0, 0, -1), EnumFacing.SOUTH);
         }
 
         BlockPos pos29 = pos.add(2, 0, 0);
 
-        if (isPosSolid(pos2.add(0, -1, 0))) {
-            return new BlockData(pos2.add(0, -1, 0), EnumFacing.UP);
-        } else if (isPosSolid(pos2.add(-1, 0, 0))) {
-            return new BlockData(pos2.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(pos2.add(1, 0, 0))) {
-            return new BlockData(pos2.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(pos2.add(0, 0, 1))) {
-            return new BlockData(pos2.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(pos2.add(0, 0, -1))) {
-            return new BlockData(pos2.add(0, 0, -1), EnumFacing.SOUTH);
+        if (isPosSolid(pos29.add(0, -1, 0))) {
+            return new BlockData(pos29.add(0, -1, 0), EnumFacing.UP);
+        } else if (isPosSolid(pos29.add(-1, 0, 0))) {
+            return new BlockData(pos29.add(-1, 0, 0), EnumFacing.EAST);
+        } else if (isPosSolid(pos29.add(1, 0, 0))) {
+            return new BlockData(pos29.add(1, 0, 0), EnumFacing.WEST);
+        } else if (isPosSolid(pos29.add(0, 0, 1))) {
+            return new BlockData(pos29.add(0, 0, 1), EnumFacing.NORTH);
+        } else if (isPosSolid(pos29.add(0, 0, -1))) {
+            return new BlockData(pos29.add(0, 0, -1), EnumFacing.SOUTH);
         }
 
         BlockPos pos39 = pos.add(0, 0, 2);
 
-        if (isPosSolid(pos3.add(0, -1, 0))) {
-            return new BlockData(pos3.add(0, -1, 0), EnumFacing.UP);
-        } else if (isPosSolid(pos3.add(-1, 0, 0))) {
-            return new BlockData(pos3.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(pos3.add(1, 0, 0))) {
-            return new BlockData(pos3.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(pos3.add(0, 0, 1))) {
-            return new BlockData(pos3.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(pos3.add(0, 0, -1))) {
-            return new BlockData(pos3.add(0, 0, -1), EnumFacing.SOUTH);
+        if (isPosSolid(pos39.add(0, -1, 0))) {
+            return new BlockData(pos39.add(0, -1, 0), EnumFacing.UP);
+        } else if (isPosSolid(pos39.add(-1, 0, 0))) {
+            return new BlockData(pos39.add(-1, 0, 0), EnumFacing.EAST);
+        } else if (isPosSolid(pos39.add(1, 0, 0))) {
+            return new BlockData(pos39.add(1, 0, 0), EnumFacing.WEST);
+        } else if (isPosSolid(pos39.add(0, 0, 1))) {
+            return new BlockData(pos39.add(0, 0, 1), EnumFacing.NORTH);
+        } else if (isPosSolid(pos39.add(0, 0, -1))) {
+            return new BlockData(pos39.add(0, 0, -1), EnumFacing.SOUTH);
         }
 
         BlockPos pos49 = pos.add(0, 0, -2);
 
-        if (isPosSolid(pos4.add(0, -1, 0))) {
-            return new BlockData(pos4.add(0, -1, 0), EnumFacing.UP);
-        } else if (isPosSolid(pos4.add(-1, 0, 0))) {
-            return new BlockData(pos4.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(pos4.add(1, 0, 0))) {
-            return new BlockData(pos4.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(pos4.add(0, 0, 1))) {
-            return new BlockData(pos4.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(pos4.add(0, 0, -1))) {
-            return new BlockData(pos4.add(0, 0, -1), EnumFacing.SOUTH);
+        if (isPosSolid(pos49.add(0, -1, 0))) {
+            return new BlockData(pos49.add(0, -1, 0), EnumFacing.UP);
+        } else if (isPosSolid(pos49.add(-1, 0, 0))) {
+            return new BlockData(pos49.add(-1, 0, 0), EnumFacing.EAST);
+        } else if (isPosSolid(pos49.add(1, 0, 0))) {
+            return new BlockData(pos49.add(1, 0, 0), EnumFacing.WEST);
+        } else if (isPosSolid(pos49.add(0, 0, 1))) {
+            return new BlockData(pos49.add(0, 0, 1), EnumFacing.NORTH);
+        } else if (isPosSolid(pos49.add(0, 0, -1))) {
+            return new BlockData(pos49.add(0, 0, -1), EnumFacing.SOUTH);
         }
 
         BlockPos pos5 = pos.add(0, -1, 0);
@@ -724,115 +735,6 @@ public final class ScaffoldOld extends AbstractModule {
         return !invalid.contains(block);
     }
 
-    private BlockData getBlockDataDownwards(BlockPos pos) {
-        // region Main
-        if (isPosSolid(pos.add(0, 1, 0))) {
-            return new BlockData(pos.add(0, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(pos.add(0, 0, 1))) {
-            return new BlockData(pos.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(pos.add(0, 1, 1))) {
-            return new BlockData(pos.add(0, 1, 1), EnumFacing.DOWN);
-        } else if (isPosSolid(pos.add(-1, 0, 0))) {
-            return new BlockData(pos.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(pos.add(-1, 1, 0))) {
-            return new BlockData(pos.add(-1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(pos.add(1, 0, 0))) {
-            return new BlockData(pos.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(pos.add(1, 1, 0))) {
-            return new BlockData(pos.add(1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(pos.add(0, 0, -1))) {
-            return new BlockData(pos.add(0, 0, -1), EnumFacing.SOUTH);
-        } else if (isPosSolid(pos.add(0, 1, -1))) {
-            return new BlockData(pos.add(0, 1, -1), EnumFacing.DOWN);
-        }
-
-        // region East
-        final BlockPos add = pos.add(-1, 0, 0);
-
-        if (isPosSolid(add.add(-1, 0, 0))) {
-            return new BlockData(add.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(add.add(-1, 1, 0))) {
-            return new BlockData(add.add(-1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(add.add(1, 0, 0))) {
-            return new BlockData(add.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(add.add(1, 1, 0))) {
-            return new BlockData(add.add(1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(add.add(0, 0, -1))) {
-            return new BlockData(add.add(0, 0, -1), EnumFacing.SOUTH);
-        } else if (isPosSolid(add.add(0, 1, -1))) {
-            return new BlockData(add.add(0, 1, -1), EnumFacing.DOWN);
-        } else if (isPosSolid(add.add(0, 0, 1))) {
-            return new BlockData(add.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(add.add(0, 1, 1))) {
-            return new BlockData(add.add(0, 1, 1), EnumFacing.DOWN);
-        }
-
-        // region West
-        final BlockPos add2 = pos.add(1, 0, 0);
-
-        if (isPosSolid(add2.add(-1, 0, 0))) {
-            return new BlockData(add2.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(add2.add(-1, 1, 0))) {
-            return new BlockData(add2.add(-1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(add2.add(1, 0, 0))) {
-            return new BlockData(add2.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(add2.add(1, 1, 0))) {
-            return new BlockData(add2.add(1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(add2.add(0, 0, -1))) {
-            return new BlockData(add2.add(0, 0, -1), EnumFacing.SOUTH);
-        } else if (isPosSolid(add2.add(0, 1, -1))) {
-            return new BlockData(add2.add(0, 1, -1), EnumFacing.DOWN);
-        } else if (isPosSolid(add2.add(0, 0, 1))) {
-            return new BlockData(add2.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(add2.add(0, 1, 1))) {
-            return new BlockData(add2.add(0, 1, 1), EnumFacing.DOWN);
-        }
-
-        // region South
-        final BlockPos add3 = pos.add(0, 0, -1);
-
-        if (isPosSolid(add3.add(-1, 0, 0))) {
-            return new BlockData(add3.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(pos.add(-1, 1, 0))) {
-            return new BlockData(add3.add(-1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(add3.add(1, 0, 0))) {
-            return new BlockData(add3.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(add3.add(1, 1, 0))) {
-            return new BlockData(add3.add(1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(add3.add(0, 0, -1))) {
-            return new BlockData(add3.add(0, 0, -1), EnumFacing.SOUTH);
-        } else if (isPosSolid(add3.add(0, 1, -1))) {
-            return new BlockData(add3.add(0, 1, -1), EnumFacing.DOWN);
-        } else if (isPosSolid(add3.add(0, 0, 1))) {
-            return new BlockData(add3.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(add3.add(0, 1, 1))) {
-            return new BlockData(add3.add(0, 1, 1), EnumFacing.DOWN);
-        }
-
-        // region North
-        final BlockPos add4 = pos.add(0, 0, 1);
-
-        if (isPosSolid(add4.add(-1, 0, 0))) {
-            return new BlockData(add4.add(-1, 0, 0), EnumFacing.EAST);
-        } else if (isPosSolid(add4.add(-1, 1, 0))) {
-            return new BlockData(add4.add(-1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(add4.add(1, 0, 0))) {
-            return new BlockData(add4.add(1, 0, 0), EnumFacing.WEST);
-        } else if (isPosSolid(add4.add(1, 1, 0))) {
-            return new BlockData(add4.add(1, 1, 0), EnumFacing.DOWN);
-        } else if (isPosSolid(add4.add(0, 0, -1))) {
-            return new BlockData(add4.add(0, 0, -1), EnumFacing.SOUTH);
-        } else if (isPosSolid(add4.add(0, 1, -1))) {
-            return new BlockData(add4.add(0, 1, -1), EnumFacing.DOWN);
-        } else if (isPosSolid(add4.add(0, 0, 1))) {
-            return new BlockData(add4.add(0, 0, 1), EnumFacing.NORTH);
-        } else if (isPosSolid(add4.add(0, 1, 1))) {
-            return new BlockData(add4.add(0, 1, 1), EnumFacing.DOWN);
-        }
-
-        return null;
-    }
-
     private int neededSlot() {
         for (int i = 0; i < 9; ++i) {
             if (mc.player.inventory.getStackInSlot(i) != null && mc.player.inventory.getStackInSlot(i).stackSize != 0) {
@@ -849,9 +751,18 @@ public final class ScaffoldOld extends AbstractModule {
 
     @Override
     public void onEnable() {
-        //setSuffix("");
-        //novoline.getNotificationManager().pop("Don't use SIMPLE sprint or get banned.", NotificationType.WARNING);
         novoline.getNotificationManager().pop("Enabled Scaffold.", NotificationType.SUCCESS);
+        if (mc.player == null || mc.world == null) {
+            canDisable = false;
+            toggle();
+            return;
+        }
+
+        blockData = null;
+        blockBelow = null;
+        canPlace = false;
+        timer.reset();
+
         if (getBlockCount() == 0) {
             canDisable = false;
             return;
@@ -870,7 +781,7 @@ public final class ScaffoldOld extends AbstractModule {
     @Override
     public void onDisable() {
         novoline.getNotificationManager().pop("Disabled Scaffold.", NotificationType.ERROR);
-        if (canDisable) {
+        if (canDisable && mc.player != null) {
             if (addons.contains("Silent")) {
                 sendPacketNoEvent(new C09PacketHeldItemChange(mc.player.inventory.currentItem));
             } else {
@@ -883,7 +794,13 @@ public final class ScaffoldOld extends AbstractModule {
 
             canDisable = false;
         }
-        mc.player.setSprinting(true);
+        canDisable = false;
+        blockData = null;
+        blockBelow = null;
+        canPlace = false;
+        if (mc.player != null) {
+            mc.player.setSprinting(true);
+        }
     }
 
     private class BlockData {

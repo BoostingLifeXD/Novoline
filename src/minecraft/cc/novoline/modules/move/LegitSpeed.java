@@ -14,8 +14,6 @@ import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.exploits.Damage;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.client.settings.KeyBinding;
-import net.minecraft.network.play.server.S08PacketPlayerPosLook;
-import net.minecraft.network.play.server.S27PacketExplosion;
 import org.lwjgl.input.Keyboard;
 
 public final class LegitSpeed extends AbstractModule {
@@ -35,15 +33,16 @@ public final class LegitSpeed extends AbstractModule {
     }
 
     public void onTick(TickUpdateEvent event) {
-        //if (mc.player != null && mc.world != null && mc.inGameHasFocus) {
-            KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), true);
-        //}
-
+        KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), true);
     }
 
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (mc.player.isMoving()) {
             if (mc.player.onGround) {
                 KeyBinding.setKeyBindState(mc.gameSettings.keyBindJump.getKeyCode(), true);
@@ -61,7 +60,11 @@ public final class LegitSpeed extends AbstractModule {
     }
     @Override
     public void onDisable() {
-        mc.timer.timerSpeed = 1.0F;
+        final int jumpKeyCode = mc.gameSettings.keyBindJump.getKeyCode();
+        final boolean physicallyDown = jumpKeyCode < 0
+                ? org.lwjgl.input.Mouse.isButtonDown(jumpKeyCode + 100)
+                : jumpKeyCode > 0 && org.lwjgl.input.Keyboard.isKeyDown(jumpKeyCode);
+        KeyBinding.setKeyBindState(jumpKeyCode, physicallyDown);
         novoline.getNotificationManager().pop("Disabled LegitSpeed.", NotificationType.ERROR);
     }
 }

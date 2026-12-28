@@ -24,19 +24,15 @@ public class PigFly extends AbstractModule {
 
     @EventTarget
     public void onPacket(PacketEvent event) {
-        if (event.getState().equals(PacketEvent.State.OUTGOING)) {
-            if (event.getPacket() instanceof C02PacketUseEntity) {
-                C02PacketUseEntity packet = (C02PacketUseEntity) event.getPacket();
-
-                if (packet.getAction() == C02PacketUseEntity.Action.INTERACT) {
-                    if (packet.getEntityFromWorld(mc.world) instanceof EntityPig) {
-                        entity = packet.getEntityFromWorld(mc.world);
-                    }
+        if (event.getState() == PacketEvent.State.OUTGOING && mc.player != null && mc.world != null
+                && event.getPacket() instanceof C02PacketUseEntity) {
+            C02PacketUseEntity packet = (C02PacketUseEntity) event.getPacket();
+            if (packet.getAction() == C02PacketUseEntity.Action.INTERACT) {
+                Entity interacted = packet.getEntityFromWorld(mc.world);
+                if (interacted instanceof EntityPig) {
+                    entity = interacted;
                 }
             }
-
-        } else {
-
         }
     }
 
@@ -47,7 +43,8 @@ public class PigFly extends AbstractModule {
 
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
-        if (entity != null && event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (mc.player != null && mc.world != null && entity != null && entity.isEntityAlive()
+                && entity.worldObj == mc.world && event.getState() == MotionUpdateEvent.State.PRE) {
             sendPacketNoEvent(new CPacketVehicleMove(entity));
             event.setOnGround(false);
         }

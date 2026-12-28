@@ -27,7 +27,6 @@ import net.minecraft.util.Vec3;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.opengl.GL11;
 
-import java.awt.*;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -36,12 +35,9 @@ import java.util.stream.Collectors;
 import static cc.novoline.gui.screen.setting.SettingType.*;
 import static cc.novoline.modules.PlayerManager.EnumPlayerType.TARGET;
 import static cc.novoline.modules.configurations.property.object.PropertyFactory.createColor;
-import static java.lang.System.currentTimeMillis;
-
 public final class TargetStrafe extends AbstractModule {
 
     private static final double DOUBLED_PI = Math.PI * 2.0D;
-    private static final double POINT_MULTIPLIER = 3.5;
 
     /* fields */
     private int position;
@@ -83,6 +79,7 @@ public final class TargetStrafe extends AbstractModule {
     private final IntProperty height = PropertyFactory.createInt(5).minimum(4).maximum(10);
 
     private boolean inverted, thirded;
+    private int previousThirdPersonView;
     private final Timer timer = new Timer();
 
     /* constructors @on */
@@ -110,6 +107,15 @@ public final class TargetStrafe extends AbstractModule {
 
     @EventTarget
     public void onTick(TickUpdateEvent tickUpdateEvent) {
+        if (mc.player == null || mc.world == null) {
+            resetThirdPerson();
+            return;
+        }
+
+        if (!autoThirdPerson.get() && thirded) {
+            resetThirdPerson();
+        }
+
         if (mc.player.movementInput().getMoveStrafe() < 0) {
             direction = -1;
         } else if (mc.player.movementInput().getMoveStrafe() > 0) {
@@ -120,17 +126,22 @@ public final class TargetStrafe extends AbstractModule {
             if (timer.delay(200)) {
                 inverted = !inverted;
                 position = inverted ? position - 1 : position + 1;
+                timer.reset();
             }
-            timer.reset();
         }
 
         KillAura killAura = getModule(KillAura.class);
+        Entity target = killAura == null ? null : killAura.getTarget();
+        if (target == null) {
+            resetThirdPerson();
+            return;
+        }
 
-        double rad = getRadius(killAura.getTarget());
-        int positionsCount = (int) (Math.PI * rad);
+        double rad = getRadius(target);
+        int positionsCount = Math.max(1, (int) (Math.PI * rad));
+        position = Math.floorMod(position, positionsCount);
 
         double radianPerPosition = DOUBLED_PI / (float) positionsCount;
-        Entity target = killAura.getTarget();
         double posX = MathHelper.sin(radianPerPosition * (position + 1) * rad * (controllable.get() ? direction : 1)),
                 posY = MathHelper.cos(radianPerPosition * (position + 1)) * rad;
         if (!isVoidBelow(target.posX + posX, target.posY, target.posZ + posY)) {
@@ -142,8 +153,7 @@ public final class TargetStrafe extends AbstractModule {
 
         if (autoThirdPerson.get()) {
             if (!(killAura.isEnabled() && killAura.getTarget() != null && killAura.shouldAttack() && shouldTarget())) {
-                setThirded(false);
-                mc.gameSettings.thirdPersonView = 0;
+                resetThirdPerson();
             }
         }
 
@@ -151,8 +161,13 @@ public final class TargetStrafe extends AbstractModule {
 
     /* methods */
     public void circleStrafe(MoveEvent event, double movementSpeed, Entity target) {
+        if (event == null || target == null || mc.player == null || mc.world == null) {
+            return;
+        }
+
         double rad = getRadius(target);
-        int positionsCount = (int) ((int) (Math.PI * rad) * pointsMultiplier.get());
+        int positionsCount = Math.max(1, (int) ((int) (Math.PI * rad) * pointsMultiplier.get()));
+        position = Math.floorMod(position, positionsCount);
 
         double radianPerPosition = DOUBLED_PI / (float) positionsCount, // @off
                 posX = MathHelper.sin(radianPerPosition * position) * rad * (controllable.get() ? direction : 1),
@@ -164,7 +179,8 @@ public final class TargetStrafe extends AbstractModule {
         MovingObjectPosition movingObjectPosition = mc.world.rayTraceBlocks(myPos, multiplied, false, false, false);
 
         if (!avoidEdges.get() || movingObjectPosition != null) {
-            if (autoThirdPerson.get()) {
+            if (autoThirdPerson.get() && !thirded && mc.gameSettings != null) {
+                previousThirdPersonView = mc.gameSettings.thirdPersonView;
                 setThirded(true);
                 mc.gameSettings.thirdPersonView = 1;
             }
@@ -188,14 +204,14 @@ public final class TargetStrafe extends AbstractModule {
         double sqrt = Math.sqrt(x * x + z * z);
 
         if (sqrt <= dist) {
-            position = position + (inverted ? -1 : 1) % positionsCount;
+            position = Math.floorMod(position + (inverted ? -1 : 1), positionsCount);
         } else if (sqrt > 3) {
             position = getClosestPoint(target);
         }
     }
 
     private double getRadius(Entity target) {
-        if (dynamicRange.get()) {
+        if (dynamicRange.get() && target != null) {
             if (target.hurtResistantTime <= switchHurtTick.get().intValue()) {
                 return attackRadius.get().doubleValue();
             } else {
@@ -216,6 +232,10 @@ public final class TargetStrafe extends AbstractModule {
     }
 
     private boolean isVoidBelow(double x, double y, double z) {
+        if (mc.world == null) {
+            return false;
+        }
+
         for (int i = (int) y; i > 0; i--) {
             if (mc.world.getBlockState(new BlockPos(x, i, z)).getBlock() != Blocks.air) {
                 return true;
@@ -225,10 +245,18 @@ public final class TargetStrafe extends AbstractModule {
     }
 
     private int getClosestPoint(Entity target) {
-        return getPoints(target).stream().sorted(Comparator.comparingDouble(Point::getDistanceToPlayer)).collect(Collectors.toList()).get(0).poscount;
+        List<Point> points = getPoints(target);
+        if (points.isEmpty()) {
+            return position;
+        }
+        return points.stream().sorted(Comparator.comparingDouble(Point::getDistanceToPlayer)).collect(Collectors.toList()).get(0).poscount;
     }
 
     private boolean isCollided() {
+        if (mc.player == null || mc.world == null) {
+            return false;
+        }
+
         return !mc.world
                 .getCollidingBoundingBoxes(mc.player, mc.player.getEntityBoundingBox().offset(0, 0, -0.5))
                 .isEmpty() || !mc.world
@@ -241,22 +269,26 @@ public final class TargetStrafe extends AbstractModule {
     }
 
     private boolean space() {
-        return !space.get() || mc.gameSettings.keyBindJump.isKeyDown();
+        return !space.get() || (mc.gameSettings != null && mc.gameSettings.keyBindJump.isKeyDown());
     }
 
     public boolean support() {
-        return space() && modules.contains("Speed") && isEnabled(Speed.class);
+        return space() && ((modules.contains("Fly") && isEnabled(Flight.class))
+                || (modules.contains("Speed") && isEnabled(Speed.class)));
     }
 
     public boolean shouldTarget() {
-        return isEnabled(KillAura.class) && getModule(KillAura.class).getTarget() != null && mc.player
-                .canEntityBeSeen(getModule(KillAura.class).getTarget()) && (!this.target.get() || novoline
-                .getPlayerManager().hasType(getModule(KillAura.class).getTarget().getName(), TARGET)) //
-                && this.mc.player.getDistance2D(getModule(KillAura.class).getTarget()) < getModule(KillAura.class)
-                .getRange().get() + 2 && this.mc.player.posY >= getModule(KillAura.class).getTarget().posY - 3.4//
-                && getModule(KillAura.class).getTarget().isEntityAlive() && this.mc.player
-                .isMoving() && this.mc.player.posY <= getModule(KillAura.class)
-                .getTarget().posY + 3.4 && support();
+        if (mc.player == null || mc.world == null || !isEnabled(KillAura.class)) {
+            return false;
+        }
+
+        KillAura killAura = getModule(KillAura.class);
+        Entity auraTarget = killAura == null ? null : killAura.getTarget();
+        return auraTarget != null && mc.player.canEntityBeSeen(auraTarget)
+                && (!target.get() || novoline.getPlayerManager().hasType(auraTarget.getName(), TARGET))
+                && mc.player.getDistance2D(auraTarget) < killAura.getRange().get() + 2
+                && mc.player.posY >= auraTarget.posY - 3.4 && auraTarget.isEntityAlive()
+                && mc.player.isMoving() && mc.player.posY <= auraTarget.posY + 3.4 && support();
     }
 
     public void setInverted(boolean inverted) {
@@ -269,8 +301,11 @@ public final class TargetStrafe extends AbstractModule {
 
     private List<Point> getPoints(Entity target) {
         List<Point> points = new CopyOnWriteArrayList<>();
+        if (target == null) {
+            return points;
+        }
         double rad = getRadius(target);
-        final int positionsCount = (int) ((int) (Math.PI * rad) * pointsMultiplier.get());
+        final int positionsCount = Math.max(1, (int) ((int) (Math.PI * rad) * pointsMultiplier.get()));
         for (int i = 0; i <= positionsCount; i++) {
             double radianPerPosition = DOUBLED_PI / (float) positionsCount, // @off
                     posX = MathHelper.sin(radianPerPosition * i) * rad,
@@ -282,7 +317,14 @@ public final class TargetStrafe extends AbstractModule {
 
     @EventTarget
     public void onRender3D(Render3DEvent render3DEvent) {
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
+
         KillAura aura = getModule(KillAura.class);
+        if (aura == null) {
+            return;
+        }
         RenderUtils.pre3D();
 
         if (aura.getTarget() != null &&
@@ -320,14 +362,6 @@ public final class TargetStrafe extends AbstractModule {
     }
 
 
-    private int getArrayRainbowHue(int counter) {
-        final int delay = 100 * 5, // @off
-                width = 190; // @on
-        final float brightness = (counter * (0.2F - 0.001F * width) + (currentTimeMillis() % delay) / (float) delay) % 1F;
-        final float[] hudHSB = color.getHSB();
-        return Color.getHSBColor(hudHSB[0], hudHSB[1], brightness < 0.4F ? 0.9F - brightness : brightness).getRGB();
-    }
-
     public BooleanProperty getTarget() {
         return this.target;
     }
@@ -342,6 +376,22 @@ public final class TargetStrafe extends AbstractModule {
 
     public void setThirded(boolean thirded) {
         this.thirded = thirded;
+    }
+
+    private void resetThirdPerson() {
+        if (thirded && mc.gameSettings != null && mc.gameSettings.thirdPersonView == 1) {
+            mc.gameSettings.thirdPersonView = previousThirdPersonView;
+        }
+        thirded = false;
+    }
+
+    @Override
+    public void onDisable() {
+        resetThirdPerson();
+        inverted = false;
+        position = 0;
+        direction = 1;
+        timer.reset();
     }
 
     //endregion

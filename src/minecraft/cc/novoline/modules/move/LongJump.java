@@ -16,7 +16,6 @@ import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exploits.Disabler;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.init.Items;
-import net.minecraft.network.Packet;
 import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.client.C03PacketPlayer.C06PacketPlayerPosLook;
 import net.minecraft.network.play.client.C07PacketPlayerDigging;
@@ -31,9 +30,6 @@ import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.opengl.GL11;
-
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 public class LongJump extends AbstractModule {
 
@@ -91,24 +87,22 @@ public class LongJump extends AbstractModule {
 
     /* BowJump state */
 
-    private int tick, stage;
+    private int tick;
     private boolean shouldBoost, wait;
     private double lastDist, baseSpeed, moveSpeed;
-    private List<Packet> packetList = new CopyOnWriteArrayList();
 
     /* Hypixel (OpenNovoline) state */
 
     private boolean launched;
     private float jumpYaw;
     private int boostJumps;
-    private boolean flag2;
     private double startY;
     private boolean falling;
     private int velocityCountdown;
     private boolean boostJumpsDone;
     private boolean readyToLaunch;
     private boolean sprintStarted;
-    private long stopwatchStart = System.currentTimeMillis();
+    private long stopwatchStart = System.nanoTime();
 
     /* OldNCPDamage (FDPClient port) state */
 
@@ -126,6 +120,10 @@ public class LongJump extends AbstractModule {
     private int oldNcpBalance;
     private boolean oldNcpDamaged;
     private boolean oldNcpHasJumped;
+    private boolean bowSlotSpoofed;
+    private int bowRestoreSlot = -1;
+    private float previousJumpMovementFactor;
+    private boolean restoreJumpMovementFactor;
     private float oldNcpSpeed;
     private int oldNcpAirTick;
 
@@ -143,22 +141,33 @@ public class LongJump extends AbstractModule {
 
     @Override
     public void onEnable() {
+        tick = 0;
+        shouldBoost = false;
+        wait = false;
+        lastDist = 0;
+        baseSpeed = 0;
+        moveSpeed = 0;
+        sprintStarted = false;
+        bowSlotSpoofed = false;
+        bowRestoreSlot = -1;
+
+        if (mc.player == null) {
+            disableWithWarning("Enable this while in a world!", 4000);
+            return;
+        }
+
         if (isHypixel()) {
             final Disabler disabler = getModule(Disabler.class);
 
-            this.stopwatchStart = System.currentTimeMillis();
+            this.stopwatchStart = System.nanoTime();
             setSuffix("Hypixel");
 
             if (disabler.isEnabled() && disabler.isEnabled2()) {
-                if (mc.player == null) {
-                    return;
-                }
                 this.jumpYaw = mc.player.rotationYaw;
                 this.startY = mc.player.posY;
                 this.velocityCountdown = 0;
                 this.boostJumps = 0;
                 this.launched = false;
-                this.flag2 = false;
                 this.falling = false;
                 this.readyToLaunch = false;
                 this.boostJumpsDone = true;
@@ -179,15 +188,10 @@ public class LongJump extends AbstractModule {
             setSuffix("OldNCPDamage");
             oldNcpHasJumped = false;
             oldNcpDamaged = false;
-            oldNcpBalance = this.oldNcpInstant.get() ? 114514 : 0;
+            oldNcpBalance = this.oldNcpInstant.get() ? OLD_NCP_DAMAGE_PACKETS * 3 : 0;
             oldNcpAirTick = 0;
-
-            if (mc.player == null) {
-                // Without a player there is no position to record; charging at (0,0,0)
-                // would teleport us there and the server would lag us back.
-                disableWithWarning("Enable this while in a world!", 4000);
-                return;
-            }
+            previousJumpMovementFactor = mc.player.jumpMovementFactor;
+            restoreJumpMovementFactor = true;
 
             oldNcpX = mc.player.posX;
             oldNcpY = mc.player.posY;
@@ -204,7 +208,7 @@ public class LongJump extends AbstractModule {
             return;
         }
 
-        if (bowSlot() == -1 || !mc.player.inventory.hasItem(Items.arrow)) {
+        if (bowSlot() < 0 || bowSlot() >= 9 || !mc.player.inventory.hasItem(Items.arrow)) {
             novoline.getNotificationManager().pop(getDisplayName(), "You need bow in your hotbar and arrows", NotificationType.WARNING);
             toggle();
             return;
@@ -219,30 +223,47 @@ public class LongJump extends AbstractModule {
     @Override
     public void onDisable() {
         tick = 0;
-        mc.timer.timerSpeed = 1;
 
-        if (isHypixel()) {
-            if (this.sprintStarted && mc.player != null) {
-                sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.STOP_SPRINTING));
-                if (mc.player.onGround) {
-                    mc.player.multiplyMotion(0.0D);
-                }
-                this.sprintStarted = false;
+        if (bowSlotSpoofed && bowRestoreSlot >= 0 && bowRestoreSlot < 9 && mc.player != null) {
+            sendPacketNoEvent(new C09PacketHeldItemChange(bowRestoreSlot));
+        }
+        bowSlotSpoofed = false;
+        bowRestoreSlot = -1;
+
+        if (this.sprintStarted && mc.player != null) {
+            sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.STOP_SPRINTING));
+            if (mc.player.onGround) {
+                mc.player.multiplyMotion(0.0D);
             }
-            this.launched = false;
-            this.readyToLaunch = false;
-            this.boostJumps = 0;
-            this.boostJumpsDone = true;
-            this.falling = false;
-            this.velocityCountdown = 0;
         }
+        this.sprintStarted = false;
+        this.launched = false;
+        this.readyToLaunch = false;
+        this.boostJumps = 0;
+        this.boostJumpsDone = true;
+        this.falling = false;
+        this.velocityCountdown = 0;
+        this.jumpYaw = 0.0F;
+        this.startY = 0.0D;
 
-        if (isOldNcp()) {
-            oldNcpDamaged = false;
-            oldNcpHasJumped = false;
-            oldNcpBalance = 0;
-            oldNcpAirTick = 0;
+        if (restoreJumpMovementFactor && mc.player != null) {
+            mc.player.jumpMovementFactor = previousJumpMovementFactor;
         }
+        restoreJumpMovementFactor = false;
+
+        oldNcpDamaged = false;
+        oldNcpHasJumped = false;
+        oldNcpBalance = 0;
+        oldNcpAirTick = 0;
+        oldNcpX = 0.0D;
+        oldNcpY = 0.0D;
+        oldNcpZ = 0.0D;
+        oldNcpSpeed = 0.0F;
+        wait = false;
+        shouldBoost = false;
+        moveSpeed = 0;
+        lastDist = 0;
+        baseSpeed = 0;
 
         novoline.getNotificationManager().pop("Disabled LongJump.", NotificationType.ERROR);
     }
@@ -256,13 +277,31 @@ public class LongJump extends AbstractModule {
     }
 
     @EventTarget
+    public void onSetting(SettingEvent event) {
+        if ("LJ_MODE".equals(event.getSettingName()) && isEnabled()) {
+            // Each mode initializes different state and may own different player resources.
+            setEnabled(false);
+            setEnabled(true);
+        }
+    }
+
+    @EventTarget
     public void onTick(TickUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
         setSuffix(isHypixel() ? "Hypixel" : isOldNcp() ? "OldNCPDamage" : "BowJump");
-        tick++;
+        if (tick < 36) {
+            tick++;
+        }
     }
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (isOldNcp()) {
             onOldNcpUpdate();
             return;
@@ -284,7 +323,6 @@ public class LongJump extends AbstractModule {
 
         if (mc.player.hurtResistantTime == 19) {
             wait = false;
-            stage = 1;
         }
     }
 
@@ -387,7 +425,9 @@ public class LongJump extends AbstractModule {
             // While waiting for the damage ritual, movement packets are swallowed and
             // counted; the count triggers the fake fall-damage burst.
             if (event.getPacket() instanceof C03PacketPlayer && !oldNcpDamaged) {
-                oldNcpBalance++;
+                if (oldNcpBalance < OLD_NCP_DAMAGE_PACKETS * 3) {
+                    oldNcpBalance++;
+                }
                 event.setCancelled(true);
             }
             return;
@@ -397,7 +437,7 @@ public class LongJump extends AbstractModule {
             if (event.getState() == PacketEvent.State.INCOMING) {
                 if (event.getPacket() instanceof S12PacketEntityVelocity) {
                     final S12PacketEntityVelocity velocity = (S12PacketEntityVelocity) event.getPacket();
-                    if (velocity.getEntityID() == mc.player.getEntityID()) {
+                    if (mc.player != null && velocity.getEntityID() == mc.player.getEntityID()) {
                         event.setCancelled(true);
                         if (!this.launched) {
                             this.velocityCountdown = 20;
@@ -426,6 +466,10 @@ public class LongJump extends AbstractModule {
 
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (isHypixel()) {
             onHypixelMotion(event);
             return;
@@ -435,11 +479,18 @@ public class LongJump extends AbstractModule {
             return;
         }
 
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (event.getState() == MotionUpdateEvent.State.PRE) {
             if (tick == 1) {
+                final int slot = bowSlot();
+                if (slot < 0 || slot >= 9) {
+                    checkModule(getClass());
+                    return;
+                }
+                bowRestoreSlot = mc.player.inventory.currentItem;
+                bowSlotSpoofed = true;
                 sendPacketNoEvent(new C03PacketPlayer());
-                sendPacketNoEvent(new C09PacketHeldItemChange(bowSlot()));
-                sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.inventory.getStackInSlot(bowSlot())));
+                sendPacketNoEvent(new C09PacketHeldItemChange(slot));
+                sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.inventory.getStackInSlot(slot)));
             } else if (tick == 2) {
                 sendPacketNoEvent(new C03PacketPlayer());
             } else if (tick == 3) {
@@ -447,13 +498,16 @@ public class LongJump extends AbstractModule {
             } else if (tick == 4) {
                 sendPacketNoEvent(new C06PacketPlayerPosLook(event.getX(), event.getY(), event.getZ(), event.getYaw(), -90, event.isOnGround()));
                 sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-                sendPacketNoEvent(new C09PacketHeldItemChange(mc.player.inventory.currentItem));
+                if (bowSlotSpoofed && bowRestoreSlot >= 0 && bowRestoreSlot < 9) {
+                    sendPacketNoEvent(new C09PacketHeldItemChange(bowRestoreSlot));
+                }
+                bowSlotSpoofed = false;
+                bowRestoreSlot = -1;
             }
         }
 
         if (tick > 35) {
             if (mc.player.onGround) {
-                mc.timer.timerSpeed = 1;
                 checkModule(getClass());
             }
         }
@@ -518,7 +572,8 @@ public class LongJump extends AbstractModule {
             mc.player.multiplyMotion(1.004D);
         }
 
-        if ((this.boostJumpsDone || this.launched || this.visualAirwalk.get()) && motionUpdateEvent.getY() > this.startY) {
+        if ((this.boostJumpsDone || this.launched || this.visualAirwalk.get()) && motionUpdateEvent.getY() > this.startY
+                && mc.getRenderViewEntity() != null) {
             mc.getRenderViewEntity().posY = this.startY;
             mc.player.cameraYaw = this.viewBobbing.get()
                     ? mc.player.getClampedSpeedRatio(mc.player.getHorizontalMovement()) : 0.0F;
@@ -558,8 +613,16 @@ public class LongJump extends AbstractModule {
 
     /** OpenNovoline's {@code Stopwatch#progress}. */
     private double stopwatchProgress(long total, double width) {
-        final double elapsed = System.currentTimeMillis() - this.stopwatchStart;
-        return elapsed <= total ? width / 100.0D * (elapsed / (total / 100L)) : width;
+        if (total <= 0L || !(width > 0.0D)) {
+            return 0.0D;
+        }
+
+        final double elapsedMillis = (System.nanoTime() - this.stopwatchStart) / 1_000_000.0D;
+        if (elapsedMillis <= 0.0D) {
+            return 0.0D;
+        }
+
+        return width * Math.min(1.0D, elapsedMillis / total);
     }
 
     @EventTarget
@@ -593,7 +656,7 @@ public class LongJump extends AbstractModule {
         final boolean hypixel = isHypixel() && this.boostJumpsDone;
         final boolean oldNcp = isOldNcp() && !oldNcpDamaged;
 
-        if (!hypixel && !oldNcp) {
+        if ((!hypixel && !oldNcp) || (hypixel && mc.player == null)) {
             return;
         }
 
@@ -637,12 +700,10 @@ public class LongJump extends AbstractModule {
 
     @EventTarget
     public void onMove(MoveEvent event) {
-        if (isHypixel() || isOldNcp()) {
+        if (mc.player == null || isHypixel() || isOldNcp()) {
             return;
         }
 
-        double baseAmplifier = mc.player.isPotionActive(Potion.moveSpeed) ? mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() == 1 ? 1.86 : 1.34 : 1.34;
-        double jumpAmplifier = mc.player.isPotionActive(Potion.moveSpeed) ? mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() == 1 ? 1.69 : 2.35 : 2.2;
         if (wait) {
             event.setMoveSpeed(0);
         } else if (mc.player.isMoving()) {
@@ -655,7 +716,6 @@ public class LongJump extends AbstractModule {
                     moveSpeed = mc.player.getBySprinting() * 2;
                 }
             } else {
-                //print(mc.player.motionY);
                 if(mc.player.motionY == 0.03196443960654492){
                     mc.player.motionY = -0.13;
                 }

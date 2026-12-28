@@ -10,7 +10,6 @@ import cc.novoline.modules.exploits.Phase;
 import cc.novoline.modules.exploits.Teleport;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.init.Items;
-import net.minecraft.network.Packet;
 import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.client.C03PacketPlayer.C06PacketPlayerPosLook;
 import net.minecraft.network.play.client.C07PacketPlayerDigging;
@@ -22,26 +21,16 @@ import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-
 public class Freeze extends AbstractModule {
-
-/*    @Property("speed")
-    private DoubleProperty speed = PropertyFactory.createDouble(5.0).minimum(2.0).maximum(6.0);
-    @Property("jump-boost")
-    private IntProperty jump_boost = PropertyFactory.createInt(2).minimum(0).maximum(4);*/
 
     public Freeze(@NotNull ModuleManager novoline) {
         super(novoline, EnumModuleType.MOVEMENT, "Freeze", "Freeze");
-/*        Manager.put(new Setting("LJ_SPEED", "Speed", SettingType.SLIDER, this, speed, 0.2));
-        Manager.put(new Setting("LJ_JUMP_BOOST", "Jump Boost", SettingType.SLIDER, this, jump_boost, 1));*/
     }
 
-    private int tick, stage;
+    private int tick;
     private boolean shouldBoost, wait;
+    private int originalSlot = -1;
     private double lastDist, baseSpeed, moveSpeed;
-    private List<Packet> packetList = new CopyOnWriteArrayList();
 
     private int bowSlot() {
         return mc.player.getSlotByItem(Items.bow);
@@ -49,11 +38,11 @@ public class Freeze extends AbstractModule {
 
     @Override
     public void onEnable() {
-        //if (bowSlot() == -1 || !mc.player.inventory.hasItem(Items.arrow)) {
-        //    novoline.getNotificationManager().pop(getDisplayName(), "You need bow in your hotbar and arrows", NotificationType.WARNING);
-        //    toggle();
-        //    return;
-        //}
+        if (mc.player == null) {
+            toggle();
+            return;
+        }
+
         novoline.getNotificationManager().pop(getDisplayName(), "Enabled Freeze", NotificationType.SUCCESS);
         wait = true;
         setSuffix("");
@@ -62,35 +51,50 @@ public class Freeze extends AbstractModule {
 
     @Override
     public void onDisable() {
+        if (originalSlot >= 0 && originalSlot < 9 && mc.player != null) {
+            sendPacketNoEvent(new C09PacketHeldItemChange(originalSlot));
+        }
+        originalSlot = -1;
         tick = 0;
-        mc.timer.timerSpeed = 1;
+        wait = false;
+        shouldBoost = false;
+        lastDist = 0;
+        baseSpeed = 0;
+        moveSpeed = 0;
         novoline.getNotificationManager().pop(getDisplayName(), "Disabled Freeze", NotificationType.ERROR);
     }
 
     @EventTarget
     public void onTick(TickUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
         setSuffix("");
         tick++;
     }
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         lastDist = mc.player.getLastTickDistance();
         baseSpeed = mc.player.getBaseMoveSpeed(0.16);
 
         if (mc.player.hurtResistantTime == 19) {
             wait = true;
-            stage = 1;
         }
     }
 
     @EventTarget
     public void onPacket(PacketEvent event) {
-        if (event.getPacket() instanceof S08PacketPlayerPosLook) {
+        if (event.getState() == PacketEvent.State.INCOMING && event.getPacket() instanceof S08PacketPlayerPosLook) {
             checkModule(getClass());
+            return;
         }
 
-        if (wait) {
+        if (event.getState() == PacketEvent.State.OUTGOING && wait) {
             if (event.getPacket() instanceof C03PacketPlayer || event.getPacket() instanceof C08PacketPlayerBlockPlacement
                     || event.getPacket() instanceof C07PacketPlayerDigging || event.getPacket() instanceof C09PacketHeldItemChange) {
                 event.setCancelled(true);
@@ -98,27 +102,37 @@ public class Freeze extends AbstractModule {
         }
     }
 
-    //    @EventTarget
+    @EventTarget
     public void onMotion(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            if (tick == 1) {
-                sendPacketNoEvent(new C03PacketPlayer());
-                sendPacketNoEvent(new C09PacketHeldItemChange(bowSlot()));
-                sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.inventory.getStackInSlot(bowSlot())));
-            } else if (tick == 2) {
-                sendPacketNoEvent(new C03PacketPlayer());
-            } else if (tick == 3) {
-                sendPacketNoEvent(new C03PacketPlayer());
-            } else if (tick == 4) {
-                sendPacketNoEvent(new C06PacketPlayerPosLook(event.getX(), event.getY(), event.getZ(), event.getYaw(), -90, event.isOnGround()));
-                sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-                sendPacketNoEvent(new C09PacketHeldItemChange(mc.player.inventory.currentItem));
+        if (mc.player == null || event.getState() != MotionUpdateEvent.State.PRE) {
+            return;
+        }
+
+        if (tick == 1) {
+            final int slot = bowSlot();
+            if (slot < 0 || slot >= 9) {
+                checkModule(getClass());
+                return;
             }
+            originalSlot = mc.player.inventory.currentItem;
+            sendPacketNoEvent(new C03PacketPlayer());
+            sendPacketNoEvent(new C09PacketHeldItemChange(slot));
+            sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.inventory.getStackInSlot(slot)));
+        } else if (tick == 2) {
+            sendPacketNoEvent(new C03PacketPlayer());
+        } else if (tick == 3) {
+            sendPacketNoEvent(new C03PacketPlayer());
+        } else if (tick == 4) {
+            sendPacketNoEvent(new C06PacketPlayerPosLook(event.getX(), event.getY(), event.getZ(), event.getYaw(), -90, event.isOnGround()));
+            sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
+            if (originalSlot >= 0 && originalSlot < 9) {
+                sendPacketNoEvent(new C09PacketHeldItemChange(originalSlot));
+            }
+            originalSlot = -1;
         }
 
         if (tick > 35) {
             if (mc.player.onGround) {
-                mc.timer.timerSpeed = 1;
                 checkModule(getClass());
             }
         }
@@ -126,8 +140,10 @@ public class Freeze extends AbstractModule {
 
     @EventTarget
     public void onMove(MoveEvent event) {
-        double baseAmplifier = mc.player.isPotionActive(Potion.moveSpeed) ? mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() == 1 ? 1.86 : 1.34 : 1.34;
-        double jumpAmplifier = mc.player.isPotionActive(Potion.moveSpeed) ? mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() == 1 ? 1.69 : 2.35 : 2.2;
+        if (mc.player == null) {
+            return;
+        }
+
         if (wait) {
             event.setMoveSpeed(0);
         } else if (mc.player.isMoving()) {

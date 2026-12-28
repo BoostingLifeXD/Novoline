@@ -21,20 +21,20 @@ public final class WaterWalk extends AbstractModule {
     /* methods */
     @EventTarget
     public void onPreUpdate(MotionUpdateEvent event) {
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
+        if (mc.player != null && mc.world != null && event.getState() == MotionUpdateEvent.State.PRE) {
             if (!mc.player.movementInput().sneak() && mc.player.isInLiquid() && neededLevel(event.getX(), event.getY(), event.getZ())) {
                 mc.player.motionY = 0.12;
             }
         }
     }
 
-    private boolean waterUpper(MotionUpdateEvent event) {
-        return mc.world.getBlockState(new BlockPos(event.getX(),
-                mc.player.getEntityBoundingBox().maxY - 1,
-                event.getZ())).getBlock() instanceof BlockLiquid;
-    }
-
     private boolean neededLevel(double x, double y, double z) {
-        return (int) mc.world.getBlockState(new BlockPos(x, y, z)).getProperties().get(BlockLiquid.LEVEL) < (isEnabled(Speed.class) ? 2 : 4);
+        if (mc.world == null) {
+            return false;
+        }
+
+        net.minecraft.block.state.IBlockState state = mc.world.getBlockState(new BlockPos(x, y, z));
+        return state.getBlock() instanceof BlockLiquid
+                && state.getValue(BlockLiquid.LEVEL) < (isEnabled(Speed.class) ? 2 : 4);
     }
 }

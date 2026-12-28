@@ -8,7 +8,6 @@ import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.exploits.Phase;
 import cc.novoline.utils.ServerUtils;
-import cc.novoline.utils.Timer;
 import net.minecraft.network.play.client.C03PacketPlayer.C04PacketPlayerPosition;
 import net.minecraft.network.play.client.C0BPacketEntityAction;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -17,8 +16,9 @@ import static cc.novoline.modules.EnumModuleType.MOVEMENT;
 
 public class Step extends AbstractModule {
 
-    private boolean resetTimer;
-    private Timer timer = new Timer();
+    private static final float STEP_TIMER_SPEED = 0.3F;
+    private boolean timerSlowed;
+    private float previousTimerSpeed;
 
     public Step(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "Step", MOVEMENT, "");
@@ -26,36 +26,53 @@ public class Step extends AbstractModule {
 
     @Override
     public void onEnable() {
+        timerSlowed = false;
         setSuffix("Watchdog");
     }
 
     @Override
     public void onDisable() {
-        mc.timer.timerSpeed = 1.0F;
-        mc.player.stepHeight = 0.625F;
+        restoreTimer();
+        if (mc.player != null) {
+            mc.player.stepHeight = 0.625F;
+        }
+    }
+
+    private void restoreTimer() {
+        if (timerSlowed && mc.timer.timerSpeed == STEP_TIMER_SPEED) {
+            mc.timer.timerSpeed = previousTimerSpeed;
+        }
+        timerSlowed = false;
     }
 
     @EventTarget
     public void onTick(TickUpdateEvent event) {
+        if (mc.player == null || mc.world == null) {
+            restoreTimer();
+        }
         setSuffix("Watchdog");
     }
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
-        //     if (timer.delay(400)) {
+        restoreTimer();
+
+        if (mc.player == null) {
+            return;
+        }
+
         mc.player.stepHeight = mc.player.isInLiquid() || mc.player.isOnLiquid() || isEnabled(Speed.class) ||
                 isEnabled(Phase.class) || !mc.player.onGround ? 0.625F : 1.0F;
-        //   }
 
-        if (resetTimer) {
-            mc.timer.timerSpeed = 1.0F;
-            resetTimer = false;
-        }
     }
 
 
     @EventTarget
     public void onStepConfirm(StepConfirmEvent event) {
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
+
         double diffY = mc.player.getEntityBoundingBox().minY - mc.player.posY;
         double posX = mc.player.posX, posY = mc.player.posY, posZ = mc.player.posZ;
 
@@ -66,8 +83,11 @@ public class Step extends AbstractModule {
                 mc.player.setSpeed(0);
             }
 
-            mc.timer.timerSpeed = 0.3f;
-            resetTimer = true;
+            if (!timerSlowed || mc.timer.timerSpeed != STEP_TIMER_SPEED) {
+                previousTimerSpeed = mc.timer.timerSpeed;
+            }
+            mc.timer.timerSpeed = STEP_TIMER_SPEED;
+            timerSlowed = true;
 
             double first = 0.41999998688698, second = 0.7531999805212;
 
