@@ -39,25 +39,43 @@ public final class ConfigMenu {
         final int xCoordinate = discordGUI.getXCoordinate();
         final int yCoordinate = discordGUI.getYCoordinate();
 
-        if (scroll != null && !discordGUI.getConfigs().isEmpty()) {
-            switch (scroll) {
-                case DOWN:
-                    if (discordGUI.getConfigs().get(discordGUI.getConfigs().size() - 1).getY() > yCoordinate + discordGUI
-                            .getHeight() - 14) {
-                        for (GuiConfig config : discordGUI.getConfigs()) {
-                            config.setOffset(config.getOffset() - 7);
-                        }
+        if (scroll != null) {
+            GuiConfig firstConfig = null;
+            GuiConfig lastConfig = null;
+
+            for (GuiConfig config : discordGUI.getConfigs()) {
+                if (config != null) {
+                    if (firstConfig == null) {
+                        firstConfig = config;
                     }
 
-                    break;
-                case UP:
-                    if (discordGUI.getConfigs().get(0).getOffset() < 30) {
-                        for (GuiConfig config : discordGUI.getConfigs()) {
-                            config.setOffset(config.getOffset() + 7);
-                        }
-                    }
+                    lastConfig = config;
+                }
+            }
 
-                    break;
+            if (firstConfig != null && lastConfig != null) {
+                switch (scroll) {
+                    case DOWN:
+                        if (lastConfig.isBelowMenu()) {
+                            for (GuiConfig config : discordGUI.getConfigs()) {
+                                if (config != null) {
+                                    config.setOffset(config.getOffset() - 7);
+                                }
+                            }
+                        }
+
+                        break;
+                    case UP:
+                        if (firstConfig.getOffset() < 30) {
+                            for (GuiConfig config : discordGUI.getConfigs()) {
+                                if (config != null) {
+                                    config.setOffset(config.getOffset() + 7);
+                                }
+                            }
+                        }
+
+                        break;
+                }
             }
         }
 
@@ -136,6 +154,10 @@ public final class ConfigMenu {
             //endregion
 
             for (GuiConfig config : discordGUI.getConfigs()) {
+                if (config == null) {
+                    continue;
+                }
+
                 config.update();
 
                 if (!config.isOutsideOfMenu()) {
@@ -146,7 +168,7 @@ public final class ConfigMenu {
     }
 
     private static boolean areEnabled(@NonNull DiscordGUI gui) {
-        return gui.getConfigs().stream().anyMatch(GuiConfig::isSelected);
+        return gui.getConfigs().stream().filter(config -> config != null).anyMatch(GuiConfig::isSelected);
     }
 
     public static void mouseClicked(int mouseX, int mouseY, int mouseButton) {
@@ -161,9 +183,15 @@ public final class ConfigMenu {
             boolean b = false;
 
             for (GuiConfig config : configs) {
+                if (config == null) {
+                    continue;
+                }
+
                 if (config.isHovered(mouseX, mouseY)) {
                     for (GuiConfig config1 : configs) {
-                        config1.setSelected(false);
+                        if (config1 != null) {
+                            config1.setSelected(false);
+                        }
                     }
 
                     config.setSelected(true);

@@ -18,12 +18,7 @@ public class TestScreen extends NovoGuiScreen {
         register(new FunctionalButton(new BasicLabel("Test label", 0xFF00FF00, SFBOLD_16), 10, 10, a -> {
             Novoline.getInstance().getNotificationManager().pop("Clicked " + a, NotificationType.SUCCESS);
         }));
-            register(new BasicRoundedGroupWithTitle(new BasicLabel("", 0xFF00FF00, SFBOLD_16), 8, 10, 40, 400, 200));
-    }
-
-    @Override
-    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        super.drawScreen(mouseX, mouseY, partialTicks);
+        register(new BasicRoundedGroupWithTitle(new BasicLabel("", 0xFF00FF00, SFBOLD_16), 8, 10, 40, 400, 200));
     }
 
 }
