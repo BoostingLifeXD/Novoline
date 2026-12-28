@@ -10,12 +10,20 @@ public class Message extends ChatComponentStyle {
 
     @Override
     public String getUnformattedTextForChat() {
-        return null;
+        return "";
     }
 
     @Override
     public IChatComponent createCopy() {
-        return null;
+        return copyTo(new Message());
+    }
+
+    protected <T extends Message> T copyTo(T copy) {
+        copy.setChatStyle(getChatStyle().createShallowCopy());
+        for (IChatComponent sibling : getSiblings()) {
+            copy.appendSibling(sibling.createCopy());
+        }
+        return copy;
     }
 
 }

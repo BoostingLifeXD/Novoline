@@ -2,17 +2,11 @@ package cc.novoline.utils.notifications;
 
 import cc.novoline.Novoline;
 import cc.novoline.modules.visual.HUD;
-import cc.novoline.utils.fonts.impl.Fonts;
-
-import java.awt.*;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -26,67 +20,70 @@ public final class NotificationManager {
 
     /* methods */
     public void update() {
+        Minecraft mc = Minecraft.getInstance();
+        double step = 500.0 / mc.getDebugFPS();
+        int targetY = 50;
         for (Notification notification : NOTIFICATIONS) {
-            int i = NOTIFICATIONS.indexOf(notification) * 37;
+            if (notification.getY() < targetY) {
+                notification.setY(Math.min(targetY, notification.getY() + 2 * step));
+            } else if (notification.getY() > targetY) {
+                notification.setY(Math.max(targetY, notification.getY() - step));
+            }
 
-            if (notification.getY() < 50 + i) notification.setY(MathHelper.clamp_double(notification.getY() + 0.5 * (2000 / Minecraft.getInstance().getDebugFPS()),0,50 + i));
-            if (notification.getY() > 50 + i) notification.setY(MathHelper.clamp_double(notification.getY() - 0.25 * (2000 / Minecraft.getInstance().getDebugFPS()),50 + i,99999));
-
-            String seconds = notification.getDelay() / 1000 + "";
-            String s = " (" + seconds.substring(0, seconds.indexOf(".") + 2) + "s) ";
-            FontRenderer fontRendererObj = Minecraft.getInstance().fontRendererObj;
-            if (notification.isExtending() && notification.getX() < Math.max(fontRendererObj.getStringWidth(notification.getMessage() + s), fontRendererObj.getStringWidth(notification.getCallReason())) + 36) {
-                notification.setX(MathHelper.clamp_double(notification.getX() + 0.25 * (2000 / Minecraft.getInstance().getDebugFPS()),0,Math.max(fontRendererObj.getStringWidth(notification.getMessage() + s), fontRendererObj.getStringWidth(notification.getCallReason())) + 36));
+            if (notification.isExtending()) {
+                FontRenderer font = mc.fontRendererObj;
+                int width = Math.max(font.getStringWidth(notification.getDisplayMessage(notification.getDelay())),
+                        font.getStringWidth(notification.getCallReason())) + 36;
+                notification.setX(Math.min(width, notification.getX() + step));
+                notification.setExtending(notification.getX() < width);
                 notification.getTimer().reset();
+            } else if (notification.getTimer().time() >= notification.getDelay() + 150L) {
+                notification.setX(Math.max(0, notification.getX() - 2 * step));
+            }
+
+            if (notification.getX() <= 0) {
+                remove(notification);
             } else {
-                notification.setExtending(false);
+                targetY += 37;
             }
-
-            if (!notification.isExtending() && notification.getTimer().delay(notification.getDelay() + 150) && notification.getX() > 0) {
-                notification.setX(notification.getX() - 0.5 * (2000 / Minecraft.getInstance().getDebugFPS()));
-            }
-
-            if (notification.getX() <= 0) remove(notification);
         }
     }
 
     public void pop(@NotNull String message, int delay, @Nullable NotificationType type) {
-        Notification notification = new Notification(message, delay, type != null ? type : NotificationType.SUCCESS);
-
-        for (Notification prevNotification : NOTIFICATIONS) {
-            if (notification.getMessage().equalsIgnoreCase(prevNotification.getMessage())) {
-                prevNotification.getTimer().reset();
-                return;
-            }
-        }
-
-        notification.setExtending(true);
-        notification.getTimer().reset();
-
-        add(notification);
-        if(Novoline.getInstance().getModuleManager().getModule(HUD.class).getnSounds().get()) {
-            if (notification.getNotificationType() == NotificationType.SUCCESS) {
-                Minecraft.getInstance().getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("random.pop"), 1.0F));
-            } else if (notification.getNotificationType() == NotificationType.ERROR) {
-                Minecraft.getInstance().getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("random.orb"), 0.0F));
-            }
-        }
+        pop(new Notification(message, delay, type));
     }
 
     public void pop(@NotNull String callReason, @NotNull String message, int delay, @Nullable NotificationType type) {
-        Notification notification = new Notification(callReason, message, delay, type != null ? type : NotificationType.SUCCESS);
+        pop(new Notification(callReason, message, delay, type));
+    }
+
+    private void pop(Notification notification) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!mc.isCallingFromMinecraftThread()) {
+            mc.addScheduledTask(() -> pop(notification));
+            return;
+        }
 
         for (Notification prevNotification : NOTIFICATIONS) {
-            if (notification.getMessage().equalsIgnoreCase(prevNotification.getMessage())) {
+            if (notification.getType() == prevNotification.getType()
+                    && notification.getCallReason().equalsIgnoreCase(prevNotification.getCallReason())
+                    && notification.getMessage().equalsIgnoreCase(prevNotification.getMessage())) {
+                prevNotification.setExtending(true);
                 prevNotification.getTimer().reset();
                 return;
             }
         }
 
-        notification.setExtending(true);
-        notification.getTimer().reset();
-
         add(notification);
+        NotificationType type = notification.getType();
+        if ((type == NotificationType.SUCCESS || type == NotificationType.ERROR)
+                && Novoline.getInstance().getModuleManager().getModule(HUD.class).getnSounds().get()) {
+            if (type == NotificationType.SUCCESS) {
+                mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("random.pop"), 1.0F));
+            } else {
+                mc.getSoundHandler().playSound(PositionedSoundRecord.create(new ResourceLocation("random.orb"), 0.0F));
+            }
+        }
     }
 
     public void pop(@NotNull String message, @Nullable NotificationType type) {

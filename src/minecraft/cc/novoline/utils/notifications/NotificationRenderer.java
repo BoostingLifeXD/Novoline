@@ -1,18 +1,17 @@
 package cc.novoline.utils.notifications;
 
 import cc.novoline.Novoline;
-import cc.novoline.modules.visual.HUD;
-import cc.novoline.utils.OpenGLUtil;
 import cc.novoline.utils.fonts.impl.Fonts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
-import net.minecraft.util.StringUtils;
-import org.lwjgl.opengl.OpenGLException;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GLContext;
 
 import java.awt.*;
-
-import static cc.novoline.utils.fonts.impl.Fonts.SF.SF_18.SF_18;
 
 public final class NotificationRenderer {
 
@@ -22,51 +21,65 @@ public final class NotificationRenderer {
     private static final int WHITE = new Color(255, 255, 255).getRGB();
 
     private static final Minecraft mc = Minecraft.getInstance();
-    private static final NotificationManager notificationManager = Novoline.getInstance().getNotificationManager();
-
-    private static int displayHeight = 0, displayWidth = 0;
 
     public static void draw(ScaledResolution resolution) {
-        if (!notificationManager.getNotifications().isEmpty()) {
-            notificationManager.update();
+        NotificationManager manager = Novoline.getInstance().getNotificationManager();
+        if (manager == null || manager.getNotifications().isEmpty()) return;
+        manager.update();
+        if (manager.getNotifications().isEmpty()) return;
+
+        // Restore cached states through GlStateManager so its cache stays in sync with OpenGL.
+        int texture = GlStateManager.getBoundTexture();
+        boolean textured = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
+        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
+        boolean alpha = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+        int src = GL11.glGetInteger(GL11.GL_BLEND_SRC);
+        int dst = GL11.glGetInteger(GL11.GL_BLEND_DST);
+        boolean separate = GLContext.getCapabilities().OpenGL14 || OpenGlHelper.extBlendFuncSeparate;
+        int srcAlpha = separate ? GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA) : src;
+        int dstAlpha = separate ? GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA) : dst;
+        GL11.glPushAttrib(GL11.GL_CURRENT_BIT | GL11.GL_HINT_BIT);
+        try {
+            drawNotifications(manager, resolution.getScaledWidthStatic(mc), resolution.getScaledHeightStatic(mc));
+        } finally {
+            GL11.glPopAttrib();
+            GlStateManager.resetColor();
+            GlStateManager.bindTexture(texture);
+            GlStateManager.tryBlendFuncSeparate(src, dst, srcAlpha, dstAlpha);
+            if (blend) GlStateManager.enableBlend(); else GlStateManager.disableBlend();
+            if (textured) GlStateManager.enableTexture2D(); else GlStateManager.disableTexture2D();
+            if (alpha) GlStateManager.enableAlpha(); else GlStateManager.disableAlpha();
         }
+    }
 
-        for (Notification notification : notificationManager.getNotifications()) {
-
+    private static void drawNotifications(NotificationManager manager, int screenWidth, int screenHeight) {
+        for (Notification notification : manager.getNotifications()) {
             double x = notification.getX();
-            double y = resolution.getScaledHeightStatic(mc) - notification.getY();
+            double y = screenHeight - notification.getY();
+            double left = screenWidth - x - (notification.getType() == NotificationType.ERROR ? 0 : 2);
+            double elapsed = notification.getCount();
+            int delay = notification.getDelay();
 
             // region notification-rendering
-            String callReason = notification.getCallReason() == null ? StringUtils.capitalize(notification.getType().toString()) :
-                    notification.getCallReason();
-            String message = notification.getMessage();
-            String seconds = String.valueOf((notification.getDelay() - notification.getCount()) / 1000.0),
-                    formatted = "(" + seconds.substring(0, seconds.indexOf(".") + 2) + "s) ";
-
-            Gui.drawRect(
-                    resolution.getScaledWidthStatic(mc) - x - (notification.getNotificationType() == NotificationType.WARNING || notification.getNotificationType() == NotificationType.SUCCESS || notification.getNotificationType() == NotificationType.INFO ? 2 : 0),
-                    y,
-                    resolution.getScaledWidthStatic(mc),
-                    y + 24,
-                    new Color(0, 0, 0,110).getRGB());
-
-            mc.fontRendererObj.drawString(callReason,resolution.getScaledWidthStatic(mc) - (float)x + 25,(float)y + 2,0xffffffff,true);
-            mc.fontRendererObj.drawString(message + " " + formatted,resolution.getScaledWidthStatic(mc) - (float)x + 25,(float)y + 12.5F,new Color(200,200,200,255).getRGB(),true);
+            String message = notification.getDisplayMessage(delay - (int) elapsed);
+            Gui.drawRect(left, y, screenWidth, y + 24, new Color(0, 0, 0, 110).getRGB());
+            mc.fontRendererObj.drawString(notification.getCallReason(), screenWidth - (float) x + 25, (float) y + 2, WHITE, true);
+            mc.fontRendererObj.drawString(message, screenWidth - (float) x + 25, (float) y + 12.5F, new Color(200, 200, 200).getRGB(), true);
             //endregion
 
             //region icon-rendering
             switch (notification.getType()) {
                 case ERROR:
-                    Fonts.ICONFONT.ICONFONT_50.ICONFONT_50.drawString("I", (float) (resolution.getScaledWidthStatic(mc) - x + 1.5), (float) y + 2,RED);
+                    Fonts.ICONFONT.ICONFONT_50.ICONFONT_50.drawString("I", (float) (screenWidth - x + 1.5), (float) y + 2, RED);
                     break;
                 case WARNING:
-                    Fonts.ICONFONT.ICONFONT_50.ICONFONT_50.drawString("J",(float) (resolution.getScaledWidthStatic(mc) - x - 0.5f), (float) y + 2,ORANGE);
+                    Fonts.ICONFONT.ICONFONT_50.ICONFONT_50.drawString("J", (float) (screenWidth - x - 0.5f), (float) y + 2, ORANGE);
                     break;
                 case SUCCESS:
-                    Fonts.ICONFONT.ICONFONT_50.ICONFONT_50.drawString("H",(float) (resolution.getScaledWidthStatic(mc) - x - 1), (float) y + 2,GREEN);
+                    Fonts.ICONFONT.ICONFONT_50.ICONFONT_50.drawString("H", (float) (screenWidth - x - 1), (float) y + 2, GREEN);
                     break;
                 case INFO:
-                    Fonts.ICONFONT.ICONFONT_50.ICONFONT_50.drawString("K",(int) (resolution.getScaledWidthStatic(mc) - x), (float) y + 2,WHITE);
+                    Fonts.ICONFONT.ICONFONT_50.ICONFONT_50.drawString("K", (int) (screenWidth - x), (float) y + 2, WHITE);
                     break;
                 default:
                     throw new IllegalStateException("Unexpected value: " + notification.getType());
@@ -74,18 +87,8 @@ public final class NotificationRenderer {
             //endregion
 
             //region timebar-rendering
-            double width = notification.getX();
-            double w1 = width/100;
-            double a = notification.getDelay()/100;
-            double perc = (float) (notification.getCount()/a);
-
-            Gui.drawRect(
-                    resolution.getScaledWidthStatic(mc) - x -
-                            (notification.getNotificationType() == NotificationType.WARNING || notification.getNotificationType() == NotificationType.SUCCESS || notification.getNotificationType() == NotificationType.INFO ? 2 : 0),
-                    y + 23,
-                    resolution.getScaledWidthStatic(mc) - x + (perc * w1),
-                    y + 24,
-                    getColorForType(notification.getType()));
+            double progress = delay == 0 ? 1.0 : elapsed / delay;
+            Gui.drawRect(left, y + 23, left + (screenWidth - left) * progress, y + 24, getColorForType(notification.getType()));
             //endregion
         }
 
