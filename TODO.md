@@ -16,6 +16,7 @@
 - [ ] cc/novoline/modules/move/LongJump.java - 修复OldNCP模式不绕过OldNCP反作弊的bug
 - [ ] cc/novoline/modules/move/TargetStrafe.java - 修复DamageFly无法使用TargetStrafe的bug
 - [ ] cc/novoline/modules/player/BedBreaker.java - 修复WhiteList
+- [ ] cc/novoline/auth/IrcClient.java - 修复IRCMute,设置只有Admin才能Mute其他权限组用户,并且Admin不能被Mute
 
 ## 源码里遗留的 TODO（cc/novoline 内）
 
