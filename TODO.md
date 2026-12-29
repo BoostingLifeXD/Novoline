@@ -39,8 +39,8 @@
 ## 源码里遗留的 TODO（cc/novoline 内）
 
 
-- [ ] cc/novoline/modules/exploits/Blink.java:129 — disabler/step/EventMovementInput
-  - todo2/blink-events（3976da4，合并提交 e2fa217）修正 HUD 显示实际 packetList 缓冲大小并删除未使用的 toDispatch；disabler/step/EventMovementInput 的 TODO 仍保留，后续任务 todo2/blink-integration 处理中。
+- [x] cc/novoline/modules/exploits/Blink.java — disabler/step/EventMovementInput
+  - todo2/blink-events（3976da4，合并提交 e2fa217）修正 HUD 显示实际 packetList 缓冲大小并删除未使用的 toDispatch；todo2/blink-integration（7229fc7，合并提交 18ccad0）移除 TODO：启用时检查并关闭冲突的 Step/Disabler（Disabler 未注册时安全跳过），通过 MoveInputEvent 同步假玩家旋转，补齐启用/禁用空状态与清理保护，并让 GuiMove 一致派发可取消的 MoveInputEvent。未做真实游戏内实测。
 
 - [x] cc/novoline/modules/misc/NoEffects.java — 待写
   - todo2/noeffects（ff0e7cc，合并提交 3855e79）移除 TODO：效果选项扩展到 10 种（保留原默认三项），仅取消本地玩家的 S1DPacketEntityEffect，修复空玩家/未解码 effect 与运算符优先级问题，并统一 Brightness 兼容逻辑；新增 tests/NoEffectsTest.java 通过。

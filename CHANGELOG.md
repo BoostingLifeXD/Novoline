@@ -58,5 +58,6 @@
 - todo2/legacy-cleanup（efd3b17；合并提交 fdcb579）：删除无引用的 TestScreen、PathfinderAI、PathInterpolation、Point、过期 IRC 启动注释和未使用 import，保留仍被引用的 Waypoints/TabType 等。
 - todo2/guilogin-verify（cfdca13；合并提交 b445bd4）：抽出 LoginAttemptGate 并接入 GuiLogin，新增纯 JDK 回归测试覆盖失败回调、冷却、重试与关闭界面后的迟到回调。
 - todo2/oldncp-verify（234337f；合并提交 e3a3e62）：加固 OldNCPDamage LongJump 蓄力输入锁定、运动系数恢复、lagback/velocity/死亡/世界切换处理与设置切换重启。
-- todo2/blink-events（3976da4；合并提交 e2fa217）：修正 Blink HUD 显示真实缓冲大小并移除未使用的 toDispatch；disabler/step/EventMovementInput 仍在 todo2/blink-integration 中处理。
+- todo2/blink-events（3976da4；合并提交 e2fa217）：修正 Blink HUD 显示真实缓冲大小并移除未使用的 toDispatch。
+- todo2/blink-integration（7229fc7；合并提交 18ccad0）：完成 Blink 的 disabler/step/EventMovementInput 集成，加入冲突模块检查、MoveInputEvent 旋转同步和空状态清理，并让 GuiMove 一致派发 MoveInputEvent。
 
