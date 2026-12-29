@@ -66,4 +66,6 @@
 - todo3/damage-removal（3f3ec41；合并提交 b683760）：删除 Damage 模块源码及注册、冲突检查引用。
 - todo3/lagback-detector（53b6a75；合并提交 813f1ac）：修复 LagbackDetector 默认开关与位置纠正通知，新增 LagbackDetectorTest。
 - todo3/bedbreaker-whitelist（4c4ae58；合并提交 3c9a6fb）：修复 BedBreaker 白名单床头/床脚位置匹配，新增 BedBreakerWhitelistTest。
+- todo3/fonts-resourcepack（616d7ff；合并提交 c0672a6）：资源包重载时刷新缓存字体并更新 HUD/TabGUI/TargetHUD/ClickGUI 字体显示，新增 FontReloadTest。
+- todo3/targetstrafe-damagefly（b0a7e2a；合并提交 42cd3a2）：修复 DamageFly 模式下 TargetStrafe 的轨道与运动同步，新增 DamageFlyTargetStrafeTest。
 
