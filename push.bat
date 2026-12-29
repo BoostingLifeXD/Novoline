@@ -56,7 +56,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo [DONE] pushed to https://github.com/BoostingLifeXD/Novoline-Auth-Server
+echo [DONE] pushed to https://github.com/BoostingLifeXD/Novoline
 pause
 exit /b 0
 
