@@ -269,9 +269,6 @@ public class Flight extends AbstractModule {
 
         if (event.getState() == MotionUpdateEvent.State.PRE) {
             mc.timer.timerSpeed = 1.0F;
-            if (mc.player.isMoving()) {
-                ncpSetSpeed(ncpMoveSpeed);
-            }
             mc.player.motionY = 0.0D;
             event.setY(event.getY() - 1.0E-10D);
         }
@@ -283,9 +280,13 @@ public class Flight extends AbstractModule {
             event.setMoveSpeed(wait ? 0 : speed.get());
         } else if (fly_mode.get().equals("Damage")) {
             if (!ncpDamaged) {
-                event.setMoveSpeed(0);
+                event.setX(0);
+                event.setZ(0);
             } else if (mc.player.isMoving()) {
                 event.setMoveSpeed(ncpMoveSpeed);
+                // Keep the direction selected by TargetStrafe through the motion update.
+                mc.player.motionX = event.getX();
+                mc.player.motionZ = event.getZ();
             }
         }
 
@@ -333,36 +334,6 @@ public class Flight extends AbstractModule {
             baseSpeed *= 1.0D + 0.2D * (mc.player.getActivePotionEffect(Potion.moveSpeed).getAmplifier() + 1);
         }
         return baseSpeed;
-    }
-
-    /**
-     * Places the player's horizontal motion on the current {@code moveSpeed} at the
-     * current yaw, honouring strafe/forward input.
-     */
-    private void ncpSetSpeed(double moveSpeed) {
-        double yaw = mc.player.rotationYaw;
-        double strafe = mc.player.movementInput().getMoveStrafe();
-        double forward = mc.player.movementInput().getMoveForward();
-
-        if (forward != 0.0D) {
-            if (strafe > 0.0D) {
-                yaw += (forward > 0.0D) ? -45.0D : 45.0D;
-            } else if (strafe < 0.0D) {
-                yaw += (forward > 0.0D) ? 45.0D : -45.0D;
-            }
-            strafe = 0.0D;
-            forward = forward > 0.0D ? 1.0D : -1.0D;
-        }
-        if (strafe > 0.0D) {
-            strafe = 1.0D;
-        } else if (strafe < 0.0D) {
-            strafe = -1.0D;
-        }
-
-        final double mx = Math.cos(Math.toRadians(yaw + 90.0D));
-        final double mz = Math.sin(Math.toRadians(yaw + 90.0D));
-        mc.player.motionX = forward * moveSpeed * mx + strafe * moveSpeed * mz;
-        mc.player.motionZ = forward * moveSpeed * mz - strafe * moveSpeed * mx;
     }
 
     public int getTick() {

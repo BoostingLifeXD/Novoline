@@ -27,11 +27,6 @@ import net.minecraft.util.Vec3;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.lwjgl.opengl.GL11;
 
-import java.util.Comparator;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.stream.Collectors;
-
 import static cc.novoline.gui.screen.setting.SettingType.*;
 import static cc.novoline.modules.PlayerManager.EnumPlayerType.TARGET;
 import static cc.novoline.modules.configurations.property.object.PropertyFactory.createColor;
@@ -40,7 +35,6 @@ public final class TargetStrafe extends AbstractModule {
     private static final double DOUBLED_PI = Math.PI * 2.0D;
 
     /* fields */
-    private int position;
     private int direction = 1;
 
 
@@ -103,8 +97,6 @@ public final class TargetStrafe extends AbstractModule {
         Manager.put(new Setting("TS_EDGES_MIN_AMOUNT", "Maximum Height", SLIDER, this, height, 1, avoidEdges::get));
     }
 
-    private float dist = 0;
-
     @EventTarget
     public void onTick(TickUpdateEvent tickUpdateEvent) {
         if (mc.player == null || mc.world == null) {
@@ -125,7 +117,6 @@ public final class TargetStrafe extends AbstractModule {
         if (isCollided()) {
             if (timer.delay(200)) {
                 inverted = !inverted;
-                position = inverted ? position - 1 : position + 1;
                 timer.reset();
             }
         }
@@ -136,20 +127,6 @@ public final class TargetStrafe extends AbstractModule {
             resetThirdPerson();
             return;
         }
-
-        double rad = getRadius(target);
-        int positionsCount = Math.max(1, (int) (Math.PI * rad));
-        position = Math.floorMod(position, positionsCount);
-
-        double radianPerPosition = DOUBLED_PI / (float) positionsCount;
-        double posX = MathHelper.sin(radianPerPosition * (position + 1) * rad * (controllable.get() ? direction : 1)),
-                posY = MathHelper.cos(radianPerPosition * (position + 1)) * rad;
-        if (!isVoidBelow(target.posX + posX, target.posY, target.posZ + posY)) {
-            inverted = !inverted;
-        }
-
-
-        dist = 0.7F;
 
         if (autoThirdPerson.get()) {
             if (!(killAura.isEnabled() && killAura.getTarget() != null && killAura.shouldAttack() && shouldTarget())) {
@@ -164,14 +141,6 @@ public final class TargetStrafe extends AbstractModule {
         if (event == null || target == null || mc.player == null || mc.world == null) {
             return;
         }
-
-        double rad = getRadius(target);
-        int positionsCount = Math.max(1, (int) ((int) (Math.PI * rad) * pointsMultiplier.get()));
-        position = Math.floorMod(position, positionsCount);
-
-        double radianPerPosition = DOUBLED_PI / (float) positionsCount, // @off
-                posX = MathHelper.sin(radianPerPosition * position) * rad * (controllable.get() ? direction : 1),
-                posY = MathHelper.cos(radianPerPosition * position) * rad;// @on
 
         Vec3 myPos = new Vec3(mc.player.posX, mc.player.posY + mc.player.getEyeHeight(), mc.player.posZ);
         Vec3 rotVec = getVectorForRotation(90, 0);
@@ -189,25 +158,46 @@ public final class TargetStrafe extends AbstractModule {
                 event.setX(movementSpeed * -MathHelper.sin(Math.toRadians(RotationUtil.getRotations(xPos, target.posY, zPos)[0])));
                 event.setZ(movementSpeed * MathHelper.cos(Math.toRadians(RotationUtil.getRotations(xPos, target.posY, zPos)[0])));
             } else {
-                event.setX(movementSpeed * -MathHelper
-                        .sin(Math.toRadians(RotationUtil.getRotations(target.posX + posX, target.posY, target.posZ + posY)[0])));
-                event.setZ(movementSpeed * MathHelper
-                        .cos(Math.toRadians(RotationUtil.getRotations(target.posX + posX, target.posY, target.posZ + posY)[0])));
+                Point point = getOrbitPoint(target, movementSpeed);
+                // Flight can cross open air unless Stop on Edges is selected.
+                if ((avoidEdges.get() || !isEnabled(Flight.class)) && !hasGroundBelow(point.x, target.posY, point.z)) {
+                    inverted = !inverted;
+                    point = getOrbitPoint(target, movementSpeed);
+                }
+                double yaw = Math.toRadians(RotationUtil.getRotations(point.x, target.posY, point.z)[0]);
+                event.setX(-movementSpeed * MathHelper.sin(yaw));
+                event.setZ(movementSpeed * MathHelper.cos(yaw));
             }
         } else {
             event.setX(0);
             event.setZ(0);
         }
+    }
 
-        double x = Math.abs(target.posX + posX - mc.player.posX);
-        double z = Math.abs(target.posZ + posY - mc.player.posZ);
-        double sqrt = Math.sqrt(x * x + z * z);
+    private Point getOrbitPoint(Entity target, double speed) {
+        double rad = getRadius(target);
+        // Even the smallest radius needs a point ahead in either direction.
+        int count = Math.max(4, (int) ((int) (Math.PI * rad) * pointsMultiplier.get()));
+        double step = DOUBLED_PI / count * (inverted ? -1 : 1) * (controllable.get() ? direction : 1);
+        // Measure the player's angle in point intervals along the chosen direction.
+        double current = Math.atan2(mc.player.posX - target.posX, mc.player.posZ - target.posZ) / step;
+        int index = (int) Math.ceil(current);
+        Point point = getPoint(target, rad, step, index);
 
-        if (sqrt <= dist) {
-            position = Math.floorMod(position + (inverted ? -1 : 1), positionsCount);
-        } else if (sqrt > 3) {
-            position = getClosestPoint(target);
+        // Skip points a single move would overshoot. Leave half a point of
+        // clearance before the opposite side so we never aim through the center.
+        double limit = current + (count - 1) / 2.0D;
+        double reach = Math.max(0.7D, speed);
+        while (index + 1 <= limit && point.getDistanceToPlayer() <= reach) {
+            index++;
+            point = getPoint(target, rad, step, index);
         }
+        return point;
+    }
+
+    private Point getPoint(Entity target, double rad, double step, int index) {
+        double angle = step * index;
+        return new Point(target.posX + MathHelper.sin(angle) * rad, target.posZ + MathHelper.cos(angle) * rad, index);
     }
 
     private double getRadius(Entity target) {
@@ -231,7 +221,7 @@ public final class TargetStrafe extends AbstractModule {
         return new Vec3(f1 * f2, f3, f * f2);
     }
 
-    private boolean isVoidBelow(double x, double y, double z) {
+    private boolean hasGroundBelow(double x, double y, double z) {
         if (mc.world == null) {
             return false;
         }
@@ -242,14 +232,6 @@ public final class TargetStrafe extends AbstractModule {
             }
         }
         return false;
-    }
-
-    private int getClosestPoint(Entity target) {
-        List<Point> points = getPoints(target);
-        if (points.isEmpty()) {
-            return position;
-        }
-        return points.stream().sorted(Comparator.comparingDouble(Point::getDistanceToPlayer)).collect(Collectors.toList()).get(0).poscount;
     }
 
     private boolean isCollided() {
@@ -297,22 +279,6 @@ public final class TargetStrafe extends AbstractModule {
 
     public boolean isInverted() {
         return inverted;
-    }
-
-    private List<Point> getPoints(Entity target) {
-        List<Point> points = new CopyOnWriteArrayList<>();
-        if (target == null) {
-            return points;
-        }
-        double rad = getRadius(target);
-        final int positionsCount = Math.max(1, (int) ((int) (Math.PI * rad) * pointsMultiplier.get()));
-        for (int i = 0; i <= positionsCount; i++) {
-            double radianPerPosition = DOUBLED_PI / (float) positionsCount, // @off
-                    posX = MathHelper.sin(radianPerPosition * i) * rad,
-                    posY = MathHelper.cos(radianPerPosition * i) * rad; // @on
-            points.add(new Point(target.posX + posX, target.posZ + posY, i));
-        }
-        return points;
     }
 
     @EventTarget
@@ -389,7 +355,6 @@ public final class TargetStrafe extends AbstractModule {
     public void onDisable() {
         resetThirdPerson();
         inverted = false;
-        position = 0;
         direction = 1;
         timer.reset();
     }
