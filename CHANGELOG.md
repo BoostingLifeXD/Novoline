@@ -61,3 +61,9 @@
 - todo2/blink-events（3976da4；合并提交 e2fa217）：修正 Blink HUD 显示真实缓冲大小并移除未使用的 toDispatch。
 - todo2/blink-integration（7229fc7；合并提交 18ccad0）：完成 Blink 的 disabler/step/EventMovementInput 集成，加入冲突模块检查、MoveInputEvent 旋转同步和空状态清理，并让 GuiMove 一致派发 MoveInputEvent。
 
+### TODO 收尾（todo3）
+
+- todo3/damage-removal（3f3ec41；合并提交 b683760）：删除 Damage 模块源码及注册、冲突检查引用。
+- todo3/lagback-detector（53b6a75；合并提交 813f1ac）：修复 LagbackDetector 默认开关与位置纠正通知，新增 LagbackDetectorTest。
+- todo3/bedbreaker-whitelist（4c4ae58；合并提交 3c9a6fb）：修复 BedBreaker 白名单床头/床脚位置匹配，新增 BedBreakerWhitelistTest。
+

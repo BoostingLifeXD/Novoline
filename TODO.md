@@ -8,14 +8,17 @@
 - [ ] cc/novoline/modules/visual/HUD.java - 修复字体不跟随资源包的改变而改变的bug
 - [ ] cc/novoline/modules/visual/TabGUI.java - 修复字体不跟随资源包的改变而改变的bug
 - [ ] cc/novoline/modules/visual/ClickGUI.java - 修复字体不跟随资源包的改变而改变的bug
-- [ ] cc/novoline/modules/exploits/LagbackDetector.java - 修复LagbackDetector不起作用的bug
+- [x] cc/novoline/modules/exploits/LagbackDetector.java - 修复LagbackDetector不起作用的bug
+  - todo3/lagback-detector（53b6a75，合并提交 813f1ac）：默认开启检测/提示，收到 S08PacketPlayerPosLook 时写日志并按需弹出警告通知；新增 tests/LagbackDetectorTest.java 通过。
 - [ ] cc/novoline/modules/combat/InfiniteAura.java - 重写, 优化逻辑与距离
-- [ ] cc/novoline/modules/exploits/Damage.java - 删除
+- [x] cc/novoline/modules/exploits/Damage.java - 删除
+  - todo3/damage-removal（3f3ec41，合并提交 b683760）：删除 Damage.java 及 Initializer、LegitSpeed、Speed、ScaffoldOld 中的注册/冲突检查引用。
 - [ ] cc/novoline/modules/exploits/StaffAnalyzer.java - 移植项目"https://github.com/GzSakura1338/OpenNovoline/"
 - [ ] cc/novoline/modules/move/ - 移植项目"https://github.com/GzSakura1338/OpenNovoline/"
 - [ ] cc/novoline/modules/move/LongJump.java - 修复OldNCP模式不绕过OldNCP反作弊的bug
 - [ ] cc/novoline/modules/move/TargetStrafe.java - 修复DamageFly无法使用TargetStrafe的bug
-- [ ] cc/novoline/modules/player/BedBreaker.java - 修复WhiteList
+- [x] cc/novoline/modules/player/BedBreaker.java - 修复WhiteList
+  - todo3/bedbreaker-whitelist（4c4ae58，合并提交 3c9a6fb）：床脚/床头统一解析为床头 BlockPos 匹配白名单，setWhiteListed 同样归一化；新增 BedBreakerWhitelistTest 通过。
 - [ ] cc/novoline/auth/IrcClient.java - 修复IRCMute,设置只有Admin才能Mute其他权限组用户,并且Admin不能被Mute
 
 - [ ] 验证 OldNCPDamage LongJump 在目标服务器上的实际效果（蓄力时需站定不动）
