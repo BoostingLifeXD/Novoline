@@ -1,3 +1,7 @@
+## Language select
+
+**Read this in other languages: [English](README.md), [中文](README_zh_CN.md).**
+
 # Novoline
 
 Novoline is a Minecraft 1.8.9 client project.

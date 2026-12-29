@@ -1,3 +1,7 @@
+## 语言选择
+
+**其他语言版本: [English](README.md), [中文](README_zh_CN.md).**
+
 # Novoline
 
 该中文README.md为机器翻译, 不保证100%正确率!
