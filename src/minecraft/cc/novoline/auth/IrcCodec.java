@@ -2,6 +2,7 @@ package cc.novoline.auth;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 /** Pure text handling for the shared IRC channel. */
 public final class IrcCodec {
@@ -44,6 +45,10 @@ public final class IrcCodec {
         }
 
         return input.substring(messageStart, lastNonWhitespace(input) + 1);
+    }
+
+    static String normalizeUsername(String username) {
+        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
     }
 
     /** Formats a message returned by the channel using the established colours. */

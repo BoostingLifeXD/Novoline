@@ -76,15 +76,24 @@ public final class IrcAdminCommands {
 
     /** Mute and unmute are restricted to the role returned by the auth server. */
     public static boolean canExecute(Type type, String role) {
-        if (type == null) {
+        if (type == null || type == Type.INVALID) {
             return false;
         }
 
         if (type == Type.MUTE || type == Type.UNMUTE) {
-            return UserRole.ADMIN.equals(role);
+            return UserRole.ADMIN.equals(UserRole.canonical(role));
         }
 
         return true;
+    }
+
+    static boolean isSelf(String username, String target) {
+        return IrcCodec.normalizeUsername(username).equals(IrcCodec.normalizeUsername(target));
+    }
+
+    static boolean canBeMuted(String role) {
+        final String group = UserRole.canonical(role);
+        return group != null && !UserRole.ADMIN.equals(group);
     }
 
     public static String usageMessage() {
@@ -92,11 +101,24 @@ public final class IrcAdminCommands {
     }
 
     public static String helpMessage() {
-        return PREFIX + "§7Commands: .irc <message>, .irc clear, .irc mute <username>, .irc unmute <username>, .irc help";
+        return PREFIX + "§7.irc <message>, .irc clear, .irc help. "
+                + "Only Admins can use .irc mute <username> or .irc unmute <username> on other groups.";
     }
 
     public static String permissionDeniedMessage() {
-        return PREFIX + "§cOnly admins can mute or unmute users.";
+        return PREFIX + "§cOnly Admins can mute or unmute users.";
+    }
+
+    static String protectedTargetMessage() {
+        return PREFIX + "§cAdmins cannot be muted or unmuted.";
+    }
+
+    static String unknownTargetMessage(String target) {
+        return PREFIX + "§cCould not verify the IRC role of " + target + ".";
+    }
+
+    static String pendingMessage(String target) {
+        return PREFIX + "§7A mute change for " + target + " is already pending.";
     }
 
     public static String confirmation(Type type, String username) {

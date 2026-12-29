@@ -16,9 +16,7 @@ import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 
 /**
  * IRC channel shared by all clients: {@code .irc <text>} sends a message to the
@@ -32,7 +30,7 @@ public final class IrcClient {
     private static final String SEND_PATH = "/irc/send";
     private static final String POLL_PATH = "/irc/poll";
     private static final String MUTE_PATH = "/irc/mute";
-    private static final Set<String> MUTED_USERS = ConcurrentHashMap.newKeySet();
+    private static final IrcMutes MUTES = new IrcMutes();
 
     private static final int TIMEOUT_MS = 5000;
 
@@ -53,16 +51,6 @@ public final class IrcClient {
 
     /** Entry point from EntityPlayerSP: handles {@code .irc <text>}. */
     public static boolean handleCommand(String message) {
-        if (!IrcCodec.isIrcCommand(message)) {
-            return false;
-        }
-
-        final String messageText = IrcCodec.parseMessage(message);
-
-        if (messageText == null) {
-            return false;
-        }
-
         final IrcAdminCommands.Command command = IrcAdminCommands.parse(message);
 
         if (command == null) {
@@ -71,10 +59,10 @@ public final class IrcClient {
 
         switch (command.getType()) {
             case MESSAGE:
-                if (messageText.isEmpty()) {
+                if (command.getText().isEmpty()) {
                     print(IrcAdminCommands.usageMessage());
                 } else {
-                    send(messageText);
+                    send(command.getText());
                 }
                 break;
             case CLEAR: {
@@ -86,11 +74,7 @@ public final class IrcClient {
             }
             case MUTE:
             case UNMUTE:
-                if (!IrcAdminCommands.canExecute(command.getType(), UserAuth.getLastRole())) {
-                    print(IrcAdminCommands.permissionDeniedMessage());
-                } else {
-                    setMuted(command.getType(), command.getTarget());
-                }
+                setMuted(command.getType(), command.getTarget());
                 break;
             case HELP:
                 print(IrcAdminCommands.helpMessage());
@@ -107,46 +91,87 @@ public final class IrcClient {
 
     /** Updates the server mute state and this client's message filter. */
     private static void setMuted(final IrcAdminCommands.Type type, final String target) {
-        final boolean muted = type == IrcAdminCommands.Type.MUTE;
-        final String username = cc.novoline.Novoline.getLocalUsername();
+        final UserRoster.Entry actor = UserAuth.getVerifiedUser(Novoline.getLocalUsername());
+        // A verification can finish after its login screen was closed.
+        if (actor == null || !IrcAdminCommands.canExecute(type, actor.role)
+                || !IrcAdminCommands.canExecute(type, Novoline.getLocalRole())) {
+            print(IrcAdminCommands.permissionDeniedMessage());
+            return;
+        }
+        if (IrcAdminCommands.isSelf(actor.username, target)) {
+            print(IrcAdminCommands.protectedTargetMessage());
+            return;
+        }
 
+        final Minecraft mc = Minecraft.getInstance();
         final Thread thread = new Thread(() -> {
+            String failure;
             try {
-                final String url = BASE_URL + MUTE_PATH
-                        + "?username=" + IrcCodec.encodeQueryParam(username)
-                        + "&target=" + IrcCodec.encodeQueryParam(target)
-                        + "&muted=" + muted;
-
-                final HttpURLConnection connection = open(url);
-                final int responseCode;
-                try {
-                    responseCode = connection.getResponseCode();
-                } finally {
-                    connection.disconnect();
-                }
-
-                final Minecraft mc = Minecraft.getInstance();
-                if (responseCode >= 200 && responseCode < 300) {
-                    mc.addScheduledTask(() -> {
-                        final String normalizedTarget = normalizeUsername(target);
-                        if (muted) {
-                            MUTED_USERS.add(normalizedTarget);
-                        } else {
-                            MUTED_USERS.remove(normalizedTarget);
-                        }
-                        print(IrcAdminCommands.confirmation(type, target));
-                    });
-                } else {
-                    mc.addScheduledTask(() -> print(IrcAdminCommands.requestFailed(type, target)));
-                }
+                failure = requestMute(actor, type, target);
             } catch (Exception ignored) {
-                Minecraft.getInstance().addScheduledTask(
-                        () -> print(IrcAdminCommands.requestFailed(type, target)));
+                failure = IrcAdminCommands.requestFailed(type, target);
             }
+
+            final String error = failure;
+            mc.addScheduledTask(() -> {
+                final boolean current = actor == UserAuth.getVerifiedUser(Novoline.getLocalUsername());
+                final boolean applied = MUTES.finish(target, current && error == null);
+                if (!current) {
+                    return;
+                }
+                if (error != null) {
+                    print(error);
+                } else if (applied) {
+                    print(IrcAdminCommands.confirmation(type, target));
+                } else {
+                    print(IrcAdminCommands.protectedTargetMessage());
+                }
+            });
         }, "novoline-irc-mute");
 
-        thread.setDaemon(true);
-        thread.start();
+        if (!MUTES.begin(target)) {
+            print(IrcAdminCommands.pendingMessage(target));
+            return;
+        }
+        try {
+            thread.setDaemon(true);
+            thread.start();
+        } catch (RuntimeException ignored) {
+            MUTES.finish(target, false);
+            print(IrcAdminCommands.requestFailed(type, target));
+        }
+    }
+
+    /** Runs on the worker. Returns null only when the server accepts the change. */
+    private static String requestMute(UserRoster.Entry actor, IrcAdminCommands.Type type, String target) throws Exception {
+        final Map<String, String> roles = UserAuth.fetchIrcRoles();
+        if (roles.isEmpty()) {
+            return IrcAdminCommands.unknownTargetMessage(target);
+        }
+        final String denial = MUTES.checkRoles(type, actor.username, target, roles);
+        if (denial != null) {
+            return denial;
+        }
+        if (actor != UserAuth.getVerifiedUser(Novoline.getLocalUsername())) {
+            return IrcAdminCommands.permissionDeniedMessage();
+        }
+
+        // The server must authenticate the caller and check both current roles atomically.
+        final String url = BASE_URL + MUTE_PATH
+                + "?username=" + IrcCodec.encodeQueryParam(actor.username)
+                + "&target=" + IrcCodec.encodeQueryParam(target)
+                + "&muted=" + (type == IrcAdminCommands.Type.MUTE);
+
+        final HttpURLConnection connection = open(url);
+        try {
+            connection.setUseCaches(false);
+            connection.setInstanceFollowRedirects(false);
+            final int status = connection.getResponseCode();
+            final String body = status >= 200 && status < 300 ? readBody(connection) : null;
+            return AuthResponses.muteAccepted(status, body) ? null : IrcAdminCommands.requestFailed(type, target);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     /** Sends {@code text} to the channel in the background. */
@@ -261,11 +286,11 @@ public final class IrcClient {
                             continue;
                         }
 
-                        final String username = readString(object.get("username"), "?");
+                        final String username = readString(object.get("username"), null);
                         final String text = readString(object.get("text"), "");
-                        final String role = readString(object.get("role"), UserRole.DEFAULT);
+                        final String role = readString(object.get("role"), null);
 
-                        if (isMuted(username)) {
+                        if (MUTES.shouldHide(username, role)) {
                             continue;
                         }
 
@@ -327,10 +352,6 @@ public final class IrcClient {
         return element.getAsString();
     }
 
-    private static boolean isMuted(String username) {
-        return username != null && MUTED_USERS.contains(normalizeUsername(username));
-    }
-
     private static boolean shouldShowIrcMessages() {
         final IrcChat module = getIrcChatModule();
         return module == null || module.isEnabled() && module.shouldShowMessages();
@@ -355,17 +376,12 @@ public final class IrcClient {
         return moduleManager.getModule(IrcChat.class);
     }
 
-    private static String normalizeUsername(String username) {
-        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
-    }
-
     private static HttpURLConnection open(String url) throws Exception {
         final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(TIMEOUT_MS);
         connection.setReadTimeout(TIMEOUT_MS);
         connection.setRequestProperty("User-Agent", "Novoline-Client");
-        connection.connect();
         return connection;
     }
 
