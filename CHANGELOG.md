@@ -52,3 +52,11 @@
 - todo/worker-4（e847fdc–89a8cdf；合并提交 87c77cb）：更新 README.md，记录 JDK 8 构建流程。
 - todo/z13-verify（e4ed4f0–6cc5799，5 commits；合并提交 c062a53）：调整 build.ps1 对 javac notes/无参数诊断的处理，审阅 Java 8 源码兼容性，并增加 BRANCH_MERGE_REPORT.md。
 
+### TODO 收尾（todo2）
+
+- todo2/noeffects（ff0e7cc；合并提交 3855e79）：NoEffects 支持 10 种可选有害药水效果，按本地实体过滤并取消对应效果包，修复空指针/优先级/Brightness 兼容问题；新增 tests/NoEffectsTest.java。
+- todo2/legacy-cleanup（efd3b17；合并提交 fdcb579）：删除无引用的 TestScreen、PathfinderAI、PathInterpolation、Point、过期 IRC 启动注释和未使用 import，保留仍被引用的 Waypoints/TabType 等。
+- todo2/guilogin-verify（cfdca13；合并提交 b445bd4）：抽出 LoginAttemptGate 并接入 GuiLogin，新增纯 JDK 回归测试覆盖失败回调、冷却、重试与关闭界面后的迟到回调。
+- todo2/oldncp-verify（234337f；合并提交 e3a3e62）：加固 OldNCPDamage LongJump 蓄力输入锁定、运动系数恢复、lagback/velocity/死亡/世界切换处理与设置切换重启。
+- todo2/blink-events（3976da4；合并提交 e2fa217）：修正 Blink HUD 显示真实缓冲大小并移除未使用的 toDispatch；disabler/step/EventMovementInput 仍在 todo2/blink-integration 中处理。
+
