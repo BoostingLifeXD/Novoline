@@ -40,7 +40,7 @@ public class GuiLogin extends GuiScreen {
     private HydraButton loginButton;
     private String errorMessage;
     private float bannerY;
-    private long lastAttemptAt;
+    private final LoginAttemptGate attemptGate = new LoginAttemptGate(LOGIN_COOLDOWN_MS);
     private long authenticatedAt;
     private Thread loginThread;
 
@@ -85,6 +85,7 @@ public class GuiLogin extends GuiScreen {
         }
         Keyboard.enableRepeatEvents(false);
         loginThread = null;
+        attemptGate.close();
         authenticatedAt = 0;
         super.onGuiClosed();
     }
@@ -100,7 +101,6 @@ public class GuiLogin extends GuiScreen {
                 // The initializer opens the main menu on success.
                 Initializer.getInstance().onProtection(null);
             } catch (RuntimeException e) {
-                lastAttemptAt = System.currentTimeMillis();
                 showError("Login failed. Please try again later.", nameField);
             }
         }
@@ -201,7 +201,7 @@ public class GuiLogin extends GuiScreen {
             super.actionPerformed(button);
             return;
         }
-        if (!loginButton.enabled || System.currentTimeMillis() - lastAttemptAt < LOGIN_COOLDOWN_MS) {
+        if (!loginButton.enabled || !attemptGate.canStart(System.currentTimeMillis())) {
             return;
         }
 
@@ -214,9 +214,13 @@ public class GuiLogin extends GuiScreen {
         } else {
             errorMessage = null;
             loginButton.enabled = false;
-            lastAttemptAt = System.currentTimeMillis();
             Minecraft client = mc;
-            loginThread = new Thread(() -> verifyLogin(client, username, uid), "novoline-auth");
+            Thread attempt = new Thread(() -> verifyLogin(client, username, uid), "novoline-auth");
+            if (!attemptGate.begin(attempt, System.currentTimeMillis())) {
+                loginButton.enabled = true;
+                return;
+            }
+            loginThread = attempt;
             loginThread.setDaemon(true);
             loginThread.start();
         }
@@ -236,7 +240,8 @@ public class GuiLogin extends GuiScreen {
         boolean loginValid = valid;
         client.addScheduledTask(() -> {
             // A resize keeps the attempt alive, but closing or reopening the screen invalidates it.
-            if (client.currentScreen != this || loginThread != attempt) {
+            if (client.currentScreen != this || loginThread != attempt
+                    || !attemptGate.complete(attempt, true)) {
                 return;
             }
             loginThread = null;
