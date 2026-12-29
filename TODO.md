@@ -14,7 +14,8 @@
   - 同上（616d7ff，合并提交 c0672a6）；共享字体重载后 ClickGUI 使用刷新后的字体。
 - [x] cc/novoline/modules/exploits/LagbackDetector.java - 修复LagbackDetector不起作用的bug
   - todo3/lagback-detector（53b6a75，合并提交 813f1ac）：默认开启检测/提示，收到 S08PacketPlayerPosLook 时写日志并按需弹出警告通知；新增 tests/LagbackDetectorTest.java 通过。
-- [ ] cc/novoline/modules/combat/InfiniteAura.java - 重写, 优化逻辑与距离
+- [x] cc/novoline/modules/combat/InfiniteAura.java - 重写, 优化逻辑与距离
+  - todo3/infiniteaura-rewrite（847c74a、ff49173，合并提交 860d38b）：重写目标选择/保留、射程与墙后范围、APS 计时、路径构造与回传保护，新增 InfiniteAuraLogic 与 InfiniteAuraLogicTest 通过。
 - [x] cc/novoline/modules/exploits/Damage.java - 删除
   - todo3/damage-removal（3f3ec41，合并提交 b683760）：删除 Damage.java 及 Initializer、LegitSpeed、Speed、ScaffoldOld 中的注册/冲突检查引用。
 - [ ] cc/novoline/modules/exploits/StaffAnalyzer.java - 移植项目"https://github.com/GzSakura1338/OpenNovoline/"

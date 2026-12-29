@@ -69,4 +69,5 @@
 - todo3/fonts-resourcepack（616d7ff；合并提交 c0672a6）：资源包重载时刷新缓存字体并更新 HUD/TabGUI/TargetHUD/ClickGUI 字体显示，新增 FontReloadTest。
 - todo3/targetstrafe-damagefly（b0a7e2a；合并提交 42cd3a2）：修复 DamageFly 模式下 TargetStrafe 的轨道与运动同步，新增 DamageFlyTargetStrafeTest。
 - todo3/irc-mute-roles（079b13f；合并提交 69a8b6f）：加固 IRC mute/unmute 角色与目标校验（仅已验证 Admin、Admin 不可被 mute），新增 IrcMutes 与 IrcAdminCommandsTest。
+- todo3/infiniteaura-rewrite（847c74a、ff49173；合并提交 860d38b）：重写 InfiniteAura 的目标选择、射程/墙后范围、APS 计时与路径回传保护，新增 InfiniteAuraLogic 及测试。
 
