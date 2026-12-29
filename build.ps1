@@ -12,6 +12,19 @@ function Invoke-Javac([string[]]$CompilerArguments) {
     & $compiler @CompilerArguments 2>&1 | ForEach-Object { "$_" }
 }
 
+# Resolves a "priority" jar: first the exact gradle-style path, then a flat
+# libs/<name>.jar match. Supports both library layouts.
+function Find-PriorityJar([string[]]$Candidates) {
+    foreach ($candidate in $Candidates) {
+        $path = Join-Path $libsRoot $candidate
+        if (Test-Path -LiteralPath $path -PathType Leaf) { return $path }
+        $match = Get-ChildItem -LiteralPath $libsRoot -Filter $candidate -File -Recurse -ErrorAction SilentlyContinue |
+            Sort-Object -Property FullName | Select-Object -First 1
+        if ($match) { return $match.FullName }
+    }
+    return Join-Path $libsRoot $Candidates[0]
+}
+
 $repoRoot = [System.IO.Path]::GetFullPath($PSScriptRoot)
 $sourceRoot = Join-Path $repoRoot 'src\minecraft'
 $libsRoot = Join-Path $repoRoot 'libs'
@@ -59,8 +72,8 @@ if ($CheckOnly) {
     [System.IO.File]::WriteAllLines($checkSourceListPath, $checkSourceArguments, [System.Text.UTF8Encoding]::new($false))
 
     $checkPriorityJars = @(
-        (Join-Path $libsRoot 'com\google\code\gson\gson\2.8.5\gson-2.8.5.jar'),
-        (Join-Path $libsRoot 'javax\vecmath\vecmath\1.5.2\vecmath-1.5.2.jar')
+        (Find-PriorityJar @('com\google\code\gson\gson\2.8.5\gson-2.8.5.jar', 'gson*.jar')),
+        (Find-PriorityJar @('javax\vecmath\vecmath\1.5.2\vecmath-1.5.2.jar', 'vecmath*.jar'))
     ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
     $checkPriorityPaths = @($checkPriorityJars | ForEach-Object { [System.IO.Path]::GetFullPath($_) })
     $checkClassPathJars = @($checkPriorityJars) + @(
@@ -134,8 +147,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot 'assets') -PathType Cont
 
 # These jars must precede the legacy Minecraft/OptiFine copies with the same classes.
 $priorityJars = @(
-    (Join-Path $libsRoot 'com\google\code\gson\gson\2.8.5\gson-2.8.5.jar'),
-    (Join-Path $libsRoot 'javax\vecmath\vecmath\1.5.2\vecmath-1.5.2.jar')
+    (Find-PriorityJar @('com\google\code\gson\gson\2.8.5\gson-2.8.5.jar', 'gson*.jar')),
+    (Find-PriorityJar @('javax\vecmath\vecmath\1.5.2\vecmath-1.5.2.jar', 'vecmath*.jar'))
 )
 foreach ($priorityJar in $priorityJars) {
     if (-not (Test-Path -LiteralPath $priorityJar -PathType Leaf)) {

@@ -14,7 +14,7 @@
 #   - removes line numbers/source file info (more work for reverse engineers)
 
 # Input / output -------------------------------------------------------------
--injars  E:\SRC\novoline-eclipse-ready\out\production\novoline-eclipse-ready
+-injars  E:\SRC\novoline-eclipse-ready\out\production\novoline
 -libraryjars E:\SRC\novoline-eclipse-ready\libs\annotations-18.0.0.jar
 -libraryjars E:\SRC\novoline-eclipse-ready\libs\api-4.0.1.jar
 -libraryjars E:\SRC\novoline-eclipse-ready\libs\authlib-1.5.21.jar
@@ -67,21 +67,25 @@
 -libraryjars E:\SRC\novoline-eclipse-ready\libs\twitch-platform-6.5-natives-windows-64.jar
 -libraryjars E:\SRC\novoline-eclipse-ready\libs\vecmath-1.5.3.jar
 -libraryjars E:\SRC\novoline-eclipse-ready\libs\websockets-1.4.1.jar
--outjars E:\SRC\novoline-eclipse-ready\out\production\novoline-eclipse-ready-obf
+-outjars E:\SRC\novoline-eclipse-ready\out\production\novoline-obf
 
 # Do not shrink / optimize. Shrinking can delete reflection-reachable code, and
 # optimizing a game client is risky.
 -dontshrink
+# Preverification trips on interface-implementing classes in the game code;
+# the stack maps are already valid Java 8 class attributes.
+-dontpreverify
 -dontoptimize
 
 -dontnote
 -dontwarn
+-printmapping E:\SRC\novoline-eclipse-ready\out\production\novoline-obf.map
 -ignorewarnings
 
 # Obfuscation dictionaries ----------------------------------------------------
 -obfuscationdictionary         E:\SRC\novoline-eclipse-ready\proguard\dictionary.txt
--classobfuscationdictionary    E:\SRC\novoline-eclipse-ready\proguard\dictionary.txt
 -packageobfuscationdictionary  E:\SRC\novoline-eclipse-ready\proguard\dictionary.txt
+-classobfuscationdictionary    E:\SRC\novoline-eclipse-ready\proguard\dictionary.txt
 
 # Entry point ----------------------------------------------------------------
 -keep public class Start {
@@ -151,3 +155,12 @@
 # they are stripped from the obfuscated output (no source/line hints left).
 
 
+
+
+
+
+# Keep all non-client code un-obfuscated (Minecraft / Forge / ViaVersion / libraries).
+# Only cc.novoline (our own client code) is renamed.
+-keep class net.** { *; }
+-keep class ninja.** { *; }
+-keep class viaversion.** { *; }
