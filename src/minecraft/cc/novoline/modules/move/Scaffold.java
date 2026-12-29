@@ -15,7 +15,6 @@ import cc.novoline.utils.Timer;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockSnow;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.Slot;
@@ -113,11 +112,8 @@ public final class Scaffold extends AbstractModule {
     private float prevPitch;
     private float targetYaw;
     private float targetPitch;
-    private float moveYaw;
     private float upFacePitch;
     private float sideFacePitch;
-
-    private int rotationTick;
 
     public Scaffold(@NotNull ModuleManager moduleManager) {
         super(moduleManager, "Scaffold", "Scaffold", Keyboard.KEY_NONE, EnumModuleType.MOVEMENT,
@@ -182,11 +178,6 @@ public final class Scaffold extends AbstractModule {
 
     /* helpers */
 
-    private boolean moving() {
-        return mc.player.movementInput().getMoveForward() != 0.0F
-                || mc.player.movementInput().getMoveStrafe() != 0.0F;
-    }
-
     private boolean isEnabled2() {
         return mc.player.isMoving() && mc.player.movementInput().jump();
     }
@@ -222,6 +213,10 @@ public final class Scaffold extends AbstractModule {
     }
 
     private int countBlocks() {
+        if (mc.player == null || mc.player.inventoryContainer == null) {
+            return 0;
+        }
+
         int count = 0;
         for (int i = 0; i < 45; i++) {
             if (mc.player.inventoryContainer.getSlot(i).getHasStack()) {
@@ -235,7 +230,8 @@ public final class Scaffold extends AbstractModule {
     }
 
     private int getStackSizeInSlot(int index) {
-        if (index < 0 || index >= mc.player.inventoryContainer.inventorySlots.size()) {
+        if (mc.player == null || mc.player.inventoryContainer == null || index < 0
+                || index >= mc.player.inventoryContainer.inventorySlots.size()) {
             return 0;
         }
         final Slot slot = mc.player.inventoryContainer.getSlot(index);
@@ -289,8 +285,10 @@ public final class Scaffold extends AbstractModule {
     }
 
     private void flushPackets() {
-        for (Packet packet : pendingPackets) {
-            sendPacket(packet);
+        if (mc.player != null && mc.world != null && mc.getNetHandler() != null) {
+            for (Packet packet : pendingPackets) {
+                sendPacket(packet);
+            }
         }
         pendingPackets.clear();
     }
@@ -429,14 +427,16 @@ public final class Scaffold extends AbstractModule {
 
     @EventTarget(cc.novoline.events.types.Priority.HIGH)
     public void onMotionUpdate(MotionUpdateEvent event) {
+        if (mc.player == null || mc.world == null) {
+            scaffoldPlacer = null;
+            targetPos = null;
+            return;
+        }
+
         if (event.getState() == MotionUpdateEvent.State.PRE) {
             if (mc.player.serverSprintState) {
                 sendPacket(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.STOP_SPRINTING));
                 mc.player.serverSprintState = false;
-            }
-
-            if (mc.player.onGround || !isEnabled2()) {
-                this.moveYaw = mc.player.getMoveYaw();
             }
 
             if (isEnabled2() || isEnabled3()) {
@@ -551,6 +551,10 @@ public final class Scaffold extends AbstractModule {
 
     @EventTarget
     public void onPlayerMove(MoveEvent event) {
+        if (mc.player == null) {
+            return;
+        }
+
         if (isEnabled4()) {
             if (sprintMode.get().equals("Hypixel")) {
                 if (mc.player.onGround) {
@@ -633,6 +637,10 @@ public final class Scaffold extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
+
         if (countBlocks() == 0) {
             novoline.getNotificationManager().pop("Scaffold", "Out of Blocks", NotificationType.WARNING);
             toggle();
@@ -652,7 +660,7 @@ public final class Scaffold extends AbstractModule {
 
     @EventTarget
     public void onRender2D(Render2DEvent event) {
-        if (!blockIndicator.get()) {
+        if (!blockIndicator.get() || mc.player == null) {
             return;
         }
         GL11.glPushMatrix();
@@ -708,15 +716,13 @@ public final class Scaffold extends AbstractModule {
         this.pitch = mc.player != null ? mc.player.rotationPitch : 0.0F;
         this.prevYaw = this.yaw;
         this.prevPitch = this.pitch;
-        this.rotationTick = 3;
         this.pendingPackets.clear();
         this.timer.reset();
 
-        if (mc.player != null) {
+        if (mc.player != null && mc.world != null) {
             if (countBlocks() > 0) {
                 checkModule(Speed.class, LongJump.class, Flight.class);
             }
-            this.moveYaw = mc.player.getMoveYaw();
             this.startY = MathHelper.floor_double(mc.player.posY);
             this.sideFacePitch = (float) ThreadLocalRandom.current().nextDouble(74.0D, 78.0D);
             this.upFacePitch = (float) ThreadLocalRandom.current().nextDouble(88.0D, 90.0D);
