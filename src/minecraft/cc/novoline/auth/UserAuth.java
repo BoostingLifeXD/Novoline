@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 public final class UserAuth {
 
     /** 内网验证服务地址（改这里：协议 + IP + 端口）。 */
-    static final String BASE_URL = "http://127.0.0.1:8080";
+    static final String BASE_URL = "http://26.104.246.176:8080";
 
     /** 校验接口路径。 */
     private static final String VERIFY_PATH = "/auth/verify";
