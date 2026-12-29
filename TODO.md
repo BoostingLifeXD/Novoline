@@ -24,7 +24,8 @@
   - todo3/targetstrafe-damagefly（b0a7e2a，合并提交 42cd3a2）：重写轨道点选择逻辑，修复 DamageFly 下运动被覆盖/方向错误并保留物理运动；新增 DamageFlyTargetStrafeTest 通过。
 - [x] cc/novoline/modules/player/BedBreaker.java - 修复WhiteList
   - todo3/bedbreaker-whitelist（4c4ae58，合并提交 3c9a6fb）：床脚/床头统一解析为床头 BlockPos 匹配白名单，setWhiteListed 同样归一化；新增 BedBreakerWhitelistTest 通过。
-- [ ] cc/novoline/auth/IrcClient.java - 修复IRCMute,设置只有Admin才能Mute其他权限组用户,并且Admin不能被Mute
+- [x] cc/novoline/auth/IrcClient.java - 修复IRCMute,设置只有Admin才能Mute其他权限组用户,并且Admin不能被Mute
+  - todo3/irc-mute-roles（079b13f，合并提交 69a8b6f）：客户端基于已验证 Admin 身份与 IRC 角色表校验，禁止 Admin 目标/自身，增加 pending 去重、接口确认解析和角色缓存；IrcAdminCommandsTest 通过（服务端仍需按相同规则强制校验）。
 
 - [ ] 验证 OldNCPDamage LongJump 在目标服务器上的实际效果（蓄力时需站定不动）
   - 当前 main 已包含 OldNCPDamage 的蓄力位置固定、运动清零和未完成伤害仪式期间拦截 C03PacketPlayer 的实现；对应合并来自 todo/z-move（合并提交 4c2faef）。todo2/oldncp-verify（234337f，合并提交 e3a3e62）进一步补强蓄力输入锁定、jumpMovementFactor 恢复、lagback/velocity/死亡/切换世界处理和设置切换重启；离线状态流与 36 包伤害仪式数学验证通过。仍需在目标服务器完成实际效果验证。
