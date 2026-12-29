@@ -1,5 +1,7 @@
 package cc.novoline.modules.misc;
 
+import cc.novoline.events.EventManager;
+import cc.novoline.events.events.MoveInputEvent;
 import cc.novoline.gui.screen.setting.Manager;
 import cc.novoline.gui.screen.setting.Setting;
 import cc.novoline.gui.screen.setting.SettingType;
@@ -37,6 +39,14 @@ public final class GuiMove extends AbstractModule {
 
         movementInput.setMoveStrafe(0.0F);
         movementInput.setMoveForward(0.0F);
+
+        MoveInputEvent moveInputEvent = new MoveInputEvent();
+        EventManager.call(moveInputEvent);
+        if (moveInputEvent.isCancelled()) {
+            movementInput.setJump(false);
+            movementInput.setSneak(false);
+            return;
+        }
 
         if (Keyboard.isKeyDown(mc.gameSettings.keyBindForward.getKeyCode())) {
             movementInput.setMoveForward(movementInput.getMoveForward() + 1);
