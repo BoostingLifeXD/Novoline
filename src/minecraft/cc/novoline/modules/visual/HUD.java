@@ -198,8 +198,9 @@ public final class HUD extends AbstractModule {
         glPushMatrix();
         GL11.glScaled(fontScale.get(),fontScale.get(),fontScale.get());
 
-        if (!isExhibition()) {
-            if (hudElements.contains("Information") && !mc.gameSettings.showDebugInfo) drawTime(event);
+        if (!mc.gameSettings.showDebugInfo) {
+            int infoX = hudElements.contains("Name") ? drawName() + 2 : 3;
+            if (!isExhibition() && hudElements.contains("Information")) drawTime(infoX);
         }
 
         if (hudElements.contains("ArmorHUD")) drawArmorHUD(event);
@@ -207,7 +208,6 @@ public final class HUD extends AbstractModule {
 
 
         if (hudElements.contains("UserInfo")) drawUserInfo(event);
-        if (hudElements.contains("Name") && !mc.gameSettings.showDebugInfo) drawName(event);
         if (hudElements.contains("Coords")) drawCoordinates(event);
         if (hudElements.contains("Speed")) drawSpeed(event);
 
@@ -746,55 +746,24 @@ public final class HUD extends AbstractModule {
         }
     }
 
-    private void drawName(Render2DEvent event) {
+    private int drawName() {
         long j = Minecraft.getSystemTime();
         final String clientName = this.clientName.get();
-        String name = !clientName.isEmpty() ? clientName.charAt(0) + clientName.substring(1) : "N" + "ovoline";
-
+        String name = clientName.isEmpty() ? "Novoline" : clientName;
+        FontRenderer font = hudFont.equalsIgnoreCase("Client") ? mc.fontRendererCrack : mc.fontRendererObj;
         int x = 1;
-
-
-        if (hudFont.equalsIgnoreCase("Client")) {
-            for (int i = 0; i < name.length(); i++) {
-                mc.fontRendererCrack.drawString(String.valueOf(name.charAt(i)), x, 4.5F, getArrayDynamic(j, 255), true);
-                x += mc.fontRendererCrack.getStringWidth(String.valueOf(name.charAt(i)));
-                j -= 300;
-            }
-
-        } else {
-            for (int i = 0; i < name.length(); i++) {
-                mc.fontRendererObj.drawString(String.valueOf(name.charAt(i)), x, 4.5F, getArrayDynamic(j, 255), true);
-                x += mc.fontRendererObj.getCharWidth(name.charAt(i));
-                j -= 300;
-            }
+        for (int i = 0; i < name.length(); i++) {
+            font.drawString(String.valueOf(name.charAt(i)), x, 4.5F, getArrayDynamic(j, 255), true);
+            x += font.getCharWidth(name.charAt(i));
+            j -= 300;
         }
+        return x;
     }
 
-    private void drawTime(Render2DEvent event) {
-        int x = 3, pos = 1;
-
-        final String clientName_ = this.clientName.get();
-        String name = !clientName_.isEmpty() ? clientName_.charAt(0) + clientName_.substring(1) : "N" + "ovoline";
-
+    private void drawTime(int x) {
         if (hudFont.equalsIgnoreCase("Client")) {
-            for (int i = 0; i < name.length(); i++) {
-                pos += Fonts.SF.SF_20.SF_20.charWidth(name.charAt(i));
-            }
-
-            if (hudElements.get().contains("Name")) {
-                final String clientName = this.clientName.get();
-                x = !clientName.isEmpty() ? pos + 2 : 40;
-            }
             Fonts.SF.SF_20.SF_20.drawString(GRAY + "[" + WHITE + dateFormat.format(new Date()) + GRAY + "]" + " " +GRAY + "[" + WHITE + mc.getDebugFPS() + GRAY + " FPS]"+ GRAY +" "+"[" + WHITE + mc.player.getHealth()+ RED + " Health" + GRAY + "]"+" "+"[" + WHITE + mc.player.getAbsorptionAmount()+ GOLD + " AHealth" + GRAY + "]" + " "+"[" + WHITE + mc.player.hurtTime+ GOLD + GRAY + " HurtTime]"+ " "+"[Blocking: " + WHITE + mc.player.isBlocking()+ GOLD + GRAY + "]", x, 4.0F, getHUDColor(), true);
         } else {
-            for (int i = 0; i < name.length(); i++) {
-                pos += mc.fontRendererObj.getCharWidth(name.charAt(i));
-            }
-
-            if (hudElements.get().contains("Name")) {
-                final String clientName = this.clientName.get();
-                x = !clientName.isEmpty() ? pos + 2 : 44;
-            }
             mc.fontRendererObj
                     .drawStringWithShadow(GRAY + "[" + WHITE + dateFormat.format(new Date()) + GRAY + "]" + " " +GRAY + "[" + WHITE + mc.getDebugFPS() + GRAY + " FPS]"+ GRAY +" "+"[" + WHITE + mc.player.getHealth()+ RED + " ❤" + GRAY + "]"+" "+"[" + WHITE + mc.player.getAbsorptionAmount()+ GOLD + " ❤" + GRAY + "]" + " "+"[" + WHITE + mc.player.hurtTime+ GOLD + GRAY + " HurtTime]"+ " "+"[Blocking: " + WHITE + mc.player.isBlocking()+ GOLD + GRAY + "]", x, 4.5F,
                             getHUDColor());

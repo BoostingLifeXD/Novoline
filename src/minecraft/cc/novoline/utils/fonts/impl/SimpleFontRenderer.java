@@ -28,15 +28,19 @@ final class SimpleFontRenderer implements FontRenderer {
     private static final short CHARS = 256;
     private static final float IMG_SIZE = 512;
     private static final float CHAR_OFFSET = 0f;
+    // SF_20 is drawn at the normal Minecraft GUI text size.
+    private static final double BITMAP_BASE_SIZE = 20.0;
 
     private final CharData[] charData = new CharData[CHARS];
     private final CharData[] boldChars = new CharData[CHARS];
     private final CharData[] italicChars = new CharData[CHARS];
     private final CharData[] boldItalicChars = new CharData[CHARS];
 
-    private final Font awtFont;
-    private final boolean antiAlias;
-    private final boolean fractionalMetrics;
+    private Font awtFont;
+    private boolean bitmap;
+    private final double bitmapScale;
+    private final boolean antiAlias = true;
+    private final boolean fractionalMetrics = true;
 
     private DynamicTexture texturePlain;
     private DynamicTexture textureBold;
@@ -45,19 +49,24 @@ final class SimpleFontRenderer implements FontRenderer {
     private int fontHeight = -1;
 
     //region instantiating
-    private SimpleFontRenderer(Font awtFont, boolean antiAlias, boolean fractionalMetrics) {
+    SimpleFontRenderer(Font awtFont, boolean bitmap) {
         this.awtFont = awtFont;
-        this.antiAlias = antiAlias;
-        this.fractionalMetrics = fractionalMetrics;
-        setupBoldItalicFonts();
+        this.bitmap = bitmap;
+        this.bitmapScale = awtFont.getSize2D() / BITMAP_BASE_SIZE;
     }
 
-    static FontRenderer create(Font font, boolean antiAlias, boolean fractionalMetrics) {
-        return new SimpleFontRenderer(font, antiAlias, fractionalMetrics);
-    }
-
-    public static FontRenderer create(Font font) {
-        return create(font, true, true);
+    void reload(Font replacement, boolean bitmap) {
+        this.bitmap = bitmap;
+        if (replacement == null) return;
+        awtFont = replacement.deriveFont(Font.PLAIN, awtFont.getSize2D());
+        fontHeight = -1;
+        if (texturePlain != null) {
+            texturePlain.deleteGlTexture();
+            textureBold.deleteGlTexture();
+            textureItalic.deleteGlTexture();
+            textureItalicBold.deleteGlTexture();
+            texturePlain = textureBold = textureItalic = textureItalicBold = null;
+        }
     }
 
     private DynamicTexture setupTexture(Font font, boolean antiAlias, boolean fractionalMetrics, CharData[] chars) {
@@ -118,10 +127,12 @@ final class SimpleFontRenderer implements FontRenderer {
             positionX += charData.width;
         }
 
+        graphics.dispose();
         return bufferedImage;
     }
 
-    private void setupBoldItalicFonts() {
+    private void ensureTextures() {
+        if (texturePlain != null) return;
         this.texturePlain = setupTexture(awtFont, antiAlias, fractionalMetrics, charData);
         this.textureBold = setupTexture(awtFont.deriveFont(Font.BOLD), antiAlias, fractionalMetrics, boldChars);
         this.textureItalic = setupTexture(awtFont.deriveFont(Font.ITALIC), antiAlias, fractionalMetrics, italicChars);
@@ -140,6 +151,20 @@ final class SimpleFontRenderer implements FontRenderer {
 
     @Override
     public float drawString(CharSequence text, double x, double y, int color, boolean dropShadow) {
+        if (text == null) return 0;
+        if (bitmap) {
+            net.minecraft.client.gui.FontRenderer font = Minecraft.getInstance().fontRendererCrack;
+            GlStateManager.pushMatrix();
+            try {
+                GlStateManager.scale(bitmapScale, bitmapScale, 1);
+                int end = font.drawString(text.toString(), (float) (x / bitmapScale),
+                        (float) (y / bitmapScale), color, dropShadow);
+                return (float) (bitmapScale * end);
+            } finally {
+                GlStateManager.popMatrix();
+            }
+        }
+        ensureTextures();
         if (dropShadow) {
             float shadowWidth = drawStringInternal(text, x + 0.5, y + 0.5, color, true);
             return Math.max(shadowWidth, drawStringInternal(text, x, y, color, false));
@@ -151,8 +176,6 @@ final class SimpleFontRenderer implements FontRenderer {
     @SuppressWarnings("OverlyComplexMethod")
     private float drawStringInternal(CharSequence text, double x, double y, int color, boolean shadow) {
         x -= 1;
-
-        if (text == null) return 0.0F;
 
         Minecraft mc = Minecraft.getInstance();
         Novoline novoline = Novoline.getInstance();
@@ -313,6 +336,10 @@ final class SimpleFontRenderer implements FontRenderer {
 
     @Override
     public String trimStringToWidth(CharSequence text, int width, boolean reverse) {
+        if (bitmap) {
+            int unscaledWidth = (int) (width * BITMAP_BASE_SIZE / awtFont.getSize2D());
+            return Minecraft.getInstance().fontRendererCrack.trimStringToWidth(text.toString(), unscaledWidth, reverse);
+        }
         StringBuilder builder = new StringBuilder();
 
         float f = 0.0F;
@@ -357,6 +384,11 @@ final class SimpleFontRenderer implements FontRenderer {
     @Override
     public int stringWidth(CharSequence text) {
         if (text == null) return 0;
+        if (bitmap) {
+            int width = Minecraft.getInstance().fontRendererCrack.getStringWidth(text.toString());
+            return (int) Math.ceil(width * awtFont.getSize2D() / BITMAP_BASE_SIZE);
+        }
+        ensureTextures();
 
         Minecraft mc = Minecraft.getInstance();
         Novoline novoline = Novoline.getInstance();
@@ -417,11 +449,15 @@ final class SimpleFontRenderer implements FontRenderer {
     }
 
     @Override
-    public float charWidth(char s){
+    public float charWidth(char s) {
+        if (bitmap) return (float) (bitmapScale * Minecraft.getInstance().fontRendererCrack.getCharWidth(s));
+        if (s >= CHARS) return 0;
+        ensureTextures();
         return (charData[s].width - 8) / 2;
     }
 
     public CharData[] getCharData() {
+        ensureTextures();
         return charData;
     }
 
@@ -503,11 +539,13 @@ final class SimpleFontRenderer implements FontRenderer {
     //region lombok
     @Override
     public String getName() {
-        return awtFont.getFamily();
+        return bitmap ? "Minecraft" : awtFont.getFamily();
     }
 
     @Override
     public int getHeight() {
+        if (bitmap) return (int) Math.round(bitmapScale * Minecraft.getInstance().fontRendererCrack.getHeight());
+        ensureTextures();
         return (fontHeight - 8) / 2;
     }
 
