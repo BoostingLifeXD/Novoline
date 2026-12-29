@@ -278,10 +278,20 @@ public class LongJump extends AbstractModule {
 
     @EventTarget
     public void onSetting(SettingEvent event) {
-        if ("LJ_MODE".equals(event.getSettingName()) && isEnabled()) {
+        final String settingName = event.getSettingName();
+        final boolean restartOldNcp = isOldNcp()
+                && ("LJ_OLDNCP_MODE".equals(settingName) || "LJ_OLDNCP_INSTANT".equals(settingName));
+        if (isEnabled() && ("LJ_MODE".equals(settingName) || restartOldNcp)) {
             // Each mode initializes different state and may own different player resources.
             setEnabled(false);
             setEnabled(true);
+        }
+    }
+
+    @EventTarget
+    public void onLoadWorld(LoadWorldEvent event) {
+        if (isEnabled()) {
+            disableWithWarning("Disabled after world change", 4000);
         }
     }
 
@@ -299,6 +309,11 @@ public class LongJump extends AbstractModule {
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
         if (mc.player == null) {
+            return;
+        }
+
+        if (!mc.player.isEntityAlive()) {
+            setEnabled(false);
             return;
         }
 
@@ -363,6 +378,10 @@ public class LongJump extends AbstractModule {
                 }
 
                 sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(oldNcpX, oldNcpY, oldNcpZ, true));
+                if (restoreJumpMovementFactor) {
+                    mc.player.jumpMovementFactor = previousJumpMovementFactor;
+                    restoreJumpMovementFactor = false;
+                }
                 oldNcpDamaged = true;
                 mc.player.onGround = true;
                 oldNcpAirTick = 0;
@@ -422,9 +441,22 @@ public class LongJump extends AbstractModule {
     @EventTarget
     public void onPacket(PacketEvent event) {
         if (isOldNcp()) {
+            if (event.getState() == PacketEvent.State.INCOMING && event.getPacket() instanceof S08PacketPlayerPosLook) {
+                disableWithWarning("Disabled due to lagback", 4000);
+                return;
+            }
+
+            if (event.getState() == PacketEvent.State.INCOMING && event.getPacket() instanceof S12PacketEntityVelocity
+                    && !oldNcpDamaged && mc.player != null
+                    && ((S12PacketEntityVelocity) event.getPacket()).getEntityID() == mc.player.getEntityID()) {
+                event.setCancelled(true);
+                return;
+            }
+
             // While waiting for the damage ritual, movement packets are swallowed and
             // counted; the count triggers the fake fall-damage burst.
-            if (event.getPacket() instanceof C03PacketPlayer && !oldNcpDamaged) {
+            if (event.getState() == PacketEvent.State.OUTGOING
+                    && event.getPacket() instanceof C03PacketPlayer && !oldNcpDamaged) {
                 if (oldNcpBalance < OLD_NCP_DAMAGE_PACKETS * 3) {
                     oldNcpBalance++;
                 }
@@ -627,7 +659,7 @@ public class LongJump extends AbstractModule {
 
     @EventTarget
     public void onMoveInput(MoveInputEvent event) {
-        if (isHypixel() && this.boostJumpsDone) {
+        if ((isHypixel() && this.boostJumpsDone) || (isOldNcp() && !oldNcpDamaged)) {
             event.setCancelled(true);
         }
     }
