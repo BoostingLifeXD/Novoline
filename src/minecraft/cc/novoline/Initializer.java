@@ -170,7 +170,6 @@ public class Initializer {
 
                 if (isDev) {
                     register("debug", Debug::new);
-                    register("damage", Damage::new);
                     register("lagback-detector", LagbackDetector::new);
                     register("infinite-aura",InfiniteAura::new);
                 }

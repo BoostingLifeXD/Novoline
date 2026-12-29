@@ -10,7 +10,6 @@ import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.*;
-import cc.novoline.modules.exploits.Damage;
 import cc.novoline.utils.*;
 import cc.novoline.utils.Timer;
 import cc.novoline.utils.fonts.impl.Fonts;
@@ -769,7 +768,6 @@ public final class ScaffoldOld extends AbstractModule {
         } else {
             canDisable = true;
         }
-        checkModule(Damage.class);
 
         oldSlot = mc.player.inventory.currentItem;
 
