@@ -1,3 +1,7 @@
+## Language select
+
+**Read this in other languages: [English](README.md), [中文](README_zh_CN.md).**
+
 # Novoline
 
 Novoline is a Minecraft 1.8.9 client project.
@@ -28,6 +32,30 @@ Run the launcher from the repository root with JDK 8 and the dependency JARs on 
 
 ```powershell
 java -cp "out/production/Novoline.jar;libs/*" Start
+```
+
+## Obfuscated build
+
+To produce an obfuscated JAR (only `cc.novoline` — the client's own code — is renamed;
+Minecraft/Forge/ViaVersion classes stay as-is), run:
+
+```powershell
+pwsh -NoProfile -File build-obf.ps1
+```
+
+It compiles with `build.ps1`, runs ProGuard (`tools/proguard-base-6.2.2.jar` +
+`proguard/obfuscate.pro`) and writes `out/production/Novoline-obf.jar`.
+The deobfuscation map goes to `out/production/novoline-obf.map`.
+
+### One-click build
+
+`build-all.ps1` checks the environment (JDK, sources, libs, ProGuard) and then runs
+the full compile + obfuscate pipeline:
+
+```powershell
+pwsh -NoProfile -File build-all.ps1              # compile + obfuscate
+pwsh -NoProfile -File build-all.ps1 -NoObfuscate # compile only
+pwsh -NoProfile -File build-all.ps1 -Check       # check environment only
 ```
 
 `Start` launches Minecraft 1.8.9 and sets its asset directory to `assets`. A working runtime also needs that Minecraft asset directory and the LWJGL native libraries for the host platform. For development, edit client code under `src/minecraft/cc/novoline/`, then rerun the build commands. See [TODO.md](TODO.md) for tracked follow-up work.

@@ -46,7 +46,7 @@ public final class GameSpeed extends AbstractModule {
     public void onDisable() {
         mc.timer.timerSpeed = 1;
         setSuffix("");
-        novoline.getNotificationManager().pop(getDisplayName(), "Disabled GameSpeed(timer).", NotificationType.ERROR);
+        //novoline.getNotificationManager().pop(getDisplayName(), "Disabled GameSpeed(timer).", NotificationType.ERROR);
     }
 
 
@@ -81,6 +81,6 @@ public final class GameSpeed extends AbstractModule {
     @Override
     public void onEnable() {
         setSuffix(timerSpeed.get() + "Timer");
-        novoline.getNotificationManager().pop(getDisplayName(), "主播我修过仙跑的速度比你快怎么了? Enabled GameSpeed(timer).", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop(getDisplayName(), "主播我修过仙跑的速度比你快怎么了? Enabled GameSpeed(timer).", NotificationType.SUCCESS);
     }
 }

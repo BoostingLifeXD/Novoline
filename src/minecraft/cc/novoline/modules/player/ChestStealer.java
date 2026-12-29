@@ -81,13 +81,13 @@ public final class ChestStealer extends AbstractModule {
     }
 
     public void onEnable(){
-        novoline.getNotificationManager().pop("Enabled ChestStealer.", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop("Enabled ChestStealer.", NotificationType.SUCCESS);
     }
 
     @Override
     public void onDisable() {
         resetWorldState();
-        novoline.getNotificationManager().pop("Disabled ChestStealer.", NotificationType.ERROR);
+        //novoline.getNotificationManager().pop("Disabled ChestStealer.", NotificationType.ERROR);
     }
 
     private void resetWorldState() {

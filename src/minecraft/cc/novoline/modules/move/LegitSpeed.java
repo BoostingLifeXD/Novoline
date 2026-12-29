@@ -22,14 +22,14 @@ public final class LegitSpeed extends AbstractModule {
 
 
     public LegitSpeed(ModuleManager moduleManager) {
-        super(moduleManager, "LegitSpeed", "LegitSpeed", Keyboard.KEY_NONE, EnumModuleType.MOVEMENT, "Increases your in-game speed");
+        super(moduleManager, "LegitSpeed", "LegitSpeed", Keyboard.KEY_NONE, EnumModuleType.MOVEMENT, "Auto jump.");
         Manager.put(new Setting("SPEED_LAG_CHECK", "Lagback check", SettingType.CHECKBOX, this, lag_back));
     }
 
     @Override
     public void onEnable() {
         checkModule(Flight.class, Damage.class);
-        novoline.getNotificationManager().pop("Enabled LegitSpeed.", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop("Enabled LegitSpeed.", NotificationType.SUCCESS);
     }
 
     public void onTick(TickUpdateEvent event) {
@@ -65,6 +65,6 @@ public final class LegitSpeed extends AbstractModule {
                 ? org.lwjgl.input.Mouse.isButtonDown(jumpKeyCode + 100)
                 : jumpKeyCode > 0 && org.lwjgl.input.Keyboard.isKeyDown(jumpKeyCode);
         KeyBinding.setKeyBindState(jumpKeyCode, physicallyDown);
-        novoline.getNotificationManager().pop("Disabled LegitSpeed.", NotificationType.ERROR);
+        //novoline.getNotificationManager().pop("Disabled LegitSpeed.", NotificationType.ERROR);
     }
 }

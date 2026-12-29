@@ -3,6 +3,20 @@
 > 勾选框在 GitHub 上可直接点。新增待办直接写 `- [ ]`.
 
 ## 当前待办
+- [ ] cc/novoline/modules/combat/KillAura.java - 重写AutoBlock, 能绕过OldNCP且不空刀
+- [ ] cc/novoline/modules/combat/KillAura.java - 修复TargetHUD字体不跟随资源包的改变而改变的bug
+- [ ] cc/novoline/modules/visual/HUD.java - 修复字体不跟随资源包的改变而改变的bug
+- [ ] cc/novoline/modules/visual/TabGUI.java - 修复字体不跟随资源包的改变而改变的bug
+- [ ] cc/novoline/modules/visual/ClickGUI.java - 修复字体不跟随资源包的改变而改变的bug
+- [ ] cc/novoline/modules/exploits/LagbackDetector.java - 修复LagbackDetector不起作用的bug
+- [ ] cc/novoline/modules/combat/InfiniteAura.java - 重写, 优化逻辑与距离
+- [ ] cc/novoline/modules/exploits/Damage.java - 删除
+- [ ] cc/novoline/modules/exploits/StaffAnalyzer.java - 移植项目"https://github.com/GzSakura1338/OpenNovoline/"
+- [ ] cc/novoline/modules/move/ - 移植项目"https://github.com/GzSakura1338/OpenNovoline/"
+- [ ] cc/novoline/modules/move/LongJump.java - 修复OldNCP模式不绕过OldNCP反作弊的bug
+- [ ] cc/novoline/modules/move/TargetStrafe.java - 修复DamageFly无法使用TargetStrafe的bug
+- [ ] cc/novoline/modules/player/BedBreaker.java - 修复WhiteList
+- [ ] cc/novoline/auth/IrcClient.java - 修复IRCMute,设置只有Admin才能Mute其他权限组用户,并且Admin不能被Mute
 
 - [ ] 验证 OldNCPDamage LongJump 在目标服务器上的实际效果（蓄力时需站定不动）
   - 当前 main 已包含 OldNCPDamage 的蓄力位置固定、运动清零和未完成伤害仪式期间拦截 C03PacketPlayer 的实现；对应合并来自 todo/z-move（合并提交 4c2faef）。todo2/oldncp-verify（234337f，合并提交 e3a3e62）进一步补强蓄力输入锁定、jumpMovementFactor 恢复、lagback/velocity/死亡/切换世界处理和设置切换重启；离线状态流与 36 包伤害仪式数学验证通过。仍需在目标服务器完成实际效果验证。
@@ -24,29 +38,12 @@
 
 ## 源码里遗留的 TODO（cc/novoline 内）
 
-- [x] cc/novoline/Novoline.java:50 — managers 字段待整理为 public
-  - 当前实现改为私有 manager 字段并提供 getter，同时保留分阶段初始化保护；对应 todo/worker-4（合并提交 87c77cb）。
-
-- [x] cc/novoline/commands/impl/RenameCommand.java:20 — 待写
-  - 当前实现已覆盖 reset、单模块重命名、下划线转空格和颜色码转换；对应 todo/z-commands（合并提交 6140787）。
-
-- [x] cc/novoline/commands/impl/TeleportCommand.java:165 — 发传送包应发 x+0.5, y+0.0125, z+0.5 而不是直接到点
-  - 当前坐标目标路径使用 0.5、0.0125、0.5 偏移并同步本地位置，玩家目标路径保留直接坐标；对应 todo/z-commands（合并提交 6140787）。
 
 - [ ] cc/novoline/modules/exploits/Blink.java:129 — disabler/step/EventMovementInput
   - todo2/blink-events（3976da4，合并提交 e2fa217）修正 HUD 显示实际 packetList 缓冲大小并删除未使用的 toDispatch；disabler/step/EventMovementInput 的 TODO 仍保留，后续任务 todo2/blink-integration 处理中。
 
 - [x] cc/novoline/modules/misc/NoEffects.java — 待写
   - todo2/noeffects（ff0e7cc，合并提交 3855e79）移除 TODO：效果选项扩展到 10 种（保留原默认三项），仅取消本地玩家的 S1DPacketEntityEffect，修复空玩家/未解码 effect 与运算符优先级问题，并统一 Brightness 兼容逻辑；新增 tests/NoEffectsTest.java 通过。
-
-- [x] cc/novoline/modules/serializers/ModuleMapSerializer.java:54 — selectbox 选中值不保存
-  - 当前 PropertySerializer、ListProperty 和相关配置恢复流程已处理 selectbox 值恢复及过时选项过滤；对应 todo/serializer-selectbox（合并提交 d9c548e）。
-
-- [x] cc/novoline/modules/visual/Arrows.java:220 — 重写 target 有效性检查
-  - 当前 Arrows.java 使用 isValidTarget、队伍/玩家类型判断、空名称保护和安全的 Bed Wars shopkeeper 判断；对应 todo/worker-4（合并提交 87c77cb）。
-
-- [x] cc/novoline/utils/fonts/impl/SimpleFontRenderer.java:209 — 检查 § 是否能正常绘制
-  - 当前实现通过 formattingCodeAfter 处理尾部或未知格式码前的 section sign；对应 todo/worker-4（合并提交 87c77cb）。
 
 ## 备注
 

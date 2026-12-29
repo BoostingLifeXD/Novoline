@@ -26,8 +26,14 @@ public class Tab {
         this.enumModuleType = enumModuleType;
         this.posX = posX;
         this.posY = posY;
-        for (AbstractModule abstractModule : Novoline.getInstance().getModuleManager().getModuleListByCategory(enumModuleType)) {
-            modules.add(new Module(abstractModule, this));
+
+        // ConfigTab passes null on purpose (it has no module category); skip the
+        // category lookup then -- getByCategory(null) throws since ModuleArrayMap
+        // validates its argument.
+        if (enumModuleType != null) {
+            for (AbstractModule abstractModule : Novoline.getInstance().getModuleManager().getModuleListByCategory(enumModuleType)) {
+                modules.add(new Module(abstractModule, this));
+            }
         }
     }
 

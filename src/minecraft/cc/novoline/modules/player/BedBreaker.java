@@ -134,7 +134,7 @@ public final class BedBreaker extends AbstractModule {
         setSuffix(mode.get());
         resetBreaking();
         savedSlot = -1;
-        novoline.getNotificationManager().pop(getDisplayName(), "Enabled BedBreaker.", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop(getDisplayName(), "Enabled BedBreaker.", NotificationType.SUCCESS);
     }
 
     @Override
@@ -143,8 +143,8 @@ public final class BedBreaker extends AbstractModule {
         resetBreaking();
         savedSlot = -1;
         waitingForStart = false;
-        setSuffix("");
-        novoline.getNotificationManager().pop(getDisplayName(), "Disabled BedBreaker.", NotificationType.ERROR);
+        setSuffix(mode.get());
+        //novoline.getNotificationManager().pop(getDisplayName(), "Disabled BedBreaker.", NotificationType.ERROR);
     }
 
     private void resetBreaking() {

@@ -630,7 +630,7 @@ public final class InvManager extends AbstractModule {
     @Override
     public void onDisable() {
         timer.reset();
-        novoline.getNotificationManager().pop("Disabled InvManager.", NotificationType.ERROR);
+        //novoline.getNotificationManager().pop("Disabled InvManager.", NotificationType.ERROR);
     }
 
     public BooleanProperty getInventoryCleaner() {
@@ -682,7 +682,7 @@ public final class InvManager extends AbstractModule {
     }
 
     public void onEnable(){
-        novoline.getNotificationManager().pop("Enabled InvManager.", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop("Enabled InvManager.", NotificationType.SUCCESS);
     }
 
 }

@@ -352,7 +352,7 @@ public final class Speed extends AbstractModule {
     @Override
     public void onEnable() {
         checkModule(Flight.class, Damage.class);
-        novoline.getNotificationManager().pop("Enabled Speed.", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop("Enabled Speed.", NotificationType.SUCCESS);
         shouldBoost = false;
         expBoost = false;
         boostSpeed = 0.0D;
@@ -382,7 +382,7 @@ public final class Speed extends AbstractModule {
         baseSpeed = 0.0D;
         lowHopSpeed = 1.5F;
         lowHopAirTicks = 0;
-        novoline.getNotificationManager().pop("Disabled Speed.", NotificationType.ERROR);
+        //novoline.getNotificationManager().pop("Disabled Speed.", NotificationType.ERROR);
     }
 
     private void restoreForcedKeys() {

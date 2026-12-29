@@ -56,7 +56,9 @@ public class ServerUtils {
             return;
         }
 
-        if (serverData.serverIP.toLowerCase(Locale.ROOT).contains("hypixel.net")
+        // 包含 "hypixel" 的服务器都视为 Hypixel（如 hypixel.today 这类镜像/代理域名），
+        // 不再只认官方 hypixel.net —— 否则 ClickGUI 开场判定时会提示 bypasses disabled。
+        if (serverData.serverIP.toLowerCase(Locale.ROOT).contains("hypixel")
                 && !hostModified("hypixel") && !fakeHypixel) {
             hypixel = true;
         } else {
