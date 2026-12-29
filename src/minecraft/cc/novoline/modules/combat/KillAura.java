@@ -161,7 +161,7 @@ public final class KillAura extends AbstractModule {
         blocking = false;
         switchIndex = 0;
         goBack = false;
-        novoline.getNotificationManager().pop("Disaled KillAura.", NotificationType.ERROR);
+        //novoline.getNotificationManager().pop("Disaled KillAura.", NotificationType.ERROR);
     }
 
     @Override
@@ -180,7 +180,7 @@ public final class KillAura extends AbstractModule {
         } else {
             blinking = false;
         }
-        novoline.getNotificationManager().pop("Enabled KillAura.", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop("Enabled KillAura.", NotificationType.SUCCESS);
     }
 
     private boolean hasArmor(@NonNull EntityPlayer e) {

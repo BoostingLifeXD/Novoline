@@ -164,12 +164,16 @@ public class Initializer {
                 register("blocksoverlay",BlockOutline::new);
                 register("no_rotate",NoRotate::new);
                 register("anticheat", Anticheat::new);
+                register("Freeze",Freeze::new);
+                register("disabler", Disabler::new);
+                register("game-speed", GameSpeed::new);
+                register("legit-speed",LegitSpeed::new);
 
                 if (isDev) {
-                    register("game-speed", GameSpeed::new);
                     register("debug", Debug::new);
                     register("damage", Damage::new);
-                    register("disabler", Disabler::new);
+                    register("lagback-detector", LagbackDetector::new);
+                    register("infinite-aura",InfiniteAura::new);
                 }
 
                 if (isShit) {

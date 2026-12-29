@@ -3,7 +3,19 @@
 > 勾选框在 GitHub 上可直接点。新增待办直接写 `- [ ]`.
 
 ## 当前待办
-- [ ] cc/novoline/modules/combat/KillAura.java - 重写AutoBlock，要求能绕过OldNCP且不空刀
+- [ ] cc/novoline/modules/combat/KillAura.java - 重写AutoBlock, 能绕过OldNCP且不空刀
+- [ ] cc/novoline/modules/combat/KillAura.java - 修复TargetHUD字体不跟随资源包的改变而改变的bug
+- [ ] cc/novoline/modules/visual/HUD.java - 修复字体不跟随资源包的改变而改变的bug
+- [ ] cc/novoline/modules/visual/TabGUI.java - 修复字体不跟随资源包的改变而改变的bug
+- [ ] cc/novoline/modules/visual/ClickGUI.java - 修复字体不跟随资源包的改变而改变的bug
+- [ ] cc/novoline/modules/exploits/LagbackDetector.java - 修复LagbackDetector不起作用的bug
+- [ ] cc/novoline/modules/combat/InfiniteAura.java - 重写, 优化逻辑与距离
+- [ ] cc/novoline/modules/exploits/Damage.java - 删除
+- [ ] cc/novoline/modules/exploits/StaffAnalyzer.java - 移植项目"https://github.com/GzSakura1338/OpenNovoline/"
+- [ ] cc/novoline/modules/move/ - 移植项目"https://github.com/GzSakura1338/OpenNovoline/"
+- [ ] cc/novoline/modules/move/LongJump.java - 修复OldNCP模式不绕过OldNCP反作弊的bug
+- [ ] cc/novoline/modules/move/TargetStrafe.java - 修复DamageFly无法使用TargetStrafe的bug
+- [ ] cc/novoline/modules/player/BedBreaker.java - 修复WhiteList
 
 ## 源码里遗留的 TODO（cc/novoline 内）
 

@@ -111,7 +111,7 @@ public class Flight extends AbstractModule {
     public void onEnable() {
         checkModule(Speed.class, Scaffold.class);
         setSuffix(fly_mode.get());
-        novoline.getNotificationManager().pop("Enabled Flight.", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop("Enabled Flight.", NotificationType.SUCCESS);
         if (fly_mode.get().equals("Vanilla")) {
             if (mc.player.onGround && pearl.get() && pearlSlot() != -1) {
                 wait = true;

@@ -43,7 +43,7 @@ public class Freeze extends AbstractModule {
             return;
         }
 
-        novoline.getNotificationManager().pop(getDisplayName(), "Enabled Freeze", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop(getDisplayName(), "Enabled Freeze", NotificationType.SUCCESS);
         wait = true;
         setSuffix("");
         checkModule(Speed.class, Scaffold.class, Flight.class, Teleport.class, ClickTeleport.class, Phase.class);
@@ -61,7 +61,7 @@ public class Freeze extends AbstractModule {
         lastDist = 0;
         baseSpeed = 0;
         moveSpeed = 0;
-        novoline.getNotificationManager().pop(getDisplayName(), "Disabled Freeze", NotificationType.ERROR);
+        //novoline.getNotificationManager().pop(getDisplayName(), "Disabled Freeze", NotificationType.ERROR);
     }
 
     @EventTarget

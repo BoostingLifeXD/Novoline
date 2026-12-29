@@ -156,10 +156,10 @@ public final class Criticals extends AbstractModule {
     public void onEnable() {
         timer.reset();
         setSuffix("NCP/Vulcan");
-        novoline.getNotificationManager().pop(getDisplayName(), "主播开刀爆是想把自己的户籍爆出来吗? Enabled Criticals", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop(getDisplayName(), "主播开刀爆是想把自己的户籍爆出来吗? Enabled Criticals", NotificationType.SUCCESS);
     }
 
     public void onDisable() {
-        novoline.getNotificationManager().pop(getDisplayName(), "Disabled Criticals", NotificationType.ERROR);
+        //novoline.getNotificationManager().pop(getDisplayName(), "Disabled Criticals", NotificationType.ERROR);
     }
 }
