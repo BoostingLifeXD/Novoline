@@ -365,9 +365,14 @@ public final class BedBreaker extends AbstractModule {
             for (int y = sy - 25; y <= sy + 25; y++) {
                 for (int z = sz - 25; z <= sz + 25; z++) {
                     final BlockPos pos = new BlockPos(x, y, z);
+                    final IBlockState state = mc.world.getBlockState(pos);
 
-                    if (mc.world.getBlockState(pos).getBlock() instanceof BlockBed) {
-                        bedWhitelist.add(pos);
+                    if (state.getBlock() instanceof BlockBed) {
+                        final BlockPos head = getBedHeadPosition(pos, state);
+
+                        if (!bedWhitelist.contains(head)) {
+                            bedWhitelist.add(head);
+                        }
                     }
                 }
             }
@@ -388,13 +393,12 @@ public final class BedBreaker extends AbstractModule {
             for (int j = sy - SCAN_RADIUS; j <= sy + SCAN_RADIUS; j++) {
                 for (int k = sz - SCAN_RADIUS; k <= sz + SCAN_RADIUS; k++) {
                     final BlockPos pos = new BlockPos(i, j, k);
+                    final IBlockState state = mc.world.getBlockState(pos);
 
-                    if (whitelist.get() && bedWhitelist.contains(pos)) {
-                        continue;
-                    }
-                    final Block block = mc.world.getBlockState(pos).getBlock();
-
-                    if (block instanceof BlockBed && isBlockWithinReach(pos, x, y, z, range.get())) {
+                    if (state.getBlock() instanceof BlockBed
+                            && (!whitelist.get()
+                            || !bedWhitelist.contains(getBedHeadPosition(pos, state)))
+                            && isBlockWithinReach(pos, x, y, z, range.get())) {
                         targets.add(pos);
                     }
                 }
@@ -420,6 +424,14 @@ public final class BedBreaker extends AbstractModule {
             return bedPos;
         }
         return null;
+    }
+
+    private static BlockPos getBedHeadPosition(BlockPos pos, IBlockState state) {
+        return getBedHeadPosition(pos, state.getValue(BlockBed.PART), state.getValue(BlockBed.FACING));
+    }
+
+    static BlockPos getBedHeadPosition(BlockPos pos, BlockBed.EnumPartType part, EnumFacing facing) {
+        return part == BlockBed.EnumPartType.HEAD ? pos : pos.offset(facing);
     }
 
     /**
@@ -622,8 +634,18 @@ public final class BedBreaker extends AbstractModule {
     public void setWhiteListed(BlockPos pos) {
         if (pos == null) {
             bedWhitelist.clear();
-        } else if (!bedWhitelist.contains(pos)) {
-            bedWhitelist.add(pos);
+        } else {
+            BlockPos head = pos;
+            if (mc.world != null) {
+                final IBlockState state = mc.world.getBlockState(pos);
+
+                if (state.getBlock() instanceof BlockBed) {
+                    head = getBedHeadPosition(pos, state);
+                }
+            }
+            if (!bedWhitelist.contains(head)) {
+                bedWhitelist.add(head);
+            }
         }
     }
 
