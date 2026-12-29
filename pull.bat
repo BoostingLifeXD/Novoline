@@ -24,8 +24,8 @@ git remote get-url "%REMOTE%" >nul 2>nul
 if errorlevel 1 goto :missing_remote
 
 REM Uncommitted changes would block the merge: ask the user to commit or stash first.
-git status --porcelain > "%TEMP%\novoline_pull_status.txt" 2>nul
-for /f "usebackq delims=" %%L in ("%TEMP%\novoline_pull_status.txt") do goto :dirty_tree
+git status --porcelain > "%TEMP%\novoline_auth_server_pull_status.txt" 2>nul
+for /f "usebackq delims=" %%L in ("%TEMP%\novoline_auth_server_pull_status.txt") do goto :dirty_tree
 echo [INFO] working tree clean.
 
 echo [INFO] fetching %REMOTE% ...
@@ -71,7 +71,7 @@ exit /b 1
 
 :done
 echo.
-echo [DONE] synced with https://github.com/BoostingLifeXD/novoline
+echo [DONE] synced with https://github.com/BoostingLifeXD/Novoline-Auth-Server
 pause
 exit /b 0
 
