@@ -11,17 +11,36 @@ import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.ListProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.visual.Brightness;
+import com.google.common.collect.ImmutableMap;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.network.play.server.S1DPacketEntityEffect;
+import net.minecraft.potion.Potion;
 import org.checkerframework.checker.nullness.qual.NonNull;
+
+import java.util.Map;
 
 import static cc.novoline.gui.screen.setting.SettingType.SELECTBOX;
 import static cc.novoline.modules.EnumModuleType.MISC;
 
 public final class NoEffects extends AbstractModule {
 
+    private static final Map<Integer, String> EFFECT_NAMES = ImmutableMap.<Integer, String>builder()
+            .put(Potion.nightVision.getId(), "Night Vision")
+            .put(Potion.blindness.getId(), "Blindness")
+            .put(Potion.confusion.getId(), "Nausea")
+            .put(Potion.moveSlowdown.getId(), "Slowness")
+            .put(Potion.digSlowdown.getId(), "Mining Fatigue")
+            .put(Potion.harm.getId(), "Instant Damage")
+            .put(Potion.hunger.getId(), "Hunger")
+            .put(Potion.weakness.getId(), "Weakness")
+            .put(Potion.poison.getId(), "Poison")
+            .put(Potion.wither.getId(), "Wither")
+            .build();
+
     /* properties @off */
     @Property("effects")
-    private final ListProperty<String> effects = PropertyFactory.createList("Night Vision", "Blindness", "Nausea").acceptableValues("Night Vision", "Blindness", "Nausea");
+    private final ListProperty<String> effects = PropertyFactory.createList("Night Vision", "Blindness", "Nausea")
+            .acceptableValues(EFFECT_NAMES.values());
 
     /* constructors @on */
     public NoEffects(@NonNull ModuleManager moduleManager) {
@@ -29,38 +48,42 @@ public final class NoEffects extends AbstractModule {
         Manager.put(new Setting("NF_EFFECTS", "Effects", SELECTBOX, this, effects));
     }
 
-    @EventTarget
-    public void onPlayerUpdate(PlayerUpdateEvent event) {
-        if (effects.contains("Nausea") && mc.player.isPotionActive(9)) {
-            mc.player.removePotionEffectClient(9);
+    private boolean shouldSuppress(int effectId) {
+        String name = EFFECT_NAMES.get(effectId);
+        if (name == null || !effects.contains(name)) {
+            return false;
         }
 
-        //todo
-        if (!isEnabled(Brightness.class) || !getModule(Brightness.class).getMode().equals("Effect")) {
-            if (effects.contains("Night Vision") && mc.player.isPotionActive(16)) {
-                mc.player.removePotionEffectClient(16);
-            }
+        if (effectId == Potion.nightVision.getId() && moduleManager.isRegistered(Brightness.class)) {
+            Brightness brightness = getModule(Brightness.class);
+            return !brightness.isEnabled() || !brightness.getMode().equals("Effect");
         }
-
-        if (effects.contains("Blindness") && mc.player.isPotionActive(15)) {
-            mc.player.removePotionEffectClient(15);
-        }
+        return true;
     }
 
     /* events */
     @EventTarget
-    public void onPacket(PacketEvent event) {
-        if (event.getState().equals(PacketEvent.State.INCOMING)) {
-            if (event.getPacket() instanceof S1DPacketEntityEffect) {
-                S1DPacketEntityEffect packet = (S1DPacketEntityEffect) event.getPacket();
+    public void onPlayerUpdate(PlayerUpdateEvent event) {
+        EntityPlayerSP player = mc.player;
+        if (player == null) return;
 
-                if (effects.contains("Nausea") && packet.getEffect().getPotionID() == 9 ||
-                        effects.contains("Night Vision") && packet.getEffect().getPotionID() == 16 ||
-                        effects.contains("Blindness") && packet.getEffect().getPotionID() == 15) {
-                    packet.getEffect().setShowParticles(false);
-                    event.setCancelled(true);
-                }
+        for (int id : EFFECT_NAMES.keySet()) {
+            if (player.isPotionActive(id) && shouldSuppress(id)) {
+                player.removePotionEffectClient(id);
             }
+        }
+    }
+
+    @EventTarget
+    public void onPacket(PacketEvent event) {
+        if (event.getState() != PacketEvent.State.INCOMING || !(event.getPacket() instanceof S1DPacketEntityEffect)) {
+            return;
+        }
+
+        EntityPlayerSP player = mc.player;
+        S1DPacketEntityEffect packet = (S1DPacketEntityEffect) event.getPacket();
+        if (player != null && packet.getEntityId() == player.getEntityID() && shouldSuppress(packet.getEffectId())) {
+            event.setCancelled(true);
         }
     }
 }
