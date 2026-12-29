@@ -3,7 +3,6 @@ package cc.novoline.gui.screen.click;
 import cc.novoline.Novoline;
 import cc.novoline.gui.screen.setting.Manager;
 import cc.novoline.gui.screen.setting.Setting;
-import cc.novoline.gui.screen.setting.SettingType;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.visual.ClickGUI;
