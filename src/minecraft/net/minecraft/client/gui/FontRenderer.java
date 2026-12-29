@@ -1269,7 +1269,9 @@ public class FontRenderer implements IResourceManagerReloadListener {
 
         try {
             inputstream = this.getResourceInputStream(new ResourceLocation("font/glyph_sizes.bin"));
-            inputstream.read(this.glyphWidth);
+            // Pack streams can return short reads. Never keep widths from a previous pack.
+            int count = IOUtils.read(inputstream, this.glyphWidth);
+            Arrays.fill(this.glyphWidth, count, this.glyphWidth.length, (byte) 0);
         } catch (IOException ioexception) {
             throw new RuntimeException(ioexception);
         } finally {

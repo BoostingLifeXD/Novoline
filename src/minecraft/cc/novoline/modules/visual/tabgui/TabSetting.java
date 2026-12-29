@@ -11,8 +11,6 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import java.awt.*;
 import java.util.List;
 
-import static cc.novoline.utils.fonts.impl.Fonts.SFTHIN.SFTHIN_18.SFTHIN_18;
-
 public final class TabSetting {
 
     private final List<TabValue> values = new ObjectArrayList<>();
@@ -84,7 +82,7 @@ public final class TabSetting {
 
     public int getLongestS() {
         return Manager.getSettingsByMod(this.module.getMod()).stream()
-                .mapToInt(setting1 -> SFTHIN_18.stringWidth(setting1.getDisplayName()))
+                .mapToInt(setting1 -> Minecraft.getInstance().fontRendererCrack.getStringWidth(setting1.getDisplayName()))
                 .filter(setting1 -> setting1 >= 0).max().orElse(0);
     }
 

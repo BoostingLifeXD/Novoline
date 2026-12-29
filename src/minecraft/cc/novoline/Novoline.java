@@ -13,7 +13,9 @@ import cc.novoline.utils.tasks.TaskManager;
 import com.thealtening.api.response.Account;
 import com.thealtening.api.retriever.AsynchronousDataRetriever;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.util.Session;
 import ninja.leaping.configurate.objectmapping.ObjectMappingException;
 import org.apache.logging.log4j.LogManager;
@@ -47,7 +49,7 @@ public final class Novoline {
     // Keep managers behind getters because startup assigns them in stages.
     private final NovoCommandHandler novoCommandHandler;
     private final AsynchronousDataRetriever dataRetriever;
-    private final FontManager fontManager;
+    private final SimpleFontManager fontManager;
     private ModuleManager moduleManager;
     private TaskManager taskManager;
     private PlayerManager playerManager;
@@ -178,6 +180,12 @@ public final class Novoline {
 
     /* methods */
     public void onStart() {
+        // Both renderers reload in place. Keep the original for packs that supply crack.png.
+        FontRenderer crack = mc.fontRendererCrack;
+        ((IReloadableResourceManager) mc.getResourceManager()).registerReloadListener(resources -> {
+            fontManager.onResourceManagerReload(resources);
+            mc.fontRendererCrack = fontManager.useAsciiFont() ? mc.fontRendererObj : crack;
+        });
     }
 
     void onModulesRegistered() {

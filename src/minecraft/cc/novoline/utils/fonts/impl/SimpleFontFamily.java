@@ -10,18 +10,22 @@ import java.util.Objects;
  * @author Artyom Popov
  * @since July 04, 2020
  */
-final class SimpleFontFamily extends Int2ObjectAVLTreeMap<FontRenderer> implements FontFamily {
+final class SimpleFontFamily extends Int2ObjectAVLTreeMap<SimpleFontRenderer> implements FontFamily {
 
 	private final FontType fontType;
-	private final java.awt.Font awtFont;
+	private java.awt.Font awtFont;
+	private boolean bitmap;
 
-	private SimpleFontFamily(FontType fontType, java.awt.Font awtFont) {
+	SimpleFontFamily(FontType fontType, java.awt.Font awtFont, boolean bitmap) {
 		this.fontType = Objects.requireNonNull(fontType, "fontType");
 		this.awtFont = Objects.requireNonNull(awtFont, "awtFont");
+		this.bitmap = bitmap;
 	}
 
-	static FontFamily create(FontType fontType, java.awt.Font awtFont) {
-		return new SimpleFontFamily(fontType, awtFont);
+	synchronized void reload(java.awt.Font replacement, boolean bitmap) {
+		if (replacement != null) awtFont = replacement;
+		this.bitmap = bitmap;
+		for (SimpleFontRenderer renderer : values()) renderer.reload(replacement, bitmap);
 	}
 
 	@Override
@@ -30,9 +34,7 @@ final class SimpleFontFamily extends Int2ObjectAVLTreeMap<FontRenderer> implemen
 			throw new IllegalArgumentException("Font size must be positive: " + size);
 		}
 
-		return computeIfAbsent(size, ignored -> {
-			return SimpleFontRenderer.create(awtFont.deriveFont(java.awt.Font.PLAIN, size));
-		});
+		return computeIfAbsent(size, ignored -> new SimpleFontRenderer(awtFont.deriveFont(java.awt.Font.PLAIN, size), bitmap));
 	}
 
 	@Override

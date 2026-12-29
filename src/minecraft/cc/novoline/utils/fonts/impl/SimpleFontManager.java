@@ -1,6 +1,5 @@
 package cc.novoline.utils.fonts.impl;
 
-import cc.novoline.utils.SneakyThrowing;
 import cc.novoline.utils.fonts.api.FontFamily;
 import cc.novoline.utils.fonts.api.FontManager;
 import cc.novoline.utils.fonts.api.FontType;
@@ -9,11 +8,14 @@ import java.awt.FontFormatException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.client.resources.IResourcePack;
 import net.minecraft.util.ResourceLocation;
+import net.optifine.Config;
+import org.apache.logging.log4j.LogManager;
 
 /**
  * @author Artyom Popov
@@ -24,64 +26,87 @@ public final class SimpleFontManager implements FontManager {
 	//region instantiating
 	private SimpleFontManager() {}
 
-	public static FontManager create() {
+	public static SimpleFontManager create() {
 		return new SimpleFontManager();
 	}
 	//endregion
 
 	private static final String FONT_DIRECTORY = "novoline/fonts/";
-	private final FontRegistry fonts = new FontRegistry();
+	private final EnumMap<FontType, SimpleFontFamily> fonts = new EnumMap<>(FontType.class);
+	private final EnumSet<FontType> overrides = EnumSet.noneOf(FontType.class);
+	private IResourceManager resources;
+	private boolean useAsciiFont;
+	private boolean bitmapFont;
 
 	@Override
-	public FontFamily fontFamily(FontType fontType) {
-		return fonts.fontFamily(fontType);
+	public synchronized FontFamily fontFamily(FontType fontType) {
+		Objects.requireNonNull(fontType, "fontType");
+		if (resources == null) resources = Minecraft.getInstance().getResourceManager();
+		return fonts.computeIfAbsent(fontType, type -> {
+			Font font = readFont(type);
+			return new SimpleFontFamily(type, font, useBitmap(type));
+		});
 	}
 
-	private static final class FontRegistry extends EnumMap<FontType, FontFamily> {
+	public boolean useAsciiFont() {
+		return useAsciiFont;
+	}
 
-		private FontRegistry() { super(FontType.class); }
+	public void onResourceManagerReload(IResourceManager resources) {
+		reload(resources, Config.getResourcePacks(), Config.isCustomFonts());
+	}
 
-		private synchronized FontFamily fontFamily(FontType fontType) {
-			Objects.requireNonNull(fontType, "fontType");
-			return computeIfAbsent(fontType, ignored -> {
-				try {
-					return SimpleFontFamily.create(fontType, readFontFromResources(fontType));
-				} catch(IOException e) {
-					throw SneakyThrowing.sneakyThrow(e);
-				}
-			});
-		}
+	synchronized void reload(IResourceManager resources, IResourcePack[] packs, boolean hdFonts) {
+		this.resources = resources;
+		EnumSet<FontType> previous = overrides.clone();
+		overrides.clear();
+		boolean crackFont = false;
+		boolean asciiFont = false;
 
-		//region reading font
-		private static java.awt.Font readFontFromResources(FontType fontType) throws IOException {
-			IResourceManager resourceManager = Minecraft.getInstance().getResourceManager();
-			ResourceLocation location = new ResourceLocation(FONT_DIRECTORY + fontType.fileName());
-			IResource resource;
-
-			try {
-				resource = resourceManager.getResource(location);
-			} catch(IOException e) {
-				throw new IOException("Couldn't find resource: " + location, e);
-			}
-
-			try(InputStream resourceInputStream = resource.getInputStream()) {
-				return readFont(resourceInputStream);
+		for (IResourcePack pack : packs) {
+			crackFont |= hasBitmap(pack, "crack", hdFonts);
+			asciiFont |= hasBitmap(pack, "ascii", hdFonts)
+					|| pack.resourceExists(new ResourceLocation("font/glyph_sizes.bin"));
+			for (FontType type : FontType.values()) {
+				if (pack.resourceExists(new ResourceLocation(FONT_DIRECTORY + type.fileName()))) overrides.add(type);
 			}
 		}
+		useAsciiFont = asciiFont && !crackFont;
+		bitmapFont = asciiFont || crackFont;
 
-		private static java.awt.Font readFont(InputStream resource) {
-			Font font;
+		// Fonts.* holds static final references. Refresh the existing families and sizes.
+		fonts.forEach((type, family) -> {
+			Font replacement = previous.contains(type) || overrides.contains(type) ? readFont(type) : null;
+			family.reload(replacement, useBitmap(type));
+		});
+	}
 
-			try {
-				font = Font.createFont(Font.TRUETYPE_FONT, resource);
-			} catch(FontFormatException e) {
-				throw new RuntimeException("Resource does not contain the required font tables for the specified format", e);
-			} catch(IOException e) {
-				throw new RuntimeException("Couldn't completely read font resource", e);
+	private static boolean hasBitmap(IResourcePack pack, String name, boolean hdFonts) {
+		return pack.resourceExists(new ResourceLocation("textures/font/" + name + ".png"))
+				|| pack.resourceExists(new ResourceLocation("textures/font/" + name + ".properties"))
+				|| hdFonts && pack.resourceExists(new ResourceLocation("mcpatcher/font/" + name + ".png"));
+	}
+
+	private boolean useBitmap(FontType type) {
+		// A pack can replace individual text families. Icon glyphs need their own font.
+		return bitmapFont && !overrides.contains(type)
+				&& (type == FontType.SF || type == FontType.SFTHIN || type == FontType.SFBOLD);
+	}
+
+	private Font readFont(FontType type) {
+		ResourceLocation location = new ResourceLocation(FONT_DIRECTORY + type.fileName());
+		try (InputStream input = resources.getResource(location).getInputStream()) {
+			return Font.createFont(Font.TRUETYPE_FONT, input);
+		} catch (IOException | FontFormatException e) {
+			// An unreadable TrueType override must not mask a valid bitmap font.
+			overrides.remove(type);
+			LogManager.getLogger().warn("Cannot load " + location + ", using fallback font", e);
+			try (InputStream input = SimpleFontManager.class.getResourceAsStream("/assets/minecraft/" + location.getResourcePath())) {
+				if (input != null) return Font.createFont(Font.TRUETYPE_FONT, input);
+			} catch (IOException | FontFormatException fallback) {
+				e.addSuppressed(fallback);
 			}
-
-			return font;
+			throw new IllegalStateException("Cannot load bundled font " + location, e);
 		}
-		//endregion
 	}
 }

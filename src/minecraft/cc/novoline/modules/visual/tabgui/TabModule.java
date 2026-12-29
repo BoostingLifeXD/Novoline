@@ -12,8 +12,6 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import java.awt.*;
 import java.util.List;
 
-import static cc.novoline.utils.fonts.impl.Fonts.SFTHIN.SFTHIN_18.SFTHIN_18;
-
 public final class TabModule {
 
     /* fields */
@@ -82,9 +80,7 @@ public final class TabModule {
 
         for (AbstractModule module : this.type.getTabGUI().getNovoline().getModuleManager()
                 .getModuleListByCategory(this.type.getType())) {
-            if (SFTHIN_18.stringWidth(module.getName()) > longest) {
-                longest = SFTHIN_18.stringWidth(module.getName());
-            }
+            longest = Math.max(longest, Minecraft.getInstance().fontRendererCrack.getStringWidth(module.getName()));
         }
 
         return longest;
