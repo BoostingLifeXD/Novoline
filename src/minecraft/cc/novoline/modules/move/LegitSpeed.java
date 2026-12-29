@@ -11,7 +11,6 @@ import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
-import cc.novoline.modules.exploits.Damage;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.client.settings.KeyBinding;
 import org.lwjgl.input.Keyboard;
@@ -28,7 +27,7 @@ public final class LegitSpeed extends AbstractModule {
 
     @Override
     public void onEnable() {
-        checkModule(Flight.class, Damage.class);
+        checkModule(Flight.class);
         //novoline.getNotificationManager().pop("Enabled LegitSpeed.", NotificationType.SUCCESS);
     }
 

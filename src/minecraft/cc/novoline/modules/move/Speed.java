@@ -14,7 +14,6 @@ import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.FloatProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
-import cc.novoline.modules.exploits.Damage;
 import cc.novoline.utils.ServerUtils;
 import cc.novoline.utils.Servers;
 import cc.novoline.utils.notifications.NotificationType;
@@ -351,7 +350,7 @@ public final class Speed extends AbstractModule {
 
     @Override
     public void onEnable() {
-        checkModule(Flight.class, Damage.class);
+        checkModule(Flight.class);
         //novoline.getNotificationManager().pop("Enabled Speed.", NotificationType.SUCCESS);
         shouldBoost = false;
         expBoost = false;
