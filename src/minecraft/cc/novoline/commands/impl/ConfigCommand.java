@@ -22,7 +22,6 @@ import static cc.novoline.utils.messages.MessageFactory.text;
 import static cc.novoline.utils.messages.MessageFactory.usage;
 import static cc.novoline.utils.notifications.NotificationType.ERROR;
 import static cc.novoline.utils.notifications.NotificationType.SUCCESS;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static net.minecraft.util.EnumChatFormatting.*;
 
 

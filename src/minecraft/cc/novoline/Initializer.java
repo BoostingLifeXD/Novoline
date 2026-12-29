@@ -22,7 +22,6 @@ import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.ResourceIndex;
 import net.minecraft.init.Blocks;
 import net.optifine.RenderEnv;
-//import net.skidunion.irc.IRCClientBuilder;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
@@ -222,13 +221,6 @@ public class Initializer {
             Novoline.getInstance().altRepositoryGUI = new AltRepositoryGUI(Novoline.getInstance());
             Novoline.getInstance().modernGUI = new cc.novoline.gui.screen.click.ModernGUI(Novoline.getInstance());
 
-//            Novoline.getInstance().irc = new IRCClientBuilder(URI.create("ws://ws.novoline.wtf:2095"))
-//                    .setSecret("6zvaa5uqx8k4FMfT")
-//                    .setHashFunction(new NativeCachedHashFunction())
-//                    .setToken(AES.decrypt(System.getProperty("novo.delsyToken"), "WHTTB3KKadKgqFg5", "tJGZ2ZnM7bF6qDhs"))
-//                    .build();
-
-//            Novoline.getInstance().irc.getEventManager().register(SimpleEventListener.getInstance());
             ResourceIndex.wasInitialized = true;
             RenderEnv.wasInitialized = true;
             Blocks.fuckUp = 0x01c0c1;
