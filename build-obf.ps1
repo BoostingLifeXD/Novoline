@@ -1,4 +1,4 @@
-﻿# 带混淆的构建脚本：build.ps1 -> ProGuard -> Novoline-obf.jar
+# 带混淆的构建脚本：build.ps1 -> ProGuard -> Novoline-obf.jar
 #
 # 用法（在项目目录）:
 #   .\build-obf.ps1
@@ -43,7 +43,23 @@ if (Test-Path -LiteralPath $obfRoot) { Remove-Item -LiteralPath $obfRoot -Recurs
 $java = (Get-Command java -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (-not $java) { Fail "java not found in PATH" }
 
-& $java -Xmx2g -cp $proguardJar proguard.ProGuard "@$proguardCfg"
+# ProGuard needs the JDK runtime (rt.jar) on its library path for java.* superclasses;
+# without it preverification fails with "Can't find common super class".
+$javaHome = Split-Path -Parent (Split-Path -Parent $java)
+$rtJar = Join-Path $javaHome 'jre\lib\rt.jar'
+if (-not (Test-Path -LiteralPath $rtJar -PathType Leaf)) {
+    $rtJar = Join-Path $javaHome 'lib\rt.jar'
+}
+if (-not (Test-Path -LiteralPath $rtJar -PathType Leaf)) {
+    Fail "JDK rt.jar not found under: $javaHome (need a JDK 8 install)"
+}
+
+$effectiveCfg = Join-Path $repoRoot 'out\production\obfuscate-effective.pro'
+$cfgLines = @(Get-Content -LiteralPath $proguardCfg)
+$cfgLines = @("-libraryjars $rtJar") + $cfgLines
+[System.IO.File]::WriteAllLines($effectiveCfg, $cfgLines, [System.Text.UTF8Encoding]::new($false))
+
+& $java -Xmx2g -cp $proguardJar proguard.ProGuard "@$effectiveCfg"
 if ($LASTEXITCODE -ne 0) { Fail "ProGuard failed with exit code $LASTEXITCODE" }
 if (-not (Test-Path -LiteralPath $obfRoot -PathType Container)) { Fail "ProGuard output not found: $obfRoot" }
 

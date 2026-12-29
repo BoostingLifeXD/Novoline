@@ -72,9 +72,9 @@
 # Do not shrink / optimize. Shrinking can delete reflection-reachable code, and
 # optimizing a game client is risky.
 -dontshrink
-# Preverification trips on interface-implementing classes in the game code;
-# the stack maps are already valid Java 8 class attributes.
--dontpreverify
+# Preverification is ON: the JDK rt.jar is injected into -libraryjars at build time
+# (build-obf.ps1) so ProGuard can recompute the Java 8 stack maps.
+# Without it a plain 6.2.2 run throws 'Can't find common super class'.
 -dontoptimize
 
 -dontnote
@@ -164,3 +164,6 @@
 -keep class net.** { *; }
 -keep class ninja.** { *; }
 -keep class viaversion.** { *; }
+
+
+
