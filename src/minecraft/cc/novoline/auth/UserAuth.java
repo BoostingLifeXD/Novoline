@@ -7,6 +7,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 /**
  * User validation against the internal authentication server
@@ -28,8 +29,8 @@ public final class UserAuth {
 
     private static final int TIMEOUT_MS = 5000;
 
-    /** Role of the last successful login (Admin / Beta / Default / Youtube). */
-    private static volatile String lastRole = "Default";
+    /** Publish the verified username and role together, even across overlapping login attempts. */
+    private static volatile UserRoster.Entry lastVerified = new UserRoster.Entry(null, UserRole.DEFAULT);
 
     private UserAuth() {
         throw new UnsupportedOperationException();
@@ -72,7 +73,7 @@ public final class UserAuth {
                 final AuthResponses.VerifyResult result = AuthResponses.parseVerifyResponse(body);
 
                 if (result.ok) {
-                    lastRole = result.role;
+                    lastVerified = new UserRoster.Entry(username, result.role);
                     return true;
                 }
             }
@@ -89,7 +90,13 @@ public final class UserAuth {
 
     /** The role returned by the last successful {@link #verify(String, String)}. */
     public static String getLastRole() {
-        return lastRole;
+        return lastVerified.role;
+    }
+
+    static UserRoster.Entry getVerifiedUser(String username) {
+        final UserRoster.Entry verified = lastVerified;
+        return username != null && !username.trim().isEmpty() && username.equals(verified.username)
+                ? verified : null;
     }
 
     /**
@@ -97,12 +104,23 @@ public final class UserAuth {
      *
      * @return the roster, or {@code null} when the request failed.
      */
-    public static java.util.Map<String, UserRoster.Entry> fetchRoster() {
+    public static Map<String, UserRoster.Entry> fetchRoster() {
+        final String body = fetchRosterBody();
+        return body == null ? null : AuthResponses.parseRosterResponse(body);
+    }
+
+    /** Called on the IRC worker. A cached display role may be stale or defaulted. */
+    static Map<String, String> fetchIrcRoles() {
+        return AuthResponses.parseIrcRoles(fetchRosterBody());
+    }
+
+    private static String fetchRosterBody() {
         HttpURLConnection connection = null;
 
         try {
             connection = (HttpURLConnection) new URL(BASE_URL + ROSTER_PATH).openConnection();
             connection.setRequestMethod("GET");
+            connection.setUseCaches(false);
             connection.setConnectTimeout(TIMEOUT_MS);
             connection.setReadTimeout(TIMEOUT_MS);
             connection.setRequestProperty("User-Agent", "Novoline-Client");
@@ -112,9 +130,8 @@ public final class UserAuth {
                 return null;
             }
 
-            final String body = readBody(connection);
             // Body: {"users":[{"mc":"..","username":"..","role":"Admin"}, ...]}
-            return AuthResponses.parseRosterResponse(body);
+            return readBody(connection);
         } catch (Exception e) {
             return null;
         } finally {

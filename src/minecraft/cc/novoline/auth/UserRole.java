@@ -26,23 +26,35 @@ public final class UserRole {
         throw new UnsupportedOperationException();
     }
 
+    /** Unknown roles can use the default colour without granting Default's permissions. */
+    static String canonical(String role) {
+        switch (role == null ? "" : role.trim().toLowerCase(Locale.ROOT)) {
+            case "admin":
+                return ADMIN;
+            case "beta":
+                return BETA;
+            case "youtube":
+                return YOUTUBE;
+            case "default":
+                return DEFAULT;
+            default:
+                return null;
+        }
+    }
+
     /** @return the Minecraft colour code (e.g. {@code "§a"}) for {@code role}. */
     public static String colorCode(String role) {
-        if (role == null || role.trim().isEmpty()) {
-            return DEFAULT_COLOR;
+        final String group = canonical(role);
+        if (ADMIN.equals(group)) {
+            return "\u00A7c";
         }
-
-        switch (role.trim().toLowerCase(Locale.ROOT)) {
-            case "admin":
-                return "\u00A7c";
-            case "beta":
-                return "\u00A7b";
-            case "youtube":
-                return "\u00A7d";
-            case "default":
-            default:
-                return DEFAULT_COLOR;
+        if (BETA.equals(group)) {
+            return "\u00A7b";
         }
+        if (YOUTUBE.equals(group)) {
+            return "\u00A7d";
+        }
+        return DEFAULT_COLOR;
     }
 
     /** @return {@code username} wrapped in its group colour. */
