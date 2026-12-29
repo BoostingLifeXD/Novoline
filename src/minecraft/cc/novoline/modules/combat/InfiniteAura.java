@@ -1,5 +1,6 @@
 package cc.novoline.modules.combat;
 
+import cc.novoline.Novoline;
 import cc.novoline.events.EventManager;
 import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.*;
@@ -10,13 +11,13 @@ import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.PlayerManager;
+import cc.novoline.modules.combat.InfiniteAuraLogic.Path;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.*;
 import cc.novoline.modules.exploits.Blink;
 import cc.novoline.modules.exploits.Teleport;
 import cc.novoline.modules.move.Scaffold;
 import cc.novoline.modules.player.Freecam;
-import cc.novoline.utils.Timer;
 import cc.novoline.utils.*;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.entity.Entity;
@@ -27,15 +28,16 @@ import net.minecraft.entity.monster.EntitySlime;
 import net.minecraft.entity.passive.EntityAnimal;
 import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
-import net.minecraft.network.Packet;
-import net.minecraft.network.play.client.*;
+import net.minecraft.network.play.client.C02PacketUseEntity;
+import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.server.S45PacketTitle;
 import net.minecraft.util.*;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.*;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Toolkit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,18 +57,22 @@ public class InfiniteAura extends AbstractModule {
 
 
     /* fields */
-    private Entity target;
+    private volatile Entity target;
     private final List<Entity> targetList = new ArrayList<>();
-    private final Timer timerAttack = new Timer(), lossTimer = new Timer();
+    private final InfiniteAuraLogic.AttackTimer timerAttack = new InfiniteAuraLogic.AttackTimer();
+    private volatile long lastPacketNanos;
     private final Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
 
     /* properties @off */
     @Property("aps")
-    private final DoubleProperty aps = PropertyFactory.createDouble(5.0D).minimum(1.0D).maximum(18.0D);
+    private final DoubleProperty aps = PropertyFactory.createDouble(InfiniteAuraLogic.DEFAULT_APS)
+            .minimum(InfiniteAuraLogic.MIN_APS).maximum(InfiniteAuraLogic.MAX_APS);
     @Property("range")
-    private final DoubleProperty range = PropertyFactory.createDouble(3.5D).minimum(1.0D).maximum(50.0D);
+    private final DoubleProperty range = PropertyFactory.createDouble(InfiniteAuraLogic.DEFAULT_RANGE)
+            .minimum(1.0D).maximum(InfiniteAuraLogic.MAX_RANGE);
     @Property("wall-range")
-    private final DoubleProperty wallRange = PropertyFactory.createDouble(3.5D).minimum(1.0D).maximum(50.0D);
+    private final DoubleProperty wallRange = PropertyFactory.createDouble(InfiniteAuraLogic.DEFAULT_RANGE)
+            .minimum(1.0D).maximum(InfiniteAuraLogic.MAX_RANGE);
     @Property("targets")
     private final ListProperty<String> targets = PropertyFactory.createList("Players").acceptableValues("Players", "Animals", "Mobs", "Invisibles");
     @Property("filters")
@@ -83,186 +89,214 @@ public class InfiniteAura extends AbstractModule {
     private final IntProperty thy = PropertyFactory.createInt((int) screenSize.getHeight() / 4).minimum(1).maximum((int) screenSize.getHeight() / 2);
 
 
-    //methods
     @Override
     public void onDisable() {
-        target = null;
-        targetList.clear();
-        timerAttack.reset();
-        lossTimer.reset();
+        resetState();
     }
 
     @Override
     public void onEnable() {
-        target = null;
-        targetList.clear();
-        timerAttack.reset();
-        lossTimer.reset();
-    }
-
-    private boolean hasArmor(@NonNull EntityPlayer e) {
-        return e.inventory.armorInventory[0] != null || e.inventory.armorInventory[1] != null || e.inventory.armorInventory[2] != null || e.inventory.armorInventory[3] != null;
-    }
-
-    public boolean serverLag() {
-        return lagCheck.get() && lossTimer.getLastDelay() >= 100;
-    }
-
-    public boolean shouldAttack() {
-        return mc.player != null && mc.world != null && target instanceof EntityLivingBase
-                && mc.world.getLoadedEntityList().contains(target) && isValidEntity(target) && isInReach(target)
-                && !isEnabled(Scaffold.class);
-    }
-
-    public boolean shouldRotate() {
-        return mc.playerController != null && shouldAttack() && !serverLag() && !isEnabled(Scaffold.class) && !mc.playerController.isBreakingBlock();
-    }
-
-    private boolean isAutismShopKeeperCheck(Entity target) {
-        IChatComponent component = target.getDisplayName();
-        String formatted = component.getFormattedText();
-        if (formatted.length() < 2) {
-            return false;
-        }
-        boolean first = !formatted.substring(0, formatted.length() - 2).contains("\u00A7");
-        boolean second = formatted.substring(formatted.length() - 2).contains("\u00A7");
-        return ServerUtils.isHypixel() && ServerUtils.serverIs(Servers.BW) && first && second;
+        resetState();
     }
 
     @EventTarget
-    public void targetSwitching(MotionUpdateEvent e) {
-        if (e.getState() == MotionUpdateEvent.State.PRE) {
-            if (mc.player == null || mc.world == null) {
-                target = null;
-                targetList.clear();
-                return;
-            }
+    public void onLoadWorld(LoadWorldEvent event) {
+        resetState();
+    }
 
-            targetList.clear();
-            Entity closest = null;
-            Entity priority = null;
-            double closestDistance = Double.POSITIVE_INFINITY;
-            double priorityDistance = Double.POSITIVE_INFINITY;
-            for (Entity entity : mc.world.getLoadedEntityList()) {
-                if (!isValidEntity(entity)) continue;
-                double distance = mc.player.getDistanceToEntity(entity);
-                if (!isInReach(entity) || !canTeleport(entity)) continue;
-                targetList.add(entity);
-                if (distance < closestDistance) {
-                    closest = entity;
-                    closestDistance = distance;
-                }
-                if (distance <= range() && novoline.getPlayerManager()
-                        .hasType(entity.getName(), PlayerManager.EnumPlayerType.TARGET)
-                        && distance < priorityDistance) {
-                    priority = entity;
-                    priorityDistance = distance;
-                }
-            }
-
-            if (priority != null) {
-                target = priority;
-            } else if (target == null || !targetList.contains(target)) {
-                target = closest;
-            }
+    @EventTarget
+    public void onTick(TickUpdateEvent event) {
+        // A disconnect or riding stops walking updates altogether.
+        if (mc.world == null || mc.player == null || !mc.player.isEntityAlive() || mc.player.isRiding()) {
+            resetState();
         }
     }
 
+    private void resetState() {
+        target = null;
+        targetList.clear();
+        lastPacketNanos = System.nanoTime();
+        timerAttack.reset(lastPacketNanos);
+    }
 
-    private void attackEntity(Entity target) {
-        if (target == null || target != this.target || !shouldAttack() || !canTeleport(target)) return;
-        double delay = InfiniteAuraLogic.attackDelayMillis(aps.get());
-        if (timerAttack.delay(delay)) {
-            EventManager.call(new AttackEvent());
-            List<Packet> packets = teleport(target);
-            for (Packet packet : packets) sendPacketNoEvent(packet);
-            mc.player.swingItem();
-            sendPacket(new C02PacketUseEntity(target, C02PacketUseEntity.Action.ATTACK));
-            for (int i = packets.size() - 1; i >= 0; i--) sendPacketNoEvent(packets.get(i));
-            timerAttack.reset();
-        }
+    private boolean hasArmor(@NonNull EntityPlayer e) {
+        return e.inventory.armorInventory[0] != null || e.inventory.armorInventory[1] != null
+                || e.inventory.armorInventory[2] != null || e.inventory.armorInventory[3] != null;
+    }
+
+    public boolean serverLag() {
+        return lagCheck() && System.nanoTime() - lastPacketNanos >= 100_000_000L;
+    }
+
+    private boolean canAct() {
+        return isEnabled() && mc.player != null && mc.world != null && mc.playerController != null
+                && mc.player.connection != null && mc.player.isEntityAlive() && mc.player.onGround
+                && !mc.player.isSpectator() && !mc.player.isRiding() && !serverLag()
+                && !active(Scaffold.class) && !active(Blink.class)
+                && !active(Freecam.class) && !active(Teleport.class);
+    }
+
+    private boolean active(Class<? extends AbstractModule> type) {
+        return moduleManager.isRegistered(type) && isEnabled(type);
+    }
+
+    public boolean shouldAttack() {
+        Entity current = target;
+        return canAct() && current instanceof EntityLivingBase
+                && findPath(current, mc.player.getDistanceSqToEntity(current), range(), wallRange()) != null;
+    }
+
+    private boolean canRotate() {
+        return mc.objectMouseOver == null || !mc.playerController.isBreakingBlock();
+    }
+
+    public boolean shouldRotate() {
+        return shouldAttack() && canRotate();
+    }
+
+    private boolean isShopKeeper(Entity entity) {
+        if (!ServerUtils.isHypixel() || !ServerUtils.serverIs(Servers.BW)) return false;
+        String formatted = entity.getDisplayName().getFormattedText();
+        int firstCode = formatted.indexOf('\u00A7');
+        return formatted.length() >= 2 && firstCode >= formatted.length() - 2;
     }
 
     @EventTarget
     public void onMotions(MotionUpdateEvent event) {
-        if (event.getState() == MotionUpdateEvent.State.PRE) {
-            if (shouldAttack()) {
-                attackEntity(target);
-            }
+        if (!event.isPre()) return;
+
+        targetList.clear();
+        if (event.isCancelled() || !canAct()) {
+            target = null;
+            return;
         }
+
+        // Select before rotating or attacking. Separate listeners ran in method-name order.
+        double range = range(), wallRange = wallRange();
+        InfiniteAuraLogic.Selection<Entity> selection = new InfiniteAuraLogic.Selection<>(target, range);
+        Path path = null;
+        for (Entity entity : mc.world.getLoadedEntityList()) {
+            if (!(entity instanceof EntityLivingBase) || entity == mc.player) continue;
+            double distanceSq = mc.player.getDistanceSqToEntity(entity);
+            Path candidate = findPath(entity, distanceSq, range, wallRange);
+            if (candidate == null) continue;
+
+            targetList.add(entity);
+            selection.consider(entity, distanceSq, novoline.getPlayerManager()
+                    .hasType(entity.getName(), PlayerManager.EnumPlayerType.TARGET));
+            if (selection.best() == entity) path = candidate;
+        }
+
+        Entity selected = selection.best();
+        target = selected;
+        if (selected == null) return;
+
+        if (canRotate()) {
+            float[] rotations = RotationUtil.getAngles((EntityLivingBase) selected);
+            event.setYaw(rotations[0]);
+            event.setPitch(rotations[1]);
+        }
+        if (timerAttack.tryAttack(System.nanoTime(), aps.get())) {
+            attackEntity(selected, path);
+        }
+    }
+
+    private void attackEntity(Entity selected, Path path) {
+        EventManager.call(new AttackEvent());
+        if (target != selected || !canAct() || !selected.isEntityAlive()
+                || mc.world.getEntityByID(selected.getEntityID()) != selected) return;
+
+        int step = 0;
+        try {
+            while (step < path.steps) {
+                sendPosition(path, step + 1);
+                step++;
+            }
+            mc.player.swingItem();
+            sendPacket(new C02PacketUseEntity(selected, C02PacketUseEntity.Action.ATTACK));
+        } finally {
+            while (step > 0) sendPosition(path, --step);
+        }
+    }
+
+    private void sendPosition(Path path, int step) {
+        sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(path.x(step), path.y, path.z(step), true));
     }
 
     @EventTarget
     public void onSend(PacketEvent event) {
         if (event.getState() == PacketEvent.State.INCOMING) {
-            lossTimer.reset();
+            lastPacketNanos = System.nanoTime();
         }
     }
 
-
-    @EventTarget
-    public void Rotations(MotionUpdateEvent event) {
-        if (event.getState() == MotionUpdateEvent.State.PRE) {
-            if (shouldRotate()) {
-                float[] rotations = RotationUtil.getAngles((EntityLivingBase) target);
-
-                event.setYaw(rotations[0]);
-                event.setPitch(rotations[1]);
-            }
-        }
-    }
-
-
-    public boolean isValidEntity(@NonNull Entity target) {
-        if (target == null || mc.player == null) {
+    public boolean isValidEntity(Entity entity) {
+        if (!(entity instanceof EntityLivingBase) || entity == mc.player || mc.player == null
+                || !mc.player.isEntityAlive() || !entity.isEntityAlive()
+                || entity.isInvisible() && !targets.contains("Invisibles")
+                || novoline.getPlayerManager().hasType(entity.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
             return false;
         }
-        final boolean mobsTarget = targets.contains("Mobs"), animalsTarget = targets.contains("Animals"), //
-                playersTarget = targets.contains("Players"), invisibleTarget = targets.contains("Invisibles");
-
-        if (target.isEntityAlive() && mc.player.getHealth() > 0.0F && !novoline.getPlayerManager()
-                .hasType(target.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
-            if (target instanceof EntityMob || target instanceof EntitySlime || target instanceof EntityGolem) {
-                return mobsTarget && !(target.isInvisible() && !invisibleTarget);
-            }
-
-            if (target instanceof EntityAnimal || target instanceof EntityVillager) {
-                return animalsTarget && !(target.isInvisible() && !invisibleTarget);
-            }
-
-
-            if (target instanceof EntityPlayer) {
-                return playersTarget
-                        && target != mc.player
-                        && (!filters.contains("Armor")
-                        || hasArmor((EntityPlayer) target))
-                        && (!filters.contains("Teams")
-                        || !PlayerUtils
-                        .inTeam(mc.player, target))
-                        && !(target.isInvisible() && !invisibleTarget) &&
-                        !isAutismShopKeeperCheck(target)
-                        && (!filters.contains("Users"))
-                        && (getModule(Freecam.class) == null || target != getModule(Freecam.class).getFreecamEntity())
-                        && (getModule(Blink.class) == null || target != getModule(Blink.class).getBlinkEntity())
-                        && (getModule(Teleport.class) == null || target != getModule(Teleport.class).getTeleportEntity());
-            }
+        if (entity instanceof EntityMob || entity instanceof EntitySlime || entity instanceof EntityGolem) {
+            return targets.contains("Mobs");
         }
+        if (entity instanceof EntityAnimal || entity instanceof EntityVillager) {
+            return targets.contains("Animals");
+        }
+        if (!(entity instanceof EntityPlayer)) return false;
 
-        return false;
+        EntityPlayer player = (EntityPlayer) entity;
+        // Freecam, Blink and Teleport all spawn copies of the local profile.
+        return targets.contains("Players")
+                && !mc.player.getGameProfile().equals(player.getGameProfile()) && !player.isSpectator()
+                && (!filters.contains("Users") || Novoline.getUsernameForPlayer(player.getName()) == null)
+                && (!filters.contains("Armor") || hasArmor(player))
+                && (!filters.contains("Teams") || !PlayerUtils.inTeam(mc.player, player))
+                && !isShopKeeper(player);
     }
 
-    private boolean isInReach(Entity target) {
-        return InfiniteAuraLogic.isWithinRange(mc.player.getDistanceToEntity(target),
-                mc.player.canEntityBeSeen(target), range(), wallRange());
+    private Path findPath(Entity entity, double distanceSq, double range, double wallRange) {
+        double deltaY = entity.posY - mc.player.posY;
+        boolean visible = InfiniteAuraLogic.canReach(distanceSq, deltaY, true, range, wallRange);
+        boolean hidden = InfiniteAuraLogic.canReach(distanceSq, deltaY, false, range, wallRange);
+        if (!visible && !hidden) return null;
+        if (entity.worldObj != mc.world || mc.world.getEntityByID(entity.getEntityID()) != entity
+                || !isValidEntity(entity)) return null;
+        if (visible != hidden && mc.player.canEntityBeSeen(entity) != visible) return null;
+
+        Path path = new Path(mc.player.posX, mc.player.posY, mc.player.posZ, entity.posX, entity.posZ);
+        return canTeleport(path) ? path : null;
+    }
+
+    private boolean canTeleport(Path path) {
+        if (path.steps == 0) return true;
+        if (blocked(path, path.y + 0.01D) || blocked(path, path.y + mc.player.getEyeHeight())) return false;
+
+        // Check support once per column, including the actual final position.
+        BlockPos.MutableBlockPos below = new BlockPos.MutableBlockPos();
+        int y = MathHelper.floor_double(path.y - 1.0D);
+        for (int step = 1; step <= path.steps; step++) {
+            int x = MathHelper.floor_double(path.x(step)), z = MathHelper.floor_double(path.z(step));
+            if (step > 1 && below.getX() == x && below.getZ() == z) continue;
+            below.func_181079_c(x, y, z);
+            if (!mc.world.getBlockState(below).getBlock().isFullBlock()) return false;
+        }
+        return true;
+    }
+
+    private boolean blocked(Path path, double y) {
+        Vec3 start = getPositionForVector(path.x(0), y, path.z(0));
+        Vec3 end = getPositionForVector(path.x(path.steps), y, path.z(path.steps));
+        return mc.world.rayTraceBlocks(start, end) != null;
     }
 
     @EventTarget
     public void onAutoDisable(PacketEvent event) {
         if (event.getState().equals(PacketEvent.State.INCOMING)) {
-            if (ServerUtils.serverIs(Servers.DUELS) && event.getPacket() instanceof S45PacketTitle) {
+            if (event.getPacket() instanceof S45PacketTitle && ServerUtils.serverIs(Servers.DUELS)) {
                 final S45PacketTitle packet = (S45PacketTitle) event.getPacket();
 
-                if (packet.getType().equals(S45PacketTitle.Type.TITLE)) {
+                if (packet.getType() == S45PacketTitle.Type.TITLE && packet.getMessage() != null) {
                     final String text = packet.getMessage().getUnformattedText();
 
                     if (text.equals("VICTORY!")) {
@@ -272,9 +306,10 @@ public class InfiniteAura extends AbstractModule {
                         }
                     }
 
-                    if (text.equals("GAME OVER!") && target instanceof EntityLivingBase) {
+                    Entity opponent = target;
+                    if (text.equals("GAME OVER!") && opponent instanceof EntityLivingBase) {
                         novoline.getNotificationManager().pop("Check chat for stats", 1000, NotificationType.INFO);
-                        DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Opponent hp: " + EnumChatFormatting.GREEN + ((EntityLivingBase) target).getHealth());
+                        DebugUtil.log(true, "[" + EnumChatFormatting.RED + "Stats" + EnumChatFormatting.GRAY + "] " + EnumChatFormatting.RESET + "Opponent hp: " + EnumChatFormatting.GREEN + ((EntityLivingBase) opponent).getHealth());
                     }
                 }
             }
@@ -282,7 +317,6 @@ public class InfiniteAura extends AbstractModule {
     }
 
 
-    //region Lombok
     public Entity getTarget() {
         return target;
     }
@@ -304,12 +338,12 @@ public class InfiniteAura extends AbstractModule {
     }
 
     public double range() {
-        return range.get();
+        return InfiniteAuraLogic.configuredRange(range.get());
     }
 
 
     public double wallRange() {
-        return wallRange.get();
+        return InfiniteAuraLogic.configuredRange(wallRange.get());
     }
 
 
@@ -344,78 +378,4 @@ public class InfiniteAura extends AbstractModule {
     public Vec3 getPositionForVector(double x, double y, double z) {
         return new Vec3(x, y, z);
     }
-
-
-    private boolean canTeleport(Entity entity) {
-        if (entity == null || mc.player == null || mc.world == null || !mc.player.onGround) {
-            return false;
-        }
-        double maximumStepDistance = 0.1;
-        double x = entity.posX, z = entity.posZ;
-        float angleYaw = RotationUtil.getYawToPoint(x, z);
-        double distance = Math.abs(mc.player.getDistance(x, mc.player.posY, z)) - 1;
-
-        double height = mc.player.posY;
-
-
-        for (double step = maximumStepDistance; step < distance; step += maximumStepDistance) {
-
-            double xAxis = -Math.sin(Math.toRadians(angleYaw)) * step;
-            double zAxis = Math.cos(Math.toRadians(angleYaw)) * step;
-
-            { // Checking if inside a block
-                Vec3 position = getPositionForVector(mc.player.posX + xAxis, height + 0.01, mc.player.posZ + zAxis);
-                Vec3 startVec = RotationUtil.getVectorForRotation(0, angleYaw);
-                Vec3 endVec = position.addVector(startVec.xCoord * 0.1, startVec.yCoord * 0.1, startVec.zCoord * 0.1);
-                MovingObjectPosition blockAhead = mc.world.rayTraceBlocks(position, endVec,
-                        false,
-                        false,
-                        false);
-                if (blockAhead != null) {
-                    if (blockAhead.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
-                        return false;
-                    }
-                }
-            }
-
-            { // Checking if there's a block below
-                BlockPos pos = new BlockPos(mc.player.posX + xAxis, height - 1, mc.player.posZ + zAxis);
-                if(mc.world.getBlockState(pos).getBlock() == Blocks.air || !mc.world.getBlockState(pos).getBlock().isFullBlock()){
-                    return false;
-                }
-            }
-
-
-        }
-        return true;
-    }
-
-    private List<Packet> teleport(Entity entity) {
-        List<Packet> packets = new ArrayList<>();
-        double maximumStepDistance = 0.23061663902;
-        double x = entity.posX, z = entity.posZ;
-        float angleYaw = RotationUtil.getYawToPoint(x, z);
-        double distance = Math.abs(mc.player.getDistance(x, mc.player.posY, z)) - 1;
-
-        double height = mc.player.posY;
-
-        for (double step = maximumStepDistance; step < distance; step += maximumStepDistance) {
-
-            double xAxis = -Math.sin(Math.toRadians(angleYaw)) * step;
-            double zAxis = Math.cos(Math.toRadians(angleYaw)) * step;
-
-            packets.add(new C03PacketPlayer.C04PacketPlayerPosition(
-                    mc.player.posX + xAxis,
-                    height,
-                    mc.player.posZ + zAxis,
-                    true
-            ));
-        }
-
-        return packets;
-    }
-
-
-    //endregion
-
 }
