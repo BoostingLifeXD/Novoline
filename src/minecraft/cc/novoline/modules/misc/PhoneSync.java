@@ -293,10 +293,14 @@ public final class PhoneSync extends AbstractModule {
         return array;
     }
 
+    /** Radar视野半径（手机雷达边缘对应的世界距离，方块）。 */
+    private static final double RADAR_RANGE = 30.0;
+
     /** Nearby players relative to the local player (mirrors the Radar drawing). */
     private JsonObject buildRadar(Minecraft mc) {
         final JsonObject radar = new JsonObject();
         radar.addProperty("active", mc.player != null && mc.world != null);
+        radar.addProperty("range", RADAR_RANGE);
 
         final JsonArray players = new JsonArray();
         radar.add("players", players);
@@ -313,6 +317,11 @@ public final class PhoneSync extends AbstractModule {
                 continue;
             }
 
+            // Bots and NPCs are hidden from the radar.
+            if (isBotOrNpc(entity)) {
+                continue;
+            }
+
             final JsonObject object = new JsonObject();
             object.addProperty("name", entity.getName());
             object.addProperty("dx", entity.posX - mc.player.posX);
@@ -324,6 +333,18 @@ public final class PhoneSync extends AbstractModule {
 
         radar.addProperty("yaw", mc.player.rotationYaw);
         return radar;
+    }
+
+    /** Bot/NPC detection shared with the rest of the client. */
+    private boolean isBotOrNpc(Entity entity) {
+        // NPC: §8[NPC] nametag (same check as Notifier)
+        if (entity.getDisplayName() != null
+                && entity.getDisplayName().getFormattedText().contains("\u00A78[NPC]")) {
+            return true;
+        }
+
+        // Bots: generic anti-bot heuristic (UUID version 2, dead/missing name...)
+        return cc.novoline.modules.anticheat.AnticheatUtils.isInvalidTarget(entity);
     }
 
     private String playerColor(PlayerManager playerManager, Entity entity) {
