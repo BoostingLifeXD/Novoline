@@ -11,7 +11,6 @@ import cc.novoline.gui.screen.setting.Manager;
 import cc.novoline.gui.screen.setting.Setting;
 import cc.novoline.gui.screen.setting.SettingType;
 import cc.novoline.modules.AbstractModule;
-import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
@@ -22,6 +21,7 @@ import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
@@ -82,6 +82,7 @@ public final class FBFly extends AbstractModule {
 
     private static final double NEARBY_DISTANCE_SQ = 4 * 4;
     private EntityPlayerSP owner;
+    private WorldClient world;
     private int oldSlot = -1, chargeSlot = -1, enabledTicks, ticks, swapDelayTicks;
     private boolean slotSpoofed, thrown, explosion, velocity, launched, curveActive;
 
@@ -105,18 +106,15 @@ public final class FBFly extends AbstractModule {
     @Override
     public void onEnable() {
         owner = mc.player;
+        world = mc.world;
         if (!activePlayer() || !owner.onGround) {
             disable();
             return;
         }
-        if (stopMovement.get()) {
-            owner.motionX = 0;
-            owner.motionZ = 0;
-        }
     }
 
     private boolean activePlayer() {
-        return owner != null && owner == mc.player && mc.world != null && owner.inventory != null
+        return owner != null && owner == mc.player && world != null && world == mc.world && owner.inventory != null
                 && owner.connection != null && !owner.isDead;
     }
 
@@ -127,7 +125,7 @@ public final class FBFly extends AbstractModule {
         int previous = oldSlot;
         oldSlot = -1;
         if (slotSpoofed) {
-            if (owner.connection != null && mc.world != null) {
+            if (owner.connection != null && world != null && world == mc.world) {
                 sendPacketNoEvent(new C09PacketHeldItemChange(owner.inventory.currentItem));
             }
         } else if (owner.inventory.currentItem == chargeSlot) {
@@ -142,6 +140,7 @@ public final class FBFly extends AbstractModule {
             restoreSlot();
         } finally {
             owner = null;
+            world = null;
             oldSlot = chargeSlot = -1;
             enabledTicks = ticks = swapDelayTicks = 0;
             slotSpoofed = thrown = explosion = velocity = launched = curveActive = false;
@@ -212,7 +211,7 @@ public final class FBFly extends AbstractModule {
             disable();
             return;
         }
-        if (ticks <= 30 && allowStrafe.get()) {
+        if (launched && ticks <= 30 && allowStrafe.get()) {
             setSpeed(getSpeed());
         }
 
@@ -235,6 +234,10 @@ public final class FBFly extends AbstractModule {
                 if (isCharge(owner.inventory.getStackInSlot(i))) {
                     chargeSlot = i;
                     oldSlot = owner.inventory.currentItem;
+                    if (stopMovement.get()) {
+                        owner.motionX = 0;
+                        owner.motionZ = 0;
+                    }
                     slotSpoofed = spoofItem.get();
                     if (slotSpoofed) {
                         sendPacketNoEvent(new C09PacketHeldItemChange(i));
@@ -368,17 +371,11 @@ public final class FBFly extends AbstractModule {
     }
 
     private void setSpeed(double speed) {
-        final double forward = mc.player.movementInput().getMoveForward();
-        final double strafe = mc.player.movementInput().getMoveStrafe();
-
-        if (forward == 0 && strafe == 0) {
-            return;
+        if (owner.movementInput() != null && (owner.movementInput().getMoveForward() != 0
+                || owner.movementInput().getMoveStrafe() != 0)) {
+            // Use the client's yaw convention and normalize diagonal input.
+            owner.setMotionAlongMoveYaw(speed);
         }
-        final double rad = Math.toRadians(mc.player.rotationYaw);
-        final double mx = Math.cos(rad - Math.PI / 2);
-        final double mz = Math.sin(rad - Math.PI / 2);
-        mc.player.motionX = (forward * mx + strafe * mz) * speed;
-        mc.player.motionZ = (forward * mz - strafe * mx) * speed;
     }
 
     @EventTarget

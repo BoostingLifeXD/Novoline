@@ -8,15 +8,18 @@ import cc.novoline.modules.move.FBFly;
 import cc.novoline.modules.visual.ClickGUI;
 import cc.novoline.modules.visual.HUD;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S0EPacketSpawnObject;
+import net.minecraft.network.play.server.S12PacketEntityVelocity;
 import net.minecraft.network.play.server.S27PacketExplosion;
 import net.minecraft.network.play.server.S29PacketSoundEffect;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.BlockPos;
+import net.minecraft.util.MovementInput;
 
 import java.lang.reflect.Field;
 import java.util.Collections;
@@ -41,9 +44,11 @@ public final class FBFlyTest {
         setting(fly, "FBF_HIDE").setCheckBoxValue(true);
 
         inventory.mainInventory[3] = new ItemStack(Items.fire_charge, 0);
+        setting(fly, "FBF_STOP").setCheckBoxValue(true);
+        player.motionX = 0.25;
         fly.enable();
         fly.onMotion(pre);
-        check(!fly.isEnabled() && inventory.currentItem == 0, "no usable charge");
+        check(!fly.isEnabled() && inventory.currentItem == 0 && player.motionX == 0.25, "no usable charge");
         inventory.mainInventory[3] = new ItemStack(Items.fire_charge);
         fly.enable();
         fly.onMotion(pre);
@@ -77,8 +82,28 @@ public final class FBFlyTest {
         check(!cancelled(fly, sound), "unmuted");
         for (int i = 0; i < 6; i++) fly.onMotion(pre);
         check(connection.sends == 1 && inventory.currentItem == 6, "one use and delayed cleanup");
+        MovementInput input = new MovementInput();
+        input.setMoveForward(1);
+        input.setMoveStrafe(1);
+        player.setMovementInput(input);
+        player.moveForward = 1;
+        player.hurtTime = 1;
+        setting(fly, "FBF_STRAFE").setCheckBoxValue(true);
+        cancelled(fly, new S12PacketEntityVelocity(player.getEntityID(), 0, 1, 0));
+        fly.onMotion(pre);
+        fly.onMotion(pre);
+        check(player.motionX > 0 && player.motionZ > 0 && Math.abs(Math.hypot(player.motionX, player.motionZ) - 1.85) < 0.001,
+                "diagonal input preserves direction and magnitude");
         fly.disable();
 
+        setting(fly, "FBF_SPOOF").setCheckBoxValue(true);
+        fly.enable();
+        fly.onMotion(pre);
+        check(connection.sends == 2 && inventory.currentItem == 6, "temporary slot selection");
+        client.mc.world = allocate(WorldClient.class);
+        fly.onTick(new TickUpdateEvent());
+        check(!fly.isEnabled() && connection.sends == 2, "no stale slot restore in another world");
+        setting(fly, "FBF_SPOOF").setCheckBoxValue(false);
         fly.enable();
         fly.onMotion(pre);
         EntityPlayerSP replacement = client.mc.player = allocate(EntityPlayerSP.class);
