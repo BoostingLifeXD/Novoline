@@ -97,6 +97,14 @@ public final class HUD extends AbstractModule {
     private final IntProperty tly = PropertyFactory.createInt((int) screenSize.getHeight() / 4).minimum(1).maximum((int) screenSize.getHeight() / 2);
     @Property("notifications-sounds")
     private final BooleanProperty nSounds = PropertyFactory.booleanFalse();
+    @Property("tab-player-limit")
+    private final IntProperty tabPlayerLimit = createInt(80).minimum(5).maximum(120);
+    @Property("tab-rows")
+    private final IntProperty tabRows = createInt(20).minimum(5).maximum(40);
+    @Property("tab-transparent")
+    private final BooleanProperty tabTransparent = booleanFalse();
+    @Property("tab-numeric-ping")
+    private final BooleanProperty tabNumericPing = booleanFalse();
 
     /* constructors @on */
     public HUD(@NonNull ModuleManager moduleManager) {
@@ -112,6 +120,10 @@ public final class HUD extends AbstractModule {
         Manager.put(new Setting("SCOREBOARD_POS", "Scoreboard Height", SLIDER, this, scoreboard, 5, () -> hudElements.get().contains("Scoreboard")));
         Manager.put(new Setting("BACKGROUND_ALPHA", "Background Alpha", SLIDER, this, backgroundAlpha, 5, () -> hudElements.get().contains("ModuleList")));
         Manager.put(new Setting("NOTIFICATION-SOUNDS", "Notification sounds", CHECKBOX, this, nSounds));
+        Manager.put(new Setting("TAB_PLAYER_LIMIT", "Tab Player Limit", SLIDER, this, tabPlayerLimit, 5));
+        Manager.put(new Setting("TAB_ROWS", "Tab Rows per Column", SLIDER, this, tabRows, 1));
+        Manager.put(new Setting("TAB_TRANSPARENT", "Transparent Tab", CHECKBOX, this, tabTransparent));
+        Manager.put(new Setting("TAB_NUMERIC_PING", "Numeric Tab Ping", CHECKBOX, this, tabNumericPing));
     }
 
     @Override
@@ -929,6 +941,22 @@ public final class HUD extends AbstractModule {
 
     public IntProperty getScoreboard() {
         return scoreboard;
+    }
+
+    public int getTabPlayerLimit() {
+        return tabPlayerLimit.get();
+    }
+
+    public int getTabRows() {
+        return tabRows.get();
+    }
+
+    public boolean isTabTransparent() {
+        return tabTransparent.get();
+    }
+
+    public boolean isTabNumericPing() {
+        return tabNumericPing.get();
     }
 
     public ListProperty<String> getHudElements() {
