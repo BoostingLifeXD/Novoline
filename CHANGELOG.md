@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-30
+
+- 注册 StaffAnalyzer、AutoJump 和本地创造模式 HClip。新增 Sprint 的 Basic 模式、Speed / Flight / Step 的 Motion 模式和 WaterWalk 的 Solid、Bounce、Dolphin 模式，保留旧配置的默认行为。
+- AutoBlock 保留手动用物品操作，LongJump 和 FBFly 在切换玩家时清理各自状态。修复 FBFly 方向和速度，重做 Scaffold 方块指示器。
+- 增加玩家列表布局和延迟显示选项，修复 IPv6 地址解析、声音资源加载与登录失败信息。改善 SNBT 的读写、缩进和错误定位。
+- 增加 `test.ps1`，让 Java 测试在独立进程中运行。混淆构建使用当前仓库的依赖和相对路径，完整打包只编译一次。
+
 ## 2026-12-29
 
 ### 修复
