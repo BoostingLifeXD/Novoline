@@ -168,8 +168,10 @@ public class Initializer {
                 register("disabler", Disabler::new);
                 register("game-speed", GameSpeed::new);
                 register("legit-speed",LegitSpeed::new);
+                register("staff-analyzer", StaffAnalyzer::new);
 
                 if (isDev) {
+                    register("auto-jump", AutoJump::new);
                     register("debug", Debug::new);
                     register("lagback-detector", LagbackDetector::new);
                     register("infinite-aura",InfiniteAura::new);
