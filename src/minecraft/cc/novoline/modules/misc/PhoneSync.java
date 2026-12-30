@@ -1,0 +1,376 @@
+package cc.novoline.modules.misc;
+
+import cc.novoline.Novoline;
+import cc.novoline.events.EventTarget;
+import cc.novoline.events.events.PlayerUpdateEvent;
+import cc.novoline.gui.screen.setting.Manager;
+import cc.novoline.gui.screen.setting.Setting;
+import cc.novoline.gui.screen.setting.SettingType;
+import cc.novoline.modules.AbstractModule;
+import cc.novoline.modules.EnumModuleType;
+import cc.novoline.modules.ModuleManager;
+import cc.novoline.modules.PlayerManager;
+import cc.novoline.modules.configurations.annotation.Property;
+import cc.novoline.modules.configurations.property.object.BooleanProperty;
+import cc.novoline.modules.configurations.property.object.PropertyFactory;
+import cc.novoline.utils.notifications.Notification;
+import cc.novoline.utils.notifications.NotificationManager;
+import cc.novoline.utils.notifications.NotificationType;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
+import org.checkerframework.checker.nullness.qual.NonNull;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Mirrors the client's Radar, notification feed and the PotionHUD / UserInfo /
+ * ArmorHUD elements to an Android app over a local ADB-forwarded HTTP channel.
+ *
+ * <p>Phone app listens on 127.0.0.1:18877 (inside the phone); we run
+ * {@code adb forward tcp:18877 tcp:18877} so that address reaches it from the PC.
+ * While the phone confirms it is receiving data, the client hides those elements
+ * locally so they only appear on the phone.</p>
+ */
+public final class PhoneSync extends AbstractModule {
+
+    /** Port the phone app listens on, forwarded by adb. */
+    public static final int PORT = 18877;
+
+    /** Where the client thinks adb is; falls back to PATH lookup. */
+    private static final String DEFAULT_ADB = "adb";
+
+    @Property("enabled")
+    private final BooleanProperty enabled = PropertyFactory.booleanTrue();
+
+    private final List<String> unknownAdb = new CopyOnWriteArrayList<>();
+
+    private volatile boolean forwarded;
+    private volatile boolean phoneActive;
+    private volatile long lastPushAt;
+    private long lastConnectAttemptAt;
+    private boolean portTried;
+
+    public PhoneSync(@NonNull ModuleManager moduleManager) {
+        super(moduleManager, "PhoneSync", "Phone Sync", EnumModuleType.MISC,
+                "Mirror Radar, notifications and HUD elements to the phone app");
+        Manager.put(new Setting("PS_ENABLED", "Enabled", SettingType.CHECKBOX, this, enabled));
+    }
+
+    /** @return whether the phone app confirmed it is showing the mirrored data. */
+    public static boolean isPhoneActive() {
+        final Novoline novoline = Novoline.getInstance();
+
+        if (novoline == null) {
+            return false;
+        }
+
+        final ModuleManager modules = novoline.getModuleManager();
+
+        if (modules == null) {
+            return false;
+        }
+
+        final PhoneSync sync = modules.getModule(PhoneSync.class);
+        return sync != null && sync.isEnabled() && sync.phoneActive;
+    }
+
+    @Override
+    public void onEnable() {
+        forwarded = false;
+        phoneActive = false;
+        lastConnectAttemptAt = 0L;
+        startAdbForward();
+    }
+
+    @Override
+    public void onDisable() {
+        phoneActive = false;
+        forwarded = false;
+        sendHide(false);
+    }
+
+    /** Runs {@code adb forward tcp:18877 tcp:18877} once, off the main thread. */
+    private void startAdbForward() {
+        final Thread thread = new Thread(() -> {
+            try {
+                final Process process = new ProcessBuilder(DEFAULT_ADB, "forward",
+                        "tcp:" + PORT, "tcp:" + PORT).redirectErrorStream(true).start();
+
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while (reader.readLine() != null) {
+                        // drain output so the process can exit
+                    }
+                }
+
+                forwarded = process.waitFor() == 0;
+
+                if (!forwarded) {
+                    unknownAdb.add("adb forward failed");
+                }
+            } catch (Exception e) {
+                unknownAdb.add("adb unavailable: " + e.getMessage());
+            }
+        }, "novoline-phone-adb");
+
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    @EventTarget
+    public void onUpdate(PlayerUpdateEvent event) {
+        if (!enabled.get()) {
+            return;
+        }
+
+        final long now = System.currentTimeMillis();
+
+        // push at most ~10 times a second
+        if (now - lastPushAt < 100L) {
+            return;
+        }
+
+        lastPushAt = now;
+
+        if (!forwarded && now - lastConnectAttemptAt > 5000L) {
+            lastConnectAttemptAt = now;
+            startAdbForward();
+        }
+
+        // Snapshot and HTTP must not run on the game thread.
+        if (pushInFlight) {
+            return;
+        }
+
+        pushInFlight = true;
+
+        // Take the snapshot on the game thread (it reads world/player state), then
+        // do the HTTP call on a worker thread so the game never blocks on it.
+        final String json = buildPayload();
+
+        final Thread thread = new Thread(() -> {
+            try {
+                // A successful POST means the phone app is up and showing the data;
+                // the app starts rendering as soon as it receives /sync.
+                phoneActive = post(json);
+            } finally {
+                pushInFlight = false;
+            }
+        }, "novoline-phone-push");
+
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** True while a snapshot is being taken/pushed (main thread reads this to skip). */
+    private volatile boolean pushInFlight;
+
+    /** Tells the phone whether it should show (or stop showing) the HUD data. */
+    private void sendHide(boolean hide) {
+        final Thread thread = new Thread(() -> post("{\"hide\":" + hide + "}"), "novoline-phone-hide");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Builds the JSON snapshot of everything we mirror. */
+    private String buildPayload() {
+        final Minecraft mc = Minecraft.getInstance();
+        final JsonObject root = new JsonObject();
+        root.addProperty("ts", System.currentTimeMillis());
+
+        final JsonObject hud = new JsonObject();
+        hud.addProperty("userinfo", buildUserInfo());
+        hud.add("armor", buildArmor(mc));
+        hud.add("potions", buildPotions(mc));
+        root.add("hud", hud);
+
+        root.add("notifications", buildNotifications());
+        root.add("radar", buildRadar(mc));
+
+        return root.toString();
+    }
+
+    private String buildUserInfo() {
+        final Novoline novoline = Novoline.getInstance();
+        return "Build - " + novoline.getVersion() + " | UID - " + Novoline.UserID;
+    }
+
+    /** Armor slots and durability (mirrors ArmorHUD). */
+    private JsonArray buildArmor(Minecraft mc) {
+        final JsonArray array = new JsonArray();
+
+        if (mc.player == null) {
+            return array;
+        }
+
+        for (int slot = 3; slot >= 0; --slot) {
+            final ItemStack armor = mc.player.inventory.armorInventory[slot];
+
+            if (armor == null) {
+                continue;
+            }
+
+            array.add(armorJson(armor, slot));
+        }
+
+        if (mc.player.getCurrentEquippedItem() != null) {
+            array.add(armorJson(mc.player.getCurrentEquippedItem(), 4));
+        }
+
+        return array;
+    }
+
+    private JsonObject armorJson(ItemStack stack, int slot) {
+        final JsonObject object = new JsonObject();
+        object.addProperty("slot", slot);
+        object.addProperty("name", stack.getDisplayName());
+        object.addProperty("damage", stack.getMaxDamage() - stack.getItemDamage());
+        object.addProperty("maxDamage", stack.getMaxDamage());
+        object.addProperty("stackSize", stack.stackSize);
+        return object;
+    }
+
+    /** Potion effects with amplifier and remaining duration (mirrors PotionHUD). */
+    private JsonArray buildPotions(Minecraft mc) {
+        final JsonArray array = new JsonArray();
+
+        if (mc.player == null) {
+            return array;
+        }
+
+        for (PotionEffect effect : mc.player.getActivePotionEffects()) {
+            final int id = effect.getPotionID();
+
+            if (id < 0 || id >= Potion.potionTypes.length || Potion.potionTypes[id] == null) {
+                continue;
+            }
+
+            final Potion potion = Potion.potionTypes[id];
+            final JsonObject object = new JsonObject();
+            object.addProperty("name", potion.getName());
+            object.addProperty("level", effect.getAmplifier() + 1);
+            object.addProperty("duration", effect.getDuration());
+            array.add(object);
+        }
+
+        return array;
+    }
+
+    /** Current notifications (title, text, type, delay). */
+    private JsonArray buildNotifications() {
+        final JsonArray array = new JsonArray();
+        final Novoline novoline = Novoline.getInstance();
+        final NotificationManager manager = novoline.getNotificationManager();
+
+        if (manager == null) {
+            return array;
+        }
+
+        for (Notification notification : manager.getNotifications()) {
+            final JsonObject object = new JsonObject();
+            object.addProperty("title", notification.getCallReason());
+            object.addProperty("message", notification.getMessage());
+            object.addProperty("type", notification.getType() == null ? NotificationType.INFO.name()
+                    : notification.getType().name());
+            object.addProperty("delay", notification.getDelay());
+            array.add(object);
+        }
+
+        return array;
+    }
+
+    /** Nearby players relative to the local player (mirrors the Radar drawing). */
+    private JsonObject buildRadar(Minecraft mc) {
+        final JsonObject radar = new JsonObject();
+        radar.addProperty("active", mc.player != null && mc.world != null);
+
+        final JsonArray players = new JsonArray();
+        radar.add("players", players);
+
+        if (mc.player == null || mc.world == null) {
+            return radar;
+        }
+
+        final Novoline novoline = Novoline.getInstance();
+        final PlayerManager playerManager = novoline.getPlayerManager();
+
+        for (Entity entity : mc.world.getLoadedEntityList()) {
+            if (entity == mc.player || !(entity instanceof EntityPlayer) || entity.isInvisible()) {
+                continue;
+            }
+
+            final JsonObject object = new JsonObject();
+            object.addProperty("name", entity.getName());
+            object.addProperty("dx", entity.posX - mc.player.posX);
+            object.addProperty("dy", entity.posY - mc.player.posY);
+            object.addProperty("dz", entity.posZ - mc.player.posZ);
+            object.addProperty("color", playerColor(playerManager, entity));
+            players.add(object);
+        }
+
+        radar.addProperty("yaw", mc.player.rotationYaw);
+        return radar;
+    }
+
+    private String playerColor(PlayerManager playerManager, Entity entity) {
+        if (playerManager == null) {
+            return "other";
+        }
+
+        if (playerManager.hasType(entity.getName(), PlayerManager.EnumPlayerType.TARGET)) {
+            return "target";
+        }
+
+        if (playerManager.hasType(entity.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
+            return "friend";
+        }
+
+        if (cc.novoline.utils.PlayerUtils.inTeam(entity, Minecraft.getInstance().player)) {
+            return "team";
+        }
+
+        return "other";
+    }
+
+    /** POSTs JSON to the phone; returns whether the phone accepted it. */
+    private boolean post(String json) {
+        HttpURLConnection connection = null;
+
+        try {
+            connection = (HttpURLConnection) new URL("http://127.0.0.1:" + PORT + "/sync").openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(800);
+            connection.setReadTimeout(800);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("User-Agent", "Novoline-PhoneSync");
+
+            try (OutputStream out = connection.getOutputStream()) {
+                out.write(json.getBytes(StandardCharsets.UTF_8));
+            }
+
+            final int code = connection.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+}

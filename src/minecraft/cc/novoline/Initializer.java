@@ -144,6 +144,7 @@ public class Initializer {
                 register("hit_box", HitBox::new);
                 register("chat_filter", ChatFilter::new);
                 register("irc_chat", IrcChat::new);
+                register("phone_sync", PhoneSync::new);
                 register("waypoints", Waypoints::new);
                 register("streamer", Streamer::new);
                 register("antiobbytrap", AntiObbyTrap::new);

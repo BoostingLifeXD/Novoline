@@ -203,11 +203,14 @@ public final class HUD extends AbstractModule {
             if (!isExhibition() && hudElements.contains("Information")) drawTime(infoX);
         }
 
-        if (hudElements.contains("ArmorHUD")) drawArmorHUD(event);
-        if (hudElements.contains("PotionHUD")) drawPotionHUD(event);
+        // When the phone app is mirroring these three elements, don't draw them locally.
+        final boolean phoneActive = cc.novoline.modules.misc.PhoneSync.isPhoneActive();
+
+        if (hudElements.contains("ArmorHUD") && !phoneActive) drawArmorHUD(event);
+        if (hudElements.contains("PotionHUD") && !phoneActive) drawPotionHUD(event);
 
 
-        if (hudElements.contains("UserInfo")) drawUserInfo(event);
+        if (hudElements.contains("UserInfo") && !phoneActive) drawUserInfo(event);
         if (hudElements.contains("Coords")) drawCoordinates(event);
         if (hudElements.contains("Speed")) drawSpeed(event);
 

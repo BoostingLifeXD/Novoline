@@ -28,6 +28,10 @@ public final class NotificationRenderer {
         manager.update();
         if (manager.getNotifications().isEmpty()) return;
 
+        // The phone app is mirroring the notifications: keep updating (so the
+        // data can be pushed) but don't draw them locally.
+        if (cc.novoline.modules.misc.PhoneSync.isPhoneActive()) return;
+
         // Restore cached states through GlStateManager so its cache stays in sync with OpenGL.
         int texture = GlStateManager.getBoundTexture();
         boolean textured = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
