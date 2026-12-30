@@ -172,6 +172,7 @@ public class Initializer {
 
                 if (isDev) {
                     register("auto-jump", AutoJump::new);
+                    register("h-clip", HClip::new);
                     register("fb_fly", FBFly::new);
                     register("debug", Debug::new);
                     register("lagback-detector", LagbackDetector::new);

@@ -18,14 +18,15 @@ public class FastSneak extends AbstractModule {
 
     @EventTarget
     public void onPre(MotionUpdateEvent event) {
-        if (mc.player == null || event.getState() == null
+        if (mc.player == null || mc.player.connection == null || mc.world == null || event.getState() == null
                 || (event.getState() != MotionUpdateEvent.State.PRE
                 && event.getState() != MotionUpdateEvent.State.POST)) {
             return;
         }
 
         if (event.getState() == MotionUpdateEvent.State.PRE) {
-            if (!stoppedSneaking && mc.player.movementInput().sneak() && mc.player.isMoving()) {
+            if (!stoppedSneaking && !event.isCancelled() && !isEnabled(Scaffold.class)
+                    && mc.player.movementInput() != null && mc.player.movementInput().sneak() && mc.player.isMoving()) {
                 sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.STOP_SNEAKING));
                 stoppedSneaking = true;
             }
@@ -37,7 +38,7 @@ public class FastSneak extends AbstractModule {
 
     @Override
     public void onDisable() {
-        if (stoppedSneaking && mc.player != null) {
+        if (stoppedSneaking && mc.player != null && mc.player.connection != null && mc.world != null) {
             sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.START_SNEAKING));
         }
         stoppedSneaking = false;

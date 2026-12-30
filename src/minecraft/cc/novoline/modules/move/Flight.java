@@ -44,7 +44,14 @@ public class Flight extends AbstractModule {
     private List<Packet> listPosition = new CopyOnWriteArrayList();
     private List<Packet> listPing = new CopyOnWriteArrayList();
     @Property("Fly-mode")
-    private final StringProperty fly_mode = PropertyFactory.createString("Karhu").acceptableValues("Karhu", "Vanilla", "Damage");
+    private final StringProperty fly_mode = PropertyFactory.createString("Karhu").acceptableValues("Karhu", "Vanilla", "Damage", "Motion");
+    @Property("motion-speed")
+    private final DoubleProperty motionSpeed = PropertyFactory.createDouble(1.0).minimum(0.25).maximum(5.0);
+    @Property("toggle-jump")
+    private final BooleanProperty toggleJump = PropertyFactory.booleanFalse();
+    @Property("glide")
+    private final BooleanProperty glide = PropertyFactory.booleanFalse();
+    private int takeoffTicks;
 
     @Property("dmg-mode")
     private final StringProperty dmg_mode = PropertyFactory.createString("Normal").acceptableValues("Fast", "Normal");
@@ -69,6 +76,12 @@ public class Flight extends AbstractModule {
         super(novoline, EnumModuleType.MOVEMENT, "Flight", "Flight");
         //   Manager.put(new Setting("FLY_DMG_MODE", "Damage", SettingType.COMBOBOX, this, dmg_mode));
         Manager.put(new Setting("Fly_Mode","Mode",SettingType.COMBOBOX,this,fly_mode));
+        Manager.put(new Setting("FLY_MOTION_SPEED", "Motion Speed", SettingType.SLIDER, this, motionSpeed, 0.25,
+                () -> fly_mode.get().equals("Motion")));
+        Manager.put(new Setting("FLY_TOGGLE_JUMP", "Toggle Jump", SettingType.CHECKBOX, this, toggleJump,
+                () -> fly_mode.get().equals("Motion")));
+        Manager.put(new Setting("FLY_GLIDE", "Glide", SettingType.CHECKBOX, this, glide,
+                () -> fly_mode.get().equals("Motion")));
         Manager.put(new Setting("FLY_SPEED", "Speed", SettingType.SLIDER, this, speed, 0.1,()->fly_mode.get().equals("Vanilla")));
         Manager.put(new Setting("FLY_VB", "Viewbobbing", SettingType.SLIDER, this, view_bobbing, 5.0F));
         Manager.put(new Setting("FLY_PEARL", "Pearl boost", SettingType.CHECKBOX, this, pearl,()->fly_mode.get().equals("Vanilla")));
@@ -81,6 +94,8 @@ public class Flight extends AbstractModule {
 
     @Override
     public void onDisable() {
+        takeoffTicks = 0;
+        if (mc.player == null || mc.world == null || fly_mode.get().equals("Motion")) return;
 
         getModule(Disabler.class).getTimer().reset();
 
@@ -109,8 +124,16 @@ public class Flight extends AbstractModule {
 
     @Override
     public void onEnable() {
+        if (mc.player == null || mc.world == null) {
+            disable();
+            return;
+        }
         checkModule(Speed.class, Scaffold.class);
         setSuffix(fly_mode.get());
+        if (fly_mode.get().equals("Motion") && toggleJump.get() && mc.player.onGround) {
+            mc.player.motionY = 0.42F;
+            takeoffTicks = 4;
+        }
         //novoline.getNotificationManager().pop("Enabled Flight.", NotificationType.SUCCESS);
         if (fly_mode.get().equals("Vanilla")) {
             if (mc.player.onGround && pearl.get() && pearlSlot() != -1) {
@@ -195,7 +218,18 @@ public class Flight extends AbstractModule {
 
     @EventTarget
     public void onPre(MotionUpdateEvent event) {
-        if (fly_mode.get().equals("Vanilla")) {
+        if (mc.player == null || mc.world == null || event.isCancelled()) return;
+        if (fly_mode.get().equals("Motion")) {
+            if (!event.isPre() || mc.player.movementInput() == null) return;
+            if (mc.player.movementInput().jump()) {
+                mc.player.motionY = 0.42F;
+            } else if (mc.player.movementInput().sneak()) {
+                mc.player.motionY = -0.42F;
+            } else if (takeoffTicks == 0) {
+                mc.player.motionY = glide.get() ? -0.024 : 0;
+            }
+            if (takeoffTicks > 0) takeoffTicks--;
+        } else if (fly_mode.get().equals("Vanilla")) {
             if (event.getState() == MotionUpdateEvent.State.PRE) {
                 mc.player.cameraYaw = view_bobbing.get() / 1000.0F;
 
@@ -276,7 +310,9 @@ public class Flight extends AbstractModule {
 
     @EventTarget
     public void onMove(MoveEvent event) {
-        if (fly_mode.get().equals("Vanilla")) {
+        if (fly_mode.get().equals("Motion")) {
+            event.setMoveSpeed(motionSpeed.get());
+        } else if (fly_mode.get().equals("Vanilla")) {
             event.setMoveSpeed(wait ? 0 : speed.get());
         } else if (fly_mode.get().equals("Damage")) {
             if (!ncpDamaged) {
