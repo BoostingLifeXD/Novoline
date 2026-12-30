@@ -16,7 +16,6 @@ import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.utils.ServerUtils;
 import cc.novoline.utils.Servers;
-import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.network.play.server.S27PacketExplosion;
