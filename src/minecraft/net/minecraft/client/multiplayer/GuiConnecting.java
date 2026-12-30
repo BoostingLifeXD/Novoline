@@ -1,6 +1,7 @@
 package net.minecraft.client.multiplayer;
 
 import cc.novoline.utils.ServerUtils;
+import com.google.common.net.InetAddresses;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiDisconnected;
@@ -35,7 +36,6 @@ public class GuiConnecting extends GuiScreen {
     private static final HashMap<String, Integer> HYPIXEL_IP_RANGES = new HashMap<>();
 
     static {
-        // TODO: Поддержка IPv6
         HYPIXEL_IP_RANGES.put("209.222.114.0", 23);
         HYPIXEL_IP_RANGES.put("173.245.48.0", 20);
         HYPIXEL_IP_RANGES.put("103.21.244.0", 22);
@@ -72,39 +72,22 @@ public class GuiConnecting extends GuiScreen {
         connect(hostName, port);
     }
 
-    /**
-     * Checks if the given IP is within a subnet
-     *
-     * @param ip     IP address
-     * @param net    Subnet range
-     * @param prefix Subnet prefix
-     */
-    private boolean isIpInSubnet(final String ip, final String net, final int prefix) {
-        try {
-            byte[] ipBin = InetAddress.getByName(ip).getAddress();
-            byte[] netBin = InetAddress.getByName(net).getAddress();
-
-            if (ipBin.length != netBin.length) {
-                return false;
-            }
-
-            int p = prefix;
-            int i = 0;
-
-            while (p >= 8) {
-                if (ipBin[i] != netBin[i]) {
-                    return false;
-                }
-
-                ++i;
-                p -= 8;
-            }
-
-            int m = 65280 >> p & 255;
-            return (ipBin[i] & m) == (netBin[i] & m);
-        } catch (final Throwable t) {
+    /** Compare address bytes without another DNS lookup. Supports both address families. */
+    static boolean isIpInSubnet(InetAddress address, InetAddress network, int prefix) {
+        byte[] ip = address.getAddress();
+        byte[] net = network.getAddress();
+        if (ip.length != net.length || prefix < 0 || prefix > ip.length * 8) {
             return false;
         }
+        int bytes = prefix / 8;
+        for (int i = 0; i < bytes; i++) {
+            if (ip[i] != net[i]) {
+                return false;
+            }
+        }
+        int bits = prefix % 8;
+        int mask = 0xff << (8 - bits);
+        return bits == 0 || (ip[bytes] & mask) == (net[bytes] & mask);
     }
 
     public void connect(final String ip, final int port) {
@@ -130,7 +113,7 @@ public class GuiConnecting extends GuiScreen {
                             String subnet = entry.getKey();
                             int prefix = entry.getValue();
 
-                            if (isIpInSubnet(ip, subnet, prefix)) {
+                            if (isIpInSubnet(address, InetAddresses.forString(subnet), prefix)) {
                                 inHypixelSubnet = true;
                                 break;
                             }
@@ -170,7 +153,7 @@ public class GuiConnecting extends GuiScreen {
 
                     if (address != null) {
                         final String s1 = address.toString() + ":" + port;
-                        s = s.replaceAll(s1, "");
+                        s = s.replace(s1, "");
                     }
 
                     mc.displayGuiScreen(

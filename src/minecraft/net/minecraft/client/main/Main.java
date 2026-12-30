@@ -35,8 +35,6 @@ public class Main {
     }
 
     public static void main(String[] p_main_0_) {
-        System.setProperty("java.net.preferIPv4Stack", "true");
-
         OptionParser optionParser = new OptionParser();
         optionParser.allowsUnrecognizedOptions();
         optionParser.accepts("demo");

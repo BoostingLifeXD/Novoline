@@ -230,7 +230,6 @@ public class Initializer {
             ResourceIndex.wasInitialized = true;
             RenderEnv.wasInitialized = true;
             Blocks.fuckUp = 0x01c0c1;
-            System.setProperty("java.net.preferIPv4Stack", "true");
 
         } catch (Throwable t) {
             t.printStackTrace();

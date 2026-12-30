@@ -16,7 +16,7 @@ public class ServerAddress {
     }
 
     public String getIP() {
-        return IDN.toASCII(this.ipAddress);
+        return ipAddress.indexOf(':') >= 0 ? ipAddress : IDN.toASCII(ipAddress);
     }
 
     public int getPort() {
@@ -27,7 +27,8 @@ public class ServerAddress {
         if (p_78860_0_ == null) {
             return null;
         } else {
-            String[] astring = p_78860_0_.split(":");
+            // Preserve trailing empty parts in unbracketed IPv6 literals such as 2001:db8::.
+            String[] astring = p_78860_0_.split(":", -1);
 
             if (p_78860_0_.startsWith("[")) {
                 int i = p_78860_0_.indexOf("]");
@@ -52,7 +53,7 @@ public class ServerAddress {
             String s2 = astring[0];
             int j = astring.length > 1 ? parseIntWithDefault(astring[1], 25565) : 25565;
 
-            if (j == 25565) {
+            if (j == 25565 && s2.indexOf(':') < 0) {
                 String[] astring1 = getServerAddress(s2);
                 s2 = astring1[0];
                 j = parseIntWithDefault(astring1[1], 25565);
