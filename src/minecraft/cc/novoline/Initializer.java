@@ -172,6 +172,7 @@ public class Initializer {
 
                 if (isDev) {
                     register("auto-jump", AutoJump::new);
+                    register("fb_fly", FBFly::new);
                     register("debug", Debug::new);
                     register("lagback-detector", LagbackDetector::new);
                     register("infinite-aura",InfiniteAura::new);
@@ -179,7 +180,6 @@ public class Initializer {
 
                 if (isShit) {
                     register("scaffold_old", ScaffoldOld::new);
-                    register("fb_fly", FBFly::new);
                 }
 
                 Novoline.getInstance().onModulesRegistered();
