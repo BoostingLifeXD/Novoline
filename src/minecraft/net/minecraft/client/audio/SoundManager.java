@@ -311,13 +311,17 @@ public class SoundManager {
                         if (f2 == 0.0F) {
                             LOGGER.debug(LOG_MARKER, "Skipped playing sound {}, volume was zero.", resourcelocation);
                         } else {
+                            URL url = getURLForSoundResource(resourcelocation);
+                            if (url == null) {
+                                return;
+                            }
                             boolean flag = sound.canRepeat() && sound.getRepeatDelay() == 0;
                             String s = MathHelper.getRandomUuid(ThreadLocalRandom.current()).toString();
 
                             if (soundpoolentry.isStreamingSound()) {
-                                this.sndSystem.newStreamingSource(false, s, getURLForSoundResource(resourcelocation), resourcelocation.toString(), flag, sound.getXPosF(), sound.getYPosF(), sound.getZPosF(), sound.getAttenuationType().getTypeInt(), f1);
+                                this.sndSystem.newStreamingSource(false, s, url, resourcelocation.toString(), flag, sound.getXPosF(), sound.getYPosF(), sound.getZPosF(), sound.getAttenuationType().getTypeInt(), f1);
                             } else {
-                                this.sndSystem.newSource(false, s, getURLForSoundResource(resourcelocation), resourcelocation.toString(), flag, sound.getXPosF(), sound.getYPosF(), sound.getZPosF(), sound.getAttenuationType().getTypeInt(), f1);
+                                this.sndSystem.newSource(false, s, url, resourcelocation.toString(), flag, sound.getXPosF(), sound.getYPosF(), sound.getZPosF(), sound.getAttenuationType().getTypeInt(), f1);
                             }
 
                             LOGGER.debug(LOG_MARKER, "Playing sound {} for event {} as channel {}", soundpoolentry.getSoundPoolEntryLocation(), accessorComposite.getSoundEventLocation(), s);
@@ -383,7 +387,7 @@ public class SoundManager {
         this.delayedSounds.put(sound, this.playTime + delay);
     }
 
-    private static URL getURLForSoundResource(final ResourceLocation p_148612_0_) {
+    static URL getURLForSoundResource(final ResourceLocation p_148612_0_) {
         String s = String.format("%s:%s:%s", "mcsounddomain", p_148612_0_.getResourceDomain(), p_148612_0_.getResourcePath());
         URLStreamHandler urlstreamhandler = new URLStreamHandler() {
 
@@ -402,8 +406,9 @@ public class SoundManager {
 
         try {
             return new URL(null, s, urlstreamhandler);
-        } catch (MalformedURLException var4) {
-            throw new Error("TODO: Sanely handle url exception! :D");
+        } catch (MalformedURLException e) {
+            LOGGER.warn(LOG_MARKER, "Skipping invalid sound resource " + p_148612_0_, e);
+            return null;
         }
     }
 
