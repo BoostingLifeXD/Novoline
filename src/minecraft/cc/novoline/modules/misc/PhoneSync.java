@@ -68,6 +68,14 @@ public final class PhoneSync extends AbstractModule {
     private long lastConnectAttemptAt;
     private boolean portTried;
 
+    /** Wall-clock time of the last successful POST. */
+    private volatile long lastOkAt;
+    /** Consecutive failed POSTs; the phone is considered gone after a few. */
+    private volatile int consecutiveFailures;
+
+    /** How many consecutive failures before we consider the phone disconnected. */
+    private static final int FAILURE_TOLERANCE = 3;
+
     public PhoneSync(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "PhoneSync", "Phone Sync", EnumModuleType.MISC,
                 "Mirror Radar, notifications and HUD elements to the phone app");
@@ -170,9 +178,19 @@ public final class PhoneSync extends AbstractModule {
 
         final Thread thread = new Thread(() -> {
             try {
-                // A successful POST means the phone app is up and showing the data;
-                // the app starts rendering as soon as it receives /sync.
-                phoneActive = post(json);
+                final boolean ok = post(json);
+
+                if (ok) {
+                    lastOkAt = System.currentTimeMillis();
+                    consecutiveFailures = 0;
+                    phoneActive = true;
+                } else {
+                    // A single timeout (phone hiccup, adb forward jitter) must not flip
+                    // the HUD back on: only mark the phone gone after a few failures.
+                    if (++consecutiveFailures >= FAILURE_TOLERANCE) {
+                        phoneActive = false;
+                    }
+                }
             } finally {
                 pushInFlight = false;
             }
