@@ -45,7 +45,7 @@ import java.io.Writer;
  */
 /* package */ final class TagStringWriter implements AutoCloseable {
     private final Appendable out;
-    private final String indent = "  "; // TODO: pretty-printing
+    private final boolean pretty;
     private int level;
     /**
      * Whether a {@link Tokens#VALUE_SEPARATOR} needs to be printed before the beginning of the next object.
@@ -53,7 +53,12 @@ import java.io.Writer;
     private boolean needsSeparator;
 
     public TagStringWriter(Appendable out) {
+        this(out, false);
+    }
+
+    TagStringWriter(Appendable out, boolean pretty) {
         this.out = out;
+        this.pretty = pretty;
     }
 
     // NBT-specific
@@ -103,6 +108,7 @@ import java.io.Writer;
         beginList();
         for (Tag el : tag) {
             printAndResetSeparator();
+            indent();
             writeTag(el);
         }
         endList();
@@ -155,16 +161,19 @@ import java.io.Writer;
     }
 
     public TagStringWriter endCompound() throws IOException {
-        out.append(Tokens.COMPOUND_END);
         this.level--;
+        if (needsSeparator) indent();
+        out.append(Tokens.COMPOUND_END);
         this.needsSeparator = true;
         return this;
     }
 
     public TagStringWriter key(String key) throws IOException {
         printAndResetSeparator();
+        indent();
         writeMaybeQuoted(key, false);
-        out.append(Tokens.COMPOUND_KEY_TERMINATOR); // TODO: spacing/pretty-printing
+        out.append(Tokens.COMPOUND_KEY_TERMINATOR);
+        if (pretty) out.append(' ');
         return this;
     }
 
@@ -189,8 +198,9 @@ import java.io.Writer;
     }
 
     public TagStringWriter endList() throws IOException {
-        out.append(Tokens.ARRAY_END);
         this.level--;
+        if (needsSeparator) indent();
+        out.append(Tokens.ARRAY_END);
         this.needsSeparator = true;
         return this;
     }
@@ -203,7 +213,17 @@ import java.io.Writer;
     }
 
     private TagStringWriter endArray() throws IOException {
-        return endList();
+        // Typed arrays stay on a single line.
+        this.level--;
+        out.append(Tokens.ARRAY_END);
+        this.needsSeparator = true;
+        return this;
+    }
+
+    private void indent() throws IOException {
+        if (!pretty) return;
+        out.append('\n');
+        for (int i = 0; i < level; i++) out.append("  ");
     }
 
     private void writeMaybeQuoted(String content, boolean requireQuotes) throws IOException {
@@ -215,10 +235,10 @@ import java.io.Writer;
                 }
             }
         }
-        if (requireQuotes) { // TODO: single quotes
-            out.append(Tokens.DOUBLE_QUOTE);
-            out.append(escape(content, Tokens.DOUBLE_QUOTE));
-            out.append(Tokens.DOUBLE_QUOTE);
+        if (requireQuotes || content.isEmpty()) {
+            char quote = pretty && content.indexOf(Tokens.DOUBLE_QUOTE) >= 0
+                    && content.indexOf(Tokens.SINGLE_QUOTE) < 0 ? Tokens.SINGLE_QUOTE : Tokens.DOUBLE_QUOTE;
+            out.append(quote).append(escape(content, quote)).append(quote);
         } else {
             out.append(content);
         }

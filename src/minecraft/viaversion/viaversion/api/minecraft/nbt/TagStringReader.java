@@ -37,10 +37,10 @@ import com.github.steveice10.opennbt.tag.builtin.ShortTag;
 import com.github.steveice10.opennbt.tag.builtin.StringTag;
 import com.github.steveice10.opennbt.tag.builtin.Tag;
 
+import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 
 /**
  * See https://github.com/KyoriPowered/adventure.
@@ -65,7 +65,7 @@ import java.util.stream.IntStream;
     public CompoundTag compound() throws StringTagParseException {
         this.buffer.expect(Tokens.COMPOUND_BEGIN);
         final CompoundTag compoundTag = new CompoundTag("");
-        if (this.buffer.peek() == Tokens.COMPOUND_END) {
+        if (this.buffer.skipWhitespace().peek() == Tokens.COMPOUND_END) {
             this.buffer.take();
             return compoundTag;
         }
@@ -93,10 +93,10 @@ import java.util.stream.IntStream;
 
     public ListTag list() throws StringTagParseException {
         final ListTag listTag = new ListTag("");
-        this.buffer.expect(Tokens.ARRAY_BEGIN);
+        this.buffer.expect(Tokens.ARRAY_BEGIN).skipWhitespace();
         final boolean prefixedIndex = this.buffer.peek() == '0' && this.buffer.peek(1) == ':';
         while (this.buffer.hasMore()) {
-            if (this.buffer.peek() == Tokens.ARRAY_END) {
+            if (this.buffer.skipWhitespace().peek() == Tokens.ARRAY_END) {
                 this.buffer.advance();
                 return listTag;
             }
@@ -106,7 +106,10 @@ import java.util.stream.IntStream;
             }
 
             final Tag next = this.tag();
-            // TODO: validate type
+            if (listTag.getElementType() != null && listTag.getElementType() != next.getClass()) {
+                throw this.buffer.makeError("Expected " + listTag.getElementType().getSimpleName()
+                        + " in list, got " + next.getClass().getSimpleName());
+            }
             listTag.add(next);
             if (this.separatorOrCompleteWith(Tokens.ARRAY_END)) {
                 return listTag;
@@ -137,27 +140,31 @@ import java.util.stream.IntStream;
     }
 
     private byte[] byteArray() throws StringTagParseException {
-        final List<Byte> bytes = new ArrayList<>();
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        if (emptyArray()) return new byte[0];
         while (this.buffer.hasMore()) {
             final CharSequence value = this.buffer.skipWhitespace().takeUntil(Tokens.TYPE_BYTE);
             try {
-                bytes.add(Byte.valueOf(value.toString()));
+                bytes.write(Byte.parseByte(value.toString()));
             } catch (final NumberFormatException ex) {
                 throw this.buffer.makeError("All elements of a byte array must be bytes!");
             }
 
             if (this.separatorOrCompleteWith(Tokens.ARRAY_END)) {
-                final byte[] result = new byte[bytes.size()];
-                for (int i = 0; i < bytes.size(); ++i) { // todo yikes, let's do less boxing
-                    result[i] = bytes.get(i);
-                }
-                return result;
+                return bytes.toByteArray();
             }
         }
         throw this.buffer.makeError("Reached end of document without array close");
     }
 
+    private boolean emptyArray() {
+        if (this.buffer.skipWhitespace().peek() != Tokens.ARRAY_END) return false;
+        this.buffer.advance();
+        return true;
+    }
+
     private int[] intArray() throws StringTagParseException {
+        if (emptyArray()) return new int[0];
         final IntStream.Builder builder = IntStream.builder();
         while (this.buffer.hasMore()) {
             final Tag value = this.tag();
@@ -173,21 +180,18 @@ import java.util.stream.IntStream;
     }
 
     private long[] longArray() throws StringTagParseException {
-        final List<Long> longs = new ArrayList<>();
+        if (emptyArray()) return new long[0];
+        final LongStream.Builder longs = LongStream.builder();
         while (this.buffer.hasMore()) {
             final CharSequence value = this.buffer.skipWhitespace().takeUntil(Tokens.TYPE_LONG);
             try {
-                longs.add(Long.valueOf(value.toString()));
+                longs.add(Long.parseLong(value.toString()));
             } catch (final NumberFormatException ex) {
                 throw this.buffer.makeError("All elements of a long array must be longs!");
             }
 
             if (this.separatorOrCompleteWith(Tokens.ARRAY_END)) {
-                final long[] result = new long[longs.size()];
-                for (int i = 0; i < longs.size(); ++i) { // todo yikes
-                    result[i] = longs.get(i);
-                }
-                return result;
+                return longs.build().toArray();
             }
         }
         throw this.buffer.makeError("Reached end of document without array close");
@@ -196,19 +200,19 @@ import java.util.stream.IntStream;
     public String key() throws StringTagParseException {
         this.buffer.skipWhitespace();
         final char starChar = this.buffer.peek();
-        try {
-            if (starChar == Tokens.SINGLE_QUOTE || starChar == Tokens.DOUBLE_QUOTE) {
-                return unescape(this.buffer.takeUntil(this.buffer.take()).toString());
-            }
-
+        final String key;
+        if (starChar == Tokens.SINGLE_QUOTE || starChar == Tokens.DOUBLE_QUOTE) {
+            key = unescape(this.buffer.takeUntil(this.buffer.take()).toString());
+        } else {
             final StringBuilder builder = new StringBuilder();
-            while (this.buffer.peek() != ':') { // DO NOT CHECK FOR CHARACTER VALIDITY; LEGACY NBT ALLOWS ANY CHARACTER, EVEN WHEN UNQUOTED
+            // Legacy NBT accepts arbitrary characters in unquoted keys.
+            while (this.buffer.hasMore() && this.buffer.peek() != Tokens.COMPOUND_KEY_TERMINATOR) {
                 builder.append(this.buffer.take());
             }
-            return builder.toString();
-        } finally {
-            this.buffer.expect(Tokens.COMPOUND_KEY_TERMINATOR);
+            key = builder.toString();
         }
+        this.buffer.expect(Tokens.COMPOUND_KEY_TERMINATOR);
+        return key;
     }
 
     public Tag tag() throws StringTagParseException {
@@ -217,7 +221,8 @@ import java.util.stream.IntStream;
             case Tokens.COMPOUND_BEGIN:
                 return this.compound();
             case Tokens.ARRAY_BEGIN:
-                if (this.buffer.peek(2) == ';') { // we know we're an array tag
+                if (this.buffer.peek(2) == Tokens.ARRAY_SIGNATURE_SEPARATOR
+                        && this.buffer.peek(1) != Tokens.SINGLE_QUOTE && this.buffer.peek(1) != Tokens.DOUBLE_QUOTE) {
                     return this.array(this.buffer.peek(1));
                 } else {
                     return this.list();
@@ -239,7 +244,7 @@ import java.util.stream.IntStream;
      *
      * @return a parsed tag
      */
-    private Tag scalar() {
+    private Tag scalar() throws StringTagParseException {
         final StringBuilder builder = new StringBuilder();
         boolean possiblyNumeric = true;
         while (this.buffer.hasMore()) {
@@ -285,6 +290,7 @@ import java.util.stream.IntStream;
             }
         }
         // if we run out of content without an explicit value separator, then we're either an integer or string tag -- all others have a character at the end
+        if (builder.length() == 0) throw this.buffer.makeError("Expected a value");
         final String built = builder.toString();
         if (possiblyNumeric) {
             try {
