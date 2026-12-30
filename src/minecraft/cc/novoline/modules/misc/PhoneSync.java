@@ -9,7 +9,6 @@ import cc.novoline.gui.screen.setting.SettingType;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
-import cc.novoline.modules.PlayerManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.IntProperty;
@@ -330,9 +329,6 @@ public final class PhoneSync extends AbstractModule {
             return radar;
         }
 
-        final Novoline novoline = Novoline.getInstance();
-        final PlayerManager playerManager = novoline.getPlayerManager();
-
         for (Entity entity : mc.world.getLoadedEntityList()) {
             if (entity == mc.player || !(entity instanceof EntityPlayer) || entity.isInvisible()) {
                 continue;
@@ -348,7 +344,7 @@ public final class PhoneSync extends AbstractModule {
             object.addProperty("dx", entity.posX - mc.player.posX);
             object.addProperty("dy", entity.posY - mc.player.posY);
             object.addProperty("dz", entity.posZ - mc.player.posZ);
-            object.addProperty("color", playerColor(playerManager, entity));
+            object.addProperty("color", tabColor(mc, entity));
             players.add(object);
         }
 
@@ -368,25 +364,60 @@ public final class PhoneSync extends AbstractModule {
         return cc.novoline.modules.anticheat.AnticheatUtils.isInvalidTarget(entity);
     }
 
-    private String playerColor(PlayerManager playerManager, Entity entity) {
-        if (playerManager == null) {
-            return "other";
+    /**
+     * Dot colour taken from the player tab list: the first colour code of the
+     * name that the tab shows (team colour / server prefix), as "#RRGGBB".
+     */
+    private String tabColor(Minecraft mc, Entity entity) {
+        try {
+            if (mc.getNetHandler() != null && mc.ingameGUI != null) {
+                final net.minecraft.client.network.NetworkPlayerInfo info =
+                        mc.getNetHandler().getPlayerInfo(entity.getName());
+
+                if (info != null) {
+                    final String displayName = mc.ingameGUI.getTabList().getPlayerDisplayName(info);
+                    final String hex = colorCodeToHex(displayName);
+
+                    if (hex != null) {
+                        return hex;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // fall through to the white default
         }
 
-        if (playerManager.hasType(entity.getName(), PlayerManager.EnumPlayerType.TARGET)) {
-            return "target";
-        }
-
-        if (playerManager.hasType(entity.getName(), PlayerManager.EnumPlayerType.FRIEND)) {
-            return "friend";
-        }
-
-        if (cc.novoline.utils.PlayerUtils.inTeam(entity, Minecraft.getInstance().player)) {
-            return "team";
-        }
-
-        return "other";
+        return "#FFFFFF";
     }
+
+    /** Finds the first § colour code in {@code text} and maps it to "#RRGGBB". */
+    private static String colorCodeToHex(String text) {
+        if (text == null) {
+            return null;
+        }
+
+        for (int i = 0; i + 1 < text.length(); i++) {
+            if (text.charAt(i) != '\u00A7') {
+                continue;
+            }
+
+            final int index = "0123456789abcdef".indexOf(Character.toLowerCase(text.charAt(i + 1)));
+
+            if (index >= 0) {
+                return String.format("#%06X", CHAT_COLORS[index]);
+            }
+        }
+
+        return null;
+    }
+
+    /** The 16 Minecraft chat colour codes as 0xRRGGBB. */
+    private static final int[] CHAT_COLORS = {
+            0x000000, 0x0000AA, 0x00AA00, 0x00AAAA,
+            0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA,
+            0x555555, 0x5555FF, 0x55FF55, 0x55FFFF,
+            0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF
+    };
 
     /** POSTs JSON to the phone; returns whether the phone accepted it. */
     private boolean post(String json) {
