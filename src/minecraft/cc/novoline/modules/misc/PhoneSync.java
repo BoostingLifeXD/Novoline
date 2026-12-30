@@ -33,6 +33,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -51,6 +52,9 @@ public final class PhoneSync extends AbstractModule {
 
     /** Where the client thinks adb is; falls back to PATH lookup. */
     private static final String DEFAULT_ADB = "adb";
+
+    /** HarmonyOS device connector; used instead of adb for HarmonyOS phones. */
+    private static final String DEFAULT_HDC = "hdc";
 
     @Property("enabled")
     private final BooleanProperty enabled = PropertyFactory.booleanTrue();
@@ -115,33 +119,152 @@ public final class PhoneSync extends AbstractModule {
         sendHide(false);
     }
 
-    /** Runs {@code adb forward tcp:18877 tcp:18877} once, off the main thread. */
+    /**
+     * Runs the port forward the phone needs:
+     * <ul>
+     *   <li>HarmonyOS: {@code hdc fport tcp:18877 tcp:18877}</li>
+     *   <li>Android: {@code adb forward tcp:18877 tcp:18877}</li>
+     * </ul>
+     * Tries hdc first, then adb.
+     */
     private void startAdbForward() {
         final Thread thread = new Thread(() -> {
-            try {
-                final Process process = new ProcessBuilder(DEFAULT_ADB, "forward",
-                        "tcp:" + PORT, "tcp:" + PORT).redirectErrorStream(true).start();
+            forwarded = runForward(DEFAULT_HDC, "fport", "tcp:" + PORT, "tcp:" + PORT)
+                    || runForward(DEFAULT_ADB, "forward", "tcp:" + PORT, "tcp:" + PORT);
 
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    while (reader.readLine() != null) {
-                        // drain output so the process can exit
-                    }
-                }
-
-                forwarded = process.waitFor() == 0;
-
-                if (!forwarded) {
-                    unknownAdb.add("adb forward failed");
-                }
-            } catch (Exception e) {
-                unknownAdb.add("adb unavailable: " + e.getMessage());
+            if (!forwarded) {
+                unknownAdb.add("port forward failed (hdc/adb)");
             }
         }, "novoline-phone-adb");
 
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Finds the tool on PATH first, then in the usual Android/HarmonyOS install
+     * locations (people rarely put hdc/adb on PATH).
+     */
+    private static String resolveTool(String tool) {
+        final boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
+                .contains("win");
+        final String exe = windows ? tool + ".exe" : tool;
+
+        // 1) PATH
+        final String path = System.getenv("PATH");
+
+        if (path != null) {
+            for (String dir : path.split(java.io.File.pathSeparator)) {
+                if (dir.isEmpty()) {
+                    continue;
+                }
+
+                final java.io.File candidate = new java.io.File(dir, exe);
+
+                if (candidate.isFile()) {
+                    return candidate.getAbsolutePath();
+                }
+            }
+        }
+
+        // 2) common install locations
+        final String localAppData = System.getenv("LOCALAPPDATA");
+        final String userProfile = System.getenv("USERPROFILE");
+        final java.util.List<String> candidates = new java.util.ArrayList<>();
+
+        if (windows) {
+            final String[] envs = { "ANDROID_HOME", "ANDROID_SDK_ROOT", "HARMONY_HOME",
+                    "DEVECO_SDK_HOME" };
+
+            for (String env : envs) {
+                final String root = System.getenv(env);
+
+                if (root != null && !root.isEmpty()) {
+                    candidates.add(new java.io.File(root, "platform-tools/" + exe).getPath());
+                    candidates.add(new java.io.File(root, "toolchains/" + exe).getPath());
+                    candidates.add(new java.io.File(root, exe).getPath());
+                }
+            }
+
+            if (localAppData != null) {
+                candidates.add(localAppData
+                        + "\\Android\\Sdk\\platform-tools\\" + exe);
+            }
+
+            if (userProfile != null) {
+                candidates.add(userProfile + "\\Desktop\\All\\hdc\\" + exe);
+                candidates.add(userProfile + "\\AppData\\Local\\OpenHarmony\\Sdk\\"
+                        + "\\toolchains\\" + exe);
+            }
+
+            candidates.add("C:\\Program Files\\Huawei\\DevEco Studio\\sdk\\default"
+                    + "\\openharmony\\toolchains\\hdc.exe");
+            candidates.add("C:\\Program Files (x86)\\HiSuite\\hwtools\\" + exe);
+        }
+
+        for (String candidate : candidates) {
+            final java.io.File file = new java.io.File(candidate);
+
+            if (file.isFile()) {
+                return file.getAbsolutePath();
+            }
+        }
+
+        // 3) last resort: let the OS resolve it (may still work via App Paths)
+        return null;
+    }
+
+    /**
+     * Runs one forward command and checks its output for success.
+     * Both tools exit 0 even when forwarding fails, so look at the text:
+     * hdc prints "Forwardport result:OK" (or "TCP Port listen failed" when the
+     * port is already bound), adb prints the port or "no devices/emulators found".
+     */
+    private boolean runForward(String tool, String subcommand, String local, String remote) {
+        try {
+            final String executable = resolveTool(tool);
+
+            if (executable == null) {
+                unknownAdb.add(tool + " not found");
+                return false;
+            }
+
+            final Process process = new ProcessBuilder(executable, subcommand, local, remote)
+                    .redirectErrorStream(true).start();
+            final StringBuilder output = new StringBuilder();
+
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append('\n');
+                }
+            }
+
+            process.waitFor();
+
+            final String text = output.toString().toLowerCase(Locale.ROOT);
+
+            // Already-forwarded counts as success too.
+            if (text.contains("result:ok") || text.contains("port listen failed")) {
+                return true;
+            }
+
+            // adb forward prints the port ("18877") on success.
+            if (subcommand.equals("forward") && text.contains(String.valueOf(PORT))
+                    && !text.contains("no devices")) {
+                return true;
+            }
+
+            if (!text.trim().isEmpty()) {
+                unknownAdb.add(tool + " forward: " + text.trim());
+            }
+
+            return false;
+        } catch (Exception e) {
+            unknownAdb.add(tool + " unavailable: " + e.getMessage());
+            return false;
+        }
     }
 
     @EventTarget
