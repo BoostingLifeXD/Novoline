@@ -12,6 +12,7 @@ import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.PlayerManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
+import cc.novoline.modules.configurations.property.object.IntProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.utils.notifications.Notification;
 import cc.novoline.utils.notifications.NotificationManager;
@@ -55,6 +56,10 @@ public final class PhoneSync extends AbstractModule {
     @Property("enabled")
     private final BooleanProperty enabled = PropertyFactory.booleanTrue();
 
+    /** Radar 视野半径（方块），手机雷达图边缘到中心的距离。 */
+    @Property("radar-range")
+    private final IntProperty radarRange = PropertyFactory.createInt(30).minimum(10).maximum(100);
+
     private final List<String> unknownAdb = new CopyOnWriteArrayList<>();
 
     private volatile boolean forwarded;
@@ -67,6 +72,7 @@ public final class PhoneSync extends AbstractModule {
         super(moduleManager, "PhoneSync", "Phone Sync", EnumModuleType.MISC,
                 "Mirror Radar, notifications and HUD elements to the phone app");
         Manager.put(new Setting("PS_ENABLED", "Enabled", SettingType.CHECKBOX, this, enabled));
+        Manager.put(new Setting("PS_RADAR_RANGE", "Radar Range", SettingType.SLIDER, this, radarRange, 5));
     }
 
     /** @return whether the phone app confirmed it is showing the mirrored data. */
@@ -293,14 +299,11 @@ public final class PhoneSync extends AbstractModule {
         return array;
     }
 
-    /** Radar视野半径（手机雷达边缘对应的世界距离，方块）。 */
-    private static final double RADAR_RANGE = 30.0;
-
     /** Nearby players relative to the local player (mirrors the Radar drawing). */
     private JsonObject buildRadar(Minecraft mc) {
         final JsonObject radar = new JsonObject();
         radar.addProperty("active", mc.player != null && mc.world != null);
-        radar.addProperty("range", RADAR_RANGE);
+        radar.addProperty("range", radarRange.get());
 
         final JsonArray players = new JsonArray();
         radar.add("players", players);
