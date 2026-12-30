@@ -161,7 +161,10 @@ public final class PropertyObjectTest {
     private static void checkBindings() {
         KeyBindProperty key = new KeyBindProperty(null);
         if (key.isHeld()) throw new AssertionError("Null key");
-        for (int code : new int[]{-1, Keyboard.KEY_NONE, Keyboard.KEYBOARD_SIZE, Keyboard.KEY_A}) {
+        for (int code : new int[]{-1, Keyboard.KEYBOARD_SIZE}) {
+            expect(IllegalArgumentException.class, () -> KeyboardKeybind.of(code));
+        }
+        for (int code : new int[]{Keyboard.KEY_NONE, Keyboard.KEYBOARD_SIZE - 1, Keyboard.KEY_A}) {
             key.set(KeyboardKeybind.of(code));
             if (key.isHeld()) throw new AssertionError("Unexpected keyboard input");
         }

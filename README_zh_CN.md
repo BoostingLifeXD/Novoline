@@ -25,6 +25,8 @@ Novoline是一个Minecraft 1.8.8外挂程序.
 pwsh -NoProfile -File build.ps1 -CheckOnly
 ```
 
+运行 `pwsh -NoProfile -File test.ps1` 编译项目，每个 Java 测试会在独立的 JVM 中运行。
+
 完整的构建命令是 `pwsh -NoProfile -File build.ps1`. 它会生成 `out/production/Novoline.jar`，里面包含了编译好的类, 把 `src/minecraft/assets/` 放在 JAR 根目录下作为 `assets/`, 以及 `resources/pack.png` 作为 `pack.png`. 依赖的 JAR 文件仍然是外部的.
 
 ## 运行与开发
