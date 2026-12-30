@@ -70,7 +70,9 @@ public final class KillAura extends AbstractModule {
     private final Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
     private float yaw, pitch, iyaw, ipitch, prevIYaw, prevIPitch, alpha;
     private final List<Packet<?>> toDispatch = new ArrayList<>();
-    private boolean blinking, blocking;
+    private boolean blinking;
+    private EntityPlayer blockingPlayer;
+    private ItemStack blockingSword;
 
     /* properties @off */
     @Property("mode")
@@ -154,11 +156,8 @@ public final class KillAura extends AbstractModule {
         }
         target = null;
         targetList.clear();
+        stopAutoBlock();
         dispatchPackets();
-        if (blocking) {
-            sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-        }
-        blocking = false;
         switchIndex = 0;
         goBack = false;
         //novoline.getNotificationManager().pop("Disaled KillAura.", NotificationType.ERROR);
@@ -217,8 +216,51 @@ public final class KillAura extends AbstractModule {
     }
 
     public boolean shouldBlock() {
-        return mc.player != null && mc.world != null && mc.playerController != null && autoBlock.get() && target != null && heldSword() && target.isEntityAlive() && isEnabled() && !mc.playerController.isBreakingBlock() &&
+        return mc.player != null && mc.world != null && mc.playerController != null && autoBlock.get()
+                && target != null && target.worldObj == mc.world && heldSword() && target.isEntityAlive()
+                && mc.player.isEntityAlive() && isEnabled() && !mc.playerController.isBreakingBlock()
+                && !mc.playerController.isSpectatorMode() && mc.currentScreen == null &&
                 mc.player.getDistanceToEntity(target) <= (mc.player.canEntityBeSeen(target) ? blockRange() : wallRange()) && !isEnabled(Scaffold.class);
+    }
+
+    /** Only own a use started here, never a manual right-click or a replacement stack. */
+    public boolean isAutoBlocking() {
+        return blockingSword != null && blockingPlayer == mc.player && blockingPlayer.worldObj == mc.world
+                && blockingPlayer.getItemInUse() == blockingSword && blockingPlayer.getHeldItem() == blockingSword;
+    }
+
+    private boolean manualUse() {
+        return mc.gameSettings != null && mc.gameSettings.keyBindUseItem.isKeyDown();
+    }
+
+    private void stopAutoBlock() {
+        boolean release = isAutoBlocking() && !manualUse();
+        blockingSword = null;
+        blockingPlayer = null;
+        if (release && mc.playerController != null) {
+            mc.playerController.onStoppedUsingItem(mc.player);
+        }
+    }
+
+    private void startAutoBlock() {
+        if (mc.player.isUsingItem() || manualUse()) return;
+        ItemStack sword = mc.player.getHeldItem();
+        // sendUseItem's return value reports stack changes, not whether use started.
+        mc.playerController.sendUseItem(mc.player, mc.world, sword);
+        if (mc.player.getItemInUse() == sword) {
+            blockingPlayer = mc.player;
+            blockingSword = sword;
+        }
+    }
+
+    private boolean canSwingAtTarget() {
+        if (mc.playerController == null || mc.playerController.isBreakingBlock()
+                || mc.playerController.isSpectatorMode() || mc.currentScreen != null
+                || (mc.player.isUsingItem() && !isAutoBlocking()) || manualUse()) return false;
+        if (!autoBlock.get() || !heldSword()) return true;
+        MovingObjectPosition hit = mc.objectMouseOver;
+        return target != null && hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.ENTITY
+                && hit.entityHit == target && target.worldObj == mc.world && target.isEntityAlive();
     }
 
     private boolean isAutismShopKeeperCheck(Entity target) {
@@ -245,6 +287,10 @@ public final class KillAura extends AbstractModule {
 
     @EventTarget
     public void onLoadWorld(LoadWorldEvent event) {
+        stopAutoBlock();
+        target = null;
+        targetList.clear();
+        switchIndex = 0;
         if (goBack) {
             sendPacketNoEvent(new C01PacketChatMessage("/back"));
             goBack = false;
@@ -378,11 +424,7 @@ public final class KillAura extends AbstractModule {
                 }
             }
 
-            if (shouldBlock()) {
-                sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-                blocking = false;
-            }
-
+            stopAutoBlock();
             mc.player.swingItem();
             sendPacket(new C02PacketUseEntity(target, C02PacketUseEntity.Action.ATTACK));
 
@@ -409,31 +451,18 @@ public final class KillAura extends AbstractModule {
 
     @EventTarget
     public void onMotions(MotionUpdateEvent event) {
-        if (mc.player == null || mc.world == null) {
-            blocking = false;
+        if (mc.player == null || mc.world == null || event.isCancelled()) {
+            stopAutoBlock();
             return;
         }
-        if(shouldAttack()){
+        if (blockingSword != null && (!isAutoBlocking() || !shouldBlock() || manualUse())) {
+            stopAutoBlock();
+        }
+        if (shouldAttack() && canSwingAtTarget()) {
             mc.player.setSprinting(mc.player.isMoving());
+            if (event.isPost() && rayTraycing(target) && !serverLag()) attackEntity(target);
         }
-        if (event.getState().equals(MotionUpdateEvent.State.PRE)) {
-            if (shouldBlock() || blocking) {
-                sendPacketNoEvent(new C07PacketPlayerDigging(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM, BlockPos.ORIGIN, EnumFacing.DOWN));
-                blocking = false;
-            }
-
-        } else {
-            if (shouldAttack() && rayTraycing(target) && !serverLag()) {
-                attackEntity(target);
-            }
-
-            if (shouldBlock()) {
-                mc.player.getHeldItem().useItemRightClick(mc.world, mc.player);
-
-                sendPacketNoEvent(new C08PacketPlayerBlockPlacement(mc.player.getHeldItem()));
-                blocking = true;
-            }
-        }
+        if (event.isPost() && shouldBlock()) startAutoBlock();
     }
 
     @EventTarget
@@ -475,24 +504,6 @@ public final class KillAura extends AbstractModule {
                     dispatchPackets();
                     novoline.getNotificationManager().pop(getDisplayName(), "Packet buffer overloaded!", 2000, NotificationType.ERROR);
                     blinking = false;
-                }
-            }
-
-            if (shouldBlock() || blocking) {
-                if (event.getPacket() instanceof C07PacketPlayerDigging) {
-                    C07PacketPlayerDigging packet = (C07PacketPlayerDigging) event.getPacket();
-
-                    if (packet.getStatus().equals(C07PacketPlayerDigging.Action.RELEASE_USE_ITEM)) {
-                        event.setCancelled(true);
-                    }
-                }
-
-                if (event.getPacket() instanceof C08PacketPlayerBlockPlacement) {
-                    C08PacketPlayerBlockPlacement packet = (C08PacketPlayerBlockPlacement) event.getPacket();
-
-                    if (packet.getPlacedBlockDirection() == 255) {
-                        event.setCancelled(true);
-                    }
                 }
             }
 

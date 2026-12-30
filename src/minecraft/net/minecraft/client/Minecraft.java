@@ -11,6 +11,7 @@ import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.binds.KeyboardKeybind;
 import cc.novoline.modules.binds.ModuleKeybind;
 import cc.novoline.modules.binds.MouseKeybind;
+import cc.novoline.modules.combat.KillAura;
 import cc.novoline.modules.configurations.holder.ModuleHolder;
 import cc.novoline.modules.misc.FastPlace;
 import cc.novoline.modules.misc.Killsults;
@@ -1933,7 +1934,10 @@ public class Minecraft implements IThreadListener, IPlayerUsage {
             }
 
             if (player != null && player.isUsingItem()) {
-                if (!gameSettings.keyBindUseItem.isKeyDown()) {
+                if (!gameSettings.keyBindUseItem.isKeyDown()
+                        && !(novoline != null && novoline.getModuleManager() != null
+                        && novoline.getModuleManager().isRegistered(KillAura.class)
+                        && novoline.getModuleManager().getModule(KillAura.class).isAutoBlocking())) {
                     playerController.onStoppedUsingItem(player);
                 }
 

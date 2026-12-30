@@ -15,6 +15,8 @@ import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exploits.Disabler;
 import cc.novoline.utils.notifications.NotificationType;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.init.Items;
 import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.client.C03PacketPlayer.C06PacketPlayerPosLook;
@@ -124,6 +126,12 @@ public class LongJump extends AbstractModule {
     private int bowRestoreSlot = -1;
     private float previousJumpMovementFactor;
     private boolean restoreJumpMovementFactor;
+    private EntityPlayerSP owner;
+    private WorldClient world;
+
+    private boolean currentPlayer() {
+        return owner != null && owner == mc.player && world != null && world == mc.world && !owner.isDead;
+    }
     private float oldNcpSpeed;
     private int oldNcpAirTick;
 
@@ -151,7 +159,9 @@ public class LongJump extends AbstractModule {
         bowSlotSpoofed = false;
         bowRestoreSlot = -1;
 
-        if (mc.player == null) {
+        owner = mc.player;
+        world = mc.world;
+        if (!currentPlayer()) {
             disableWithWarning("Enable this while in a world!", 4000);
             return;
         }
@@ -224,13 +234,13 @@ public class LongJump extends AbstractModule {
     public void onDisable() {
         tick = 0;
 
-        if (bowSlotSpoofed && bowRestoreSlot >= 0 && bowRestoreSlot < 9 && mc.player != null) {
+        if (bowSlotSpoofed && bowRestoreSlot >= 0 && bowRestoreSlot < 9 && currentPlayer() && owner.connection != null) {
             sendPacketNoEvent(new C09PacketHeldItemChange(bowRestoreSlot));
         }
         bowSlotSpoofed = false;
         bowRestoreSlot = -1;
 
-        if (this.sprintStarted && mc.player != null) {
+        if (this.sprintStarted && currentPlayer() && owner.connection != null) {
             sendPacketNoEvent(new C0BPacketEntityAction(mc.player, C0BPacketEntityAction.Action.STOP_SPRINTING));
             if (mc.player.onGround) {
                 mc.player.multiplyMotion(0.0D);
@@ -246,10 +256,12 @@ public class LongJump extends AbstractModule {
         this.jumpYaw = 0.0F;
         this.startY = 0.0D;
 
-        if (restoreJumpMovementFactor && mc.player != null) {
-            mc.player.jumpMovementFactor = previousJumpMovementFactor;
+        if (restoreJumpMovementFactor && owner != null) {
+            owner.jumpMovementFactor = previousJumpMovementFactor;
         }
         restoreJumpMovementFactor = false;
+        owner = null;
+        world = null;
 
         oldNcpDamaged = false;
         oldNcpHasJumped = false;
@@ -297,7 +309,8 @@ public class LongJump extends AbstractModule {
 
     @EventTarget
     public void onTick(TickUpdateEvent event) {
-        if (mc.player == null) {
+        if (!currentPlayer()) {
+            disable();
             return;
         }
         setSuffix(isHypixel() ? "Hypixel" : isOldNcp() ? "OldNCPDamage" : "BowJump");
@@ -308,7 +321,8 @@ public class LongJump extends AbstractModule {
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
-        if (mc.player == null) {
+        if (!currentPlayer()) {
+            disable();
             return;
         }
 
@@ -440,6 +454,7 @@ public class LongJump extends AbstractModule {
 
     @EventTarget
     public void onPacket(PacketEvent event) {
+        if (!currentPlayer()) return;
         if (isOldNcp()) {
             if (event.getState() == PacketEvent.State.INCOMING && event.getPacket() instanceof S08PacketPlayerPosLook) {
                 disableWithWarning("Disabled due to lagback", 4000);
@@ -498,7 +513,8 @@ public class LongJump extends AbstractModule {
 
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
-        if (mc.player == null) {
+        if (!currentPlayer()) {
+            disable();
             return;
         }
 

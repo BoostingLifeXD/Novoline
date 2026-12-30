@@ -7,6 +7,7 @@ import cc.novoline.utils.notifications.NotificationManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.init.Bootstrap;
+import net.minecraft.world.World;
 
 import java.lang.reflect.Field;
 
@@ -21,6 +22,7 @@ public final class ModuleTestClient {
         set(Minecraft.class, mc, "mcThread", Thread.currentThread());
         Bootstrap.register();
         mc.world = allocate(WorldClient.class);
+        set(World.class, mc.world, "isRemote", true);
         Novoline client = allocate(Novoline.class);
         set(Novoline.class, null, "INSTANCE", client);
         set(Novoline.class, client, "mc", mc);
