@@ -51,7 +51,7 @@ if (-not $javac) { Fail "javac not found in PATH" }
 
 # 1) 编译
 Write-Host "[1/3] 编译 (build.ps1) ..." -ForegroundColor Cyan
-& powershell -NoProfile -ExecutionPolicy Bypass -File $buildScript
+& $buildScript
 if ($LASTEXITCODE -ne 0) { Fail "build.ps1 failed with exit code $LASTEXITCODE" }
 if (-not (Test-Path -LiteralPath $classesRoot -PathType Container)) { Fail "compiled classes not found: $classesRoot" }
 
@@ -70,8 +70,14 @@ if (-not (Test-Path -LiteralPath $rtJar -PathType Leaf)) {
 }
 
 $effectiveCfg = Join-Path $repoRoot 'out\production\obfuscate-effective.pro'
-$cfgLines = @(Get-Content -LiteralPath $proguardCfg)
-$cfgLines = @("-libraryjars $rtJar", "-dontpreverify") + $cfgLines
+# Keep the same nested library layout as build.ps1. Paths in an included
+# configuration are relative to that configuration, even from another checkout.
+$libJars = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'libs') -Filter '*.jar' -File -Recurse |
+    Sort-Object @{Expression = { $_.Name -notin 'gson-2.8.5.jar', 'vecmath-1.5.2.jar' }}, FullName |
+    ForEach-Object { $_.FullName })
+$cfgLines = @('-dontpreverify')
+$cfgLines += @(@($rtJar) + $libJars | ForEach-Object { '-libraryjars "' + $_.Replace('\', '/') + '"' })
+$cfgLines += '-include ../../proguard/obfuscate.pro'
 [System.IO.File]::WriteAllLines($effectiveCfg, $cfgLines, [System.Text.UTF8Encoding]::new($false))
 
 & $java -Xmx2g -cp $proguardJar proguard.ProGuard "@$effectiveCfg"
@@ -86,9 +92,7 @@ $null = New-Item -ItemType Directory -Path $framesOut -Force
 & $javac -encoding UTF-8 -cp $asmJar -d $framesOut $framesSrc
 if ($LASTEXITCODE -ne 0) { Fail "failed to compile RecomputeFrames.java" }
 
-$libJars = (Get-ChildItem -LiteralPath (Join-Path $repoRoot 'libs') -Filter '*.jar' |
-    ForEach-Object { $_.FullName }) -join ';'
-$framesCp = "$asmJar;$framesOut;$obfRoot;$libJars"
+$framesCp = (@($asmJar, $framesOut, $obfRoot) + $libJars) -join [System.IO.Path]::PathSeparator
 
 & $java -cp $framesCp RecomputeFrames $obfRoot
 if ($LASTEXITCODE -ne 0) { Fail "ASM frame recomputation failed with exit code $LASTEXITCODE" }
