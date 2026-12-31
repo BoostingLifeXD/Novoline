@@ -65,13 +65,18 @@ public class NetHandlerLoginClient implements INetHandlerLoginClient {
                 this.networkManager.closeChannel(new ChatComponentTranslation("disconnect.loginFailedInfo", new ChatComponentTranslation("disconnect.loginFailedInfo.invalidSession")));
                 return;
             } catch (AuthenticationException authenticationexception) {
-                //todo
-                this.networkManager.closeChannel(new ChatComponentTranslation("disconnect.loginFailedInfo", authenticationexception.getMessage()));
+                this.networkManager.closeChannel(loginFailure(authenticationexception.getMessage()));
                 return;
             }
         }
 
         this.networkManager.sendPacket(new C01PacketEncryptionResponse(secretkey, publickey, packetIn.getVerifyToken()), future -> NetHandlerLoginClient.this.networkManager.enableEncryption(secretkey));
+    }
+
+    static ChatComponentTranslation loginFailure(String reason) {
+        return reason == null || reason.trim().isEmpty()
+                ? new ChatComponentTranslation("disconnect.loginFailed")
+                : new ChatComponentTranslation("disconnect.loginFailedInfo", reason);
     }
 
     private MinecraftSessionService getSessionService() {

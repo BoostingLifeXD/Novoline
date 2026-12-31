@@ -39,10 +39,18 @@ import java.io.IOException;
         this.position = position;
     }
 
-    // TODO: Provide more specific position information
-
     @Override
     public String getMessage() {
-        return super.getMessage() + "(at position " + this.position + ")";
+        int line = 1, column = 1;
+        for (int i = 0; i < position && i < buffer.length(); i++) {
+            char c = buffer.charAt(i);
+            if (c == '\r' || c == '\n') {
+                if (c != '\n' || i == 0 || buffer.charAt(i - 1) != '\r') line++;
+                column = 1;
+            } else {
+                column++;
+            }
+        }
+        return super.getMessage() + " (at position " + position + ", line " + line + ", column " + column + ")";
     }
 }

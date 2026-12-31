@@ -177,11 +177,17 @@ public final class SettingTest {
         checkEvent(check, true);
         key(gui, Keyboard.KEY_DOWN);
         key(gui, Keyboard.KEY_RETURN);
+        check(events.isEmpty(), "Enter changed a closed selectbox");
+        key(gui, Keyboard.KEY_RIGHT);
+        key(gui, Keyboard.KEY_RETURN);
         checkEvent(select, Collections.singletonList("A"));
+        key(gui, Keyboard.KEY_LEFT);
         key(gui, Keyboard.KEY_DOWN);
+        key(gui, Keyboard.KEY_RIGHT);
         key(gui, Keyboard.KEY_RETURN);
         checkEvent(combo, "A");
         key(gui, Keyboard.KEY_RETURN);
+        key(gui, Keyboard.KEY_LEFT);
         key(gui, Keyboard.KEY_DOWN);
         key(gui, Keyboard.KEY_RIGHT);
         key(gui, Keyboard.KEY_UP);

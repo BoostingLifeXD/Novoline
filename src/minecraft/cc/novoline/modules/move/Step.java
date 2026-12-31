@@ -4,8 +4,14 @@ import cc.novoline.events.EventTarget;
 import cc.novoline.events.events.PlayerUpdateEvent;
 import cc.novoline.events.events.StepConfirmEvent;
 import cc.novoline.events.events.TickUpdateEvent;
+import cc.novoline.gui.screen.setting.Manager;
+import cc.novoline.gui.screen.setting.Setting;
+import cc.novoline.gui.screen.setting.SettingType;
 import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.ModuleManager;
+import cc.novoline.modules.configurations.annotation.Property;
+import cc.novoline.modules.configurations.property.object.PropertyFactory;
+import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.modules.exploits.Phase;
 import cc.novoline.utils.ServerUtils;
 import net.minecraft.network.play.client.C03PacketPlayer.C04PacketPlayerPosition;
@@ -19,15 +25,18 @@ public class Step extends AbstractModule {
     private static final float STEP_TIMER_SPEED = 0.3F;
     private boolean timerSlowed;
     private float previousTimerSpeed;
+    @Property("mode")
+    private final StringProperty mode = PropertyFactory.createString("Watchdog").acceptableValues("Watchdog", "Motion");
 
     public Step(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "Step", MOVEMENT, "");
+        Manager.put(new Setting("STEP_MODE", "Mode", SettingType.COMBOBOX, this, mode));
     }
 
     @Override
     public void onEnable() {
         timerSlowed = false;
-        setSuffix("Watchdog");
+        setSuffix(mode.get());
     }
 
     @Override
@@ -50,26 +59,37 @@ public class Step extends AbstractModule {
         if (mc.player == null || mc.world == null) {
             restoreTimer();
         }
-        setSuffix("Watchdog");
+        setSuffix(mode.get());
     }
 
     @EventTarget
     public void onUpdate(PlayerUpdateEvent event) {
         restoreTimer();
 
-        if (mc.player == null) {
+        if (mc.player == null || mc.world == null) {
             return;
         }
 
-        mc.player.stepHeight = mc.player.isInLiquid() || mc.player.isOnLiquid() || isEnabled(Speed.class) ||
-                isEnabled(Phase.class) || !mc.player.onGround ? 0.625F : 1.0F;
-
+        boolean available = mc.player.onGround && !mc.player.isInLiquid() && !mc.player.isOnLiquid()
+                && !isEnabled(Speed.class) && !isEnabled(Phase.class);
+        boolean motion = mode.get().equals("Motion");
+        mc.player.stepHeight = available && !motion ? 1.0F : 0.625F;
+        if (motion && available && mc.player.isMoving() && mc.player.isCollidedHorizontally
+                && !mc.player.isSneaking() && !mc.player.isRiding()) {
+            double yaw = Math.toRadians(mc.player.getMoveYaw());
+            net.minecraft.util.AxisAlignedBB ahead = mc.player.getEntityBoundingBox()
+                    .offset(-Math.sin(yaw) * 0.4, 0, Math.cos(yaw) * 0.4);
+            if (!mc.world.getCollidingBoundingBoxes(mc.player, ahead).isEmpty()
+                    && mc.world.getCollidingBoundingBoxes(mc.player, ahead.offset(0, 1, 0)).isEmpty()) {
+                mc.player.jump();
+            }
+        }
     }
 
 
     @EventTarget
     public void onStepConfirm(StepConfirmEvent event) {
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.world == null || mode.get().equals("Motion")) {
             return;
         }
 

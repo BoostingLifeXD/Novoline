@@ -133,7 +133,6 @@ public class GuiNewChat extends Gui {
         this.field_146253_i.clear();
         this.chatLines.clear();
 
-        //todo Clear sent messages on F3+D
         this.sentMessages.clear();
     }
 

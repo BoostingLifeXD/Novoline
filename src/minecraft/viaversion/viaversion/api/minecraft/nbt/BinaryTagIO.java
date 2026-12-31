@@ -194,7 +194,7 @@ public final class BinaryTagIO {
             final TagStringReader parser = new TagStringReader(buffer);
             final CompoundTag tag = parser.compound();
             if (buffer.skipWhitespace().hasMore()) {
-                throw new IOException("Document had trailing content after first CompoundTag");
+                throw buffer.makeError("Document had trailing content after first CompoundTag");
             }
             return tag;
         } catch (final StringTagParseException ex) {
@@ -211,8 +211,14 @@ public final class BinaryTagIO {
      */
     @NotNull
     public static String writeString(final @NotNull CompoundTag tag) throws IOException {
+        return writeString(tag, false);
+    }
+
+    /** Pretty formatting is opt-in. Protocol callers keep the compact, double-quoted representation. */
+    @NotNull
+    public static String writeString(final @NotNull CompoundTag tag, boolean pretty) throws IOException {
         final StringBuilder sb = new StringBuilder();
-        try (final TagStringWriter emit = new TagStringWriter(sb)) {
+        try (final TagStringWriter emit = new TagStringWriter(sb, pretty)) {
             emit.writeTag(tag);
         }
         return sb.toString();

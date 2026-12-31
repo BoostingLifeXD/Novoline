@@ -10,12 +10,15 @@ import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.*;
-import cc.novoline.utils.ScaleUtils;
 import cc.novoline.utils.Timer;
 import cc.novoline.utils.notifications.NotificationType;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockSnow;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.init.Blocks;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.Item;
@@ -31,7 +34,6 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.util.MovementInput;
 import org.jetbrains.annotations.NotNull;
 import org.lwjgl.input.Keyboard;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -212,18 +214,20 @@ public final class Scaffold extends AbstractModule {
         return blacklistedBlocks;
     }
 
+    private boolean isUsableStack(ItemStack stack) {
+        return stack != null && stack.stackSize > 0 && isUsableBlock(stack.getItem());
+    }
+
     private int countBlocks() {
-        if (mc.player == null || mc.player.inventoryContainer == null) {
+        if (mc.player == null || mc.player.inventory == null || mc.player.inventoryContainer == null) {
             return 0;
         }
 
+        // Only the hotbar and storage slots can supply blocks. Exclude the crafting grid and output.
         int count = 0;
-        for (int i = 0; i < 45; i++) {
-            if (mc.player.inventoryContainer.getSlot(i).getHasStack()) {
-                final ItemStack stack = mc.player.inventoryContainer.getSlot(i).getStack();
-                if (isUsableBlock(stack.getItem())) {
-                    count += stack.stackSize;
-                }
+        for (ItemStack stack : mc.player.inventory.mainInventory) {
+            if (isUsableStack(stack)) {
+                count += stack.stackSize;
             }
         }
         return count;
@@ -647,35 +651,84 @@ public final class Scaffold extends AbstractModule {
         }
     }
 
-    /** Mirror of Scaffold's neededSlot(): first hotbar slot holding a valid block. */
-    private int neededSlot() {
-        for (int i = 0; i < 9; ++i) {
-            final ItemStack stack = mc.player.inventory.getStackInSlot(i);
-            if (stack != null && stack.stackSize != 0 && isUsableBlock(stack.getItem())) {
-                return i;
+    private ItemStack indicatorIcon() {
+        ItemStack selected = mc.player.inventory.getStackInSlot(slot.get() - 1);
+        if (isUsableStack(selected)) {
+            return selected;
+        }
+        for (ItemStack stack : mc.player.inventory.mainInventory) {
+            if (isUsableStack(stack)) {
+                return stack;
             }
         }
-        return mc.player.inventory.currentItem;
+        return null;
+    }
+
+    BlockIndicator indicator() {
+        if (!blockIndicator.get() || mc.world == null) {
+            return null;
+        }
+        int count = countBlocks();
+        return count == 0 ? null : new BlockIndicator(count, icon.get() ? indicatorIcon() : null,
+                background.get() ? alpha.get() << 24 : 0);
     }
 
     @EventTarget
     public void onRender2D(Render2DEvent event) {
-        if (!blockIndicator.get() || mc.player == null) {
+        BlockIndicator indicator = indicator();
+        if (indicator == null) {
             return;
         }
-        GL11.glPushMatrix();
-        ScaleUtils.scale(mc);
-        final ItemStack stack = mc.player.inventory.getStackInSlot(neededSlot());
+        ScaledResolution sr = event.getResolution();
+        FontRenderer font = mc.fontRendererCrack;
+        int width = indicator.width(font.getStringWidth(indicator.label));
+        int height = indicator.height(font.getHeight());
+        int x = (sr.getScaledWidth() - width) / 2;
+        int y = sr.getScaledHeight() / 2 + 18;
 
-        if (stack != null && stack.getItem() instanceof ItemBlock && isUsableBlock(stack.getItem())) {
-            final ScaledResolution sr = event.getResolution();
-            final float width = mc.fontRendererObj.getStringWidth("/" + countBlocks());
-            final float x = sr.getScaledWidthStatic(mc) / 2 - width / 2;
-            final float y = sr.getScaledHeightStatic(mc) / 2;
-
-            mc.fontRendererCrack.drawString(Integer.toString(countBlocks()) + " blocks", x + 55F, y, 0xFFFFFF, true);
+        if (indicator.background != 0) {
+            Gui.drawRect(x, y, x + width, y + height, indicator.background);
         }
-        GL11.glPopMatrix();
+        if (indicator.icon != null) {
+            RenderHelper.enableGUIStandardItemLighting();
+            try {
+                mc.getRenderItem().renderItemAndEffectIntoGUI(indicator.icon, x + BlockIndicator.PADDING,
+                        y + (height - BlockIndicator.ICON_SIZE) / 2);
+            } finally {
+                RenderHelper.disableStandardItemLighting();
+                GlStateManager.enableAlpha();
+                GlStateManager.disableBlend();
+            }
+        }
+        GlStateManager.color(1, 1, 1, 1);
+        font.drawString(indicator.label, x + indicator.textOffset(), y + (height - font.getHeight()) / 2,
+                0xFFFFFFFF, true);
+    }
+
+    static final class BlockIndicator {
+        static final int PADDING = 4;
+        static final int ICON_SIZE = 16;
+        final String label;
+        final ItemStack icon;
+        final int background;
+
+        BlockIndicator(int count, ItemStack icon, int background) {
+            this.label = count + (count == 1 ? " block" : " blocks");
+            this.icon = icon;
+            this.background = background;
+        }
+
+        int textOffset() {
+            return PADDING + (icon == null ? 0 : ICON_SIZE + PADDING);
+        }
+
+        int width(int textWidth) {
+            return textOffset() + textWidth + PADDING;
+        }
+
+        int height(int textHeight) {
+            return Math.max(textHeight, icon == null ? 0 : ICON_SIZE) + PADDING * 2;
+        }
     }
 
     /* ————— external API ————— */

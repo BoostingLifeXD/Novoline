@@ -24,6 +24,8 @@ Run the compile-only check without packaging:
 pwsh -NoProfile -File build.ps1 -CheckOnly
 ```
 
+Run `pwsh -NoProfile -File test.ps1` to compile the project and run each Java test in a separate JVM.
+
 The full build command is `pwsh -NoProfile -File build.ps1`. It writes `out/production/Novoline.jar`, including the compiled classes, `src/minecraft/assets/` at the JAR root as `assets/`, and `resources/pack.png` as `pack.png`. Dependency JARs remain external.
 
 ## Run and develop

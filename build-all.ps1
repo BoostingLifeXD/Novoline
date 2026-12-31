@@ -1,6 +1,6 @@
 ﻿# Novoline 一键构建脚本（检查环境 -> 编译 -> 混淆 -> 打包）
 #
-# 用法（在项目目录 E:\SRC\novoline-eclipse-ready）:
+# 用法（在项目根目录）:
 #   pwsh -NoProfile -File .\build-all.ps1              # 普通构建 + 混淆
 #   pwsh -NoProfile -File .\build-all.ps1 -NoObfuscate # 只普通构建（不混淆）
 #   pwsh -NoProfile -File .\build-all.ps1 -Check       # 只检查环境，不编译
@@ -57,12 +57,20 @@ Ok "sources: $sourceCount .java files"
 if (-not (Test-Path -LiteralPath $libsRoot -PathType Container)) { Fail "libs dir not found: $libsRoot" }
 $jarCount = @(Get-ChildItem -LiteralPath $libsRoot -Filter '*.jar' -File -Recurse).Count
 if ($jarCount -eq 0) {
-    Fail "libs has no .jar files. Copy the Minecraft 1.8.9 client + dependency jars into libs/ (52 files)."
+    Fail "libs has no .jar files. Copy the Minecraft 1.8.9 client and its dependencies into libs/."
 }
 Ok "libs: $jarCount dependency jars"
 
 # 混淆所需
 if (-not $NoObfuscate) {
+    $javaHome = Split-Path -Parent (Split-Path -Parent $java.Source)
+    if (!(Test-Path -LiteralPath (Join-Path $javaHome 'jre\lib\rt.jar') -PathType Leaf) -and
+        !(Test-Path -LiteralPath (Join-Path $javaHome 'lib\rt.jar') -PathType Leaf)) {
+        Fail "Obfuscation requires JDK 8 with rt.jar. Check PATH (java: $($java.Source))."
+    }
+    foreach ($tool in 'tools\asm-9.6.jar', 'tools\RecomputeFrames.java') {
+        if (!(Test-Path -LiteralPath (Join-Path $repoRoot $tool) -PathType Leaf)) { Fail "Missing $tool" }
+    }
     if (-not (Test-Path -LiteralPath $proguardJar -PathType Leaf)) { Fail "ProGuard jar not found: $proguardJar" }
     if (-not (Test-Path -LiteralPath $proguardCfg -PathType Leaf)) { Fail "ProGuard config not found: $proguardCfg" }
     Ok "ProGuard: tools\proguard-base-6.2.2.jar + proguard\obfuscate.pro"
@@ -76,21 +84,19 @@ if ($Check) {
 
 # ---------- 编译 ----------
 Write-Host ""
-Write-Host "[1/2] build.ps1 (compile + package Novoline.jar) ..." -ForegroundColor Cyan
-& powershell -NoProfile -ExecutionPolicy Bypass -File $buildScript
-if ($LASTEXITCODE -ne 0) { Fail "build.ps1 failed with exit code $LASTEXITCODE" }
+# build-obf.ps1 already runs build.ps1 and produces both archives.
+$buildEntry = if ($NoObfuscate) { $buildScript } else { $obfScript }
+& $buildEntry
+if ($LASTEXITCODE -ne 0) { Fail "$buildEntry failed with exit code $LASTEXITCODE" }
 if (-not (Test-Path -LiteralPath $jarPlain -PathType Leaf)) { Fail "build did not produce $jarPlain" }
 Ok "Novoline.jar: $([math]::Round((Get-Item -LiteralPath $jarPlain).Length / 1MB, 2)) MB"
 
 # ---------- 混淆 ----------
 if (-not $NoObfuscate) {
-    Write-Host ""
-    Write-Host "[2/2] build-obf.ps1 (ProGuard obfuscation) ..." -ForegroundColor Cyan
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $obfScript
-    if ($LASTEXITCODE -ne 0) { Fail "build-obf.ps1 failed with exit code $LASTEXITCODE" }
     if (-not (Test-Path -LiteralPath $jarObf -PathType Leaf)) { Fail "obfuscation did not produce $jarObf" }
     Ok "Novoline-obf.jar: $([math]::Round((Get-Item -LiteralPath $jarObf).Length / 1MB, 2)) MB"
-    if (Test-Path -LiteralPath $mapObf -PathType Leaf) { Ok "mapping: out\production\novoline-obf.map" }
+    if (!(Test-Path -LiteralPath $mapObf -PathType Leaf)) { Fail "missing mapping: $mapObf" }
+    Ok "mapping: out\production\novoline-obf.map"
 }
 
 # ---------- 结果 ----------

@@ -12,6 +12,7 @@ import cc.novoline.modules.AbstractModule;
 import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
+import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import net.minecraft.client.settings.KeyBinding;
@@ -28,12 +29,16 @@ public final class Sprint extends AbstractModule {
     private boolean sprinting;
     private boolean forcedSprintKey;
     @Property("mode")
-    private final StringProperty Sprint_mode = PropertyFactory.createString("Legit").acceptableValues("Legit", "AllDirection");
+    private final StringProperty Sprint_mode = PropertyFactory.createString("Legit").acceptableValues("Legit", "AllDirection", "Basic");
+    @Property("all-directions")
+    private final BooleanProperty allDirections = PropertyFactory.booleanTrue();
 
     /* constructors @on */
     public Sprint(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "Sprint", "Sprint", Keyboard.KEY_NONE, EnumModuleType.MOVEMENT);
         Manager.put(new Setting("SPRINT_MODE", "Sprint mode", SettingType.COMBOBOX, this, Sprint_mode));
+        Manager.put(new Setting("SPRINT_ALL_DIRECTIONS", "All Directions", SettingType.CHECKBOX, this, allDirections,
+                () -> Sprint_mode.get().equals("Basic")));
 
     }
 
@@ -70,11 +75,17 @@ public final class Sprint extends AbstractModule {
     /* events */
     @EventTarget
     public void onMotion(MotionUpdateEvent event) {
-        if (mc.player == null || event.getState() != MotionUpdateEvent.State.PRE) {
+        if (mc.player == null || mc.world == null || !event.isPre() || event.isCancelled()) {
             return;
         }
 
         switch (Sprint_mode.get()) {
+            case "Basic":
+                boolean moving = allDirections.get() ? mc.player.isMoving() : mc.player.moveForward > 0;
+                mc.player.setSprinting(moving && !mc.player.isSneaking() && !mc.player.isCollidedHorizontally
+                        && !mc.player.isUsingItem() && !isEnabled(Scaffold.class)
+                        && (mc.player.getFoodStats().getFoodLevel() > 6 || mc.player.abilities.isAllowFlying()));
+                break;
             case "AllDirection": {
                 mc.player.setSprinting(mc.player.isMoving());
 

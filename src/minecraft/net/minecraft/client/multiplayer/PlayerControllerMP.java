@@ -513,7 +513,7 @@ public class PlayerControllerMP {
     }
 
     public boolean isBreakingBlock() {
-        return mc.gameSettings.keyBindAttack.isKeyDown() && mc.player.abilities.isAllowEdit() &&
-                mc.objectMouseOver.typeOfHit.equals(MovingObjectPosition.MovingObjectType.BLOCK);
+        return mc.objectMouseOver != null && mc.objectMouseOver.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK
+                && mc.gameSettings.keyBindAttack.isKeyDown() && mc.player.abilities.isAllowEdit();
     }
 }

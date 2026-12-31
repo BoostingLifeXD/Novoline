@@ -1,13 +1,14 @@
 package net.minecraft.client.gui;
 
 import cc.novoline.Novoline;
+import cc.novoline.modules.ModuleManager;
+import cc.novoline.modules.visual.HUD;
 import com.google.common.collect.ComparisonChain;
 import com.google.common.collect.Ordering;
 import com.mojang.authlib.GameProfile;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.entity.player.EntityPlayer;
@@ -33,10 +34,8 @@ public class GuiPlayerTabOverlay extends Gui {
     private final GuiIngame guiIngame;
     private IChatComponent footer;
     private IChatComponent header;
-    /* TODO: Добавить возможность изменять настройки таба */
-    private int tabColoumnLength = 20;
-    private int tabSize = 80;
-    private boolean tabTransparency = false;
+    private boolean tabTransparency;
+    private boolean numericPing;
     /**
      * The last time the player list was opened (went from not being rendered, to being rendered)
      */
@@ -80,6 +79,22 @@ public class GuiPlayerTabOverlay extends Gui {
         return ORDERING.sortedCopy(this.mc.getNetHandler().getPlayerInfoMap());
     }
 
+    static final class TabLayout {
+        final int players, rows, columns;
+        final boolean transparent, numericPing;
+
+        TabLayout(HUD hud, int totalPlayers, int width) {
+            int rowLimit = hud == null ? 20 : hud.getTabRows();
+            // Reserve room for a head, a short name and ping even with a low row limit.
+            int columnLimit = Math.max(1, (width - 50 + 5) / (48 + 5));
+            players = Math.min(Math.min(totalPlayers, hud == null ? 80 : hud.getTabPlayerLimit()), columnLimit * rowLimit);
+            columns = Math.max(1, (players + rowLimit - 1) / rowLimit);
+            rows = (players + columns - 1) / columns;
+            transparent = hud != null && hud.isTabTransparent();
+            numericPing = showPingInTab || (hud != null && hud.isTabNumericPing());
+        }
+    }
+
     /**
      * Renders the player list, its background, headers and footers.
      */
@@ -87,6 +102,12 @@ public class GuiPlayerTabOverlay extends Gui {
         cc.novoline.auth.UserRoster.ensureFresh();
 
         List<NetworkPlayerInfo> list = getList();
+        ModuleManager modules = Novoline.getInstance().getModuleManager();
+        HUD hud = modules != null && modules.isRegistered(HUD.class) ? modules.getModule(HUD.class) : null;
+        TabLayout layout = new TabLayout(hud, list.size(), width);
+        tabTransparency = layout.transparent;
+        numericPing = layout.numericPing;
+        list = list.subList(0, layout.players);
         int i = 0;
         int j = 0;
 
@@ -100,16 +121,9 @@ public class GuiPlayerTabOverlay extends Gui {
             }
         }
 
-        final int size_tab = Math.max(this.tabSize, 5);
-        list = list.subList(0, Math.min(list.size(), size_tab));
-        int i2;
-        int l3;
-        int column_length;
-        int j2;
-
-        for (l3 = i2 = list.size(), column_length = Math.max(this.tabColoumnLength, 5), j2 = 1; i2 > column_length; i2 = (l3 + j2 - 1) / j2) {
-            ++j2;
-        }
+        final int i2 = layout.rows;
+        final int l3 = layout.players;
+        final int j2 = layout.columns;
 
         final boolean flag = this.mc.isIntegratedServerRunning() || this.mc.getNetHandler().getNetworkManager().getIsencrypted();
         int m;
@@ -124,7 +138,11 @@ public class GuiPlayerTabOverlay extends Gui {
             m = 0;
         }
 
-        final int i3 = Math.min(j2 * ((flag ? 9 : 0) + i + m + 13), width - 50) / j2;
+        final int available = Math.max(j2, width - 50 - (j2 - 1) * 5);
+        final int reserved = (flag ? 9 : 0) + (numericPing ? 16 : 13);
+        final int i3 = Math.min(reserved + i + m, available / j2);
+        if (i3 < reserved + m + 12) m = 0;
+        final int nameWidth = Math.max(0, i3 - reserved - m);
         final int j3 = width / 2 - (i3 * j2 + (j2 - 1) * 5) / 2;
         int k2 = 10;
         int l4 = i3 * j2 + (j2 - 1) * 5;
@@ -177,6 +195,7 @@ public class GuiPlayerTabOverlay extends Gui {
             if (k3 < list.size()) {
                 final NetworkPlayerInfo networkInfo = list.get(k3);
                 String s4 = this.getPlayerDisplayName(networkInfo);
+                if (i > nameWidth) s4 = this.mc.fontRendererObj.trimStringToWidth(s4, nameWidth);
                 final GameProfile gameProfile = networkInfo.getGameProfile();
 
                 if (flag) {
@@ -207,7 +226,7 @@ public class GuiPlayerTabOverlay extends Gui {
                 }
 
                 if (scoreObjectiveIn != null && networkInfo.getGameType() != WorldSettings.GameType.SPECTATOR) {
-                    final int k6 = j4 + i + 1;
+                    final int k6 = j4 + Math.min(i, nameWidth) + 1;
                     final int l7 = k6 + m;
 
                     if (l7 - k6 > 5) {
@@ -240,11 +259,9 @@ public class GuiPlayerTabOverlay extends Gui {
                             final NetworkPlayerInfo networkPlayerInfoIn) {
         int ping = networkPlayerInfoIn.getResponseTime();
 
-        final ServerData currentServerData = this.mc.getCurrentServerData();
-
         this.zLevel += 100.0f;
 
-        if (showPingInTab) {
+        if (numericPing && ping > 0 && ping < 10_000) {
             int color;
 
             if (ping > 500) {
@@ -257,21 +274,19 @@ public class GuiPlayerTabOverlay extends Gui {
                 color = 0x207B00;
             } else if (ping > 70) {
                 color = 0x009900;
-            } else if (ping > 0) {
-                color = 0x00BB00;
             } else {
-                color = 0xAA0000;
+                color = 0x00BB00;
             }
 
-            if (ping > 0 && ping < 10_000) {
-                GL11.glPushMatrix();
+            GL11.glPushMatrix();
+            try {
                 GL11.glScalef(0.5f, 0.5f, 0.5f);
 
                 final int x = p_175245_2_ + p_175245_1_ - (this.mc.fontRendererObj.getStringWidth(String.valueOf(ping)) >> 1) - 2;
                 final int y = p_175245_3_ + (this.mc.fontRendererObj.getHeight() >> 2);
                 this.mc.fontRendererObj.drawStringWithShadow(Integer.toString(ping), (float) (2 * x), (float) (2 * y), color);
 
-                GL11.glScalef(2.0f, 2.0f, 2.0f);
+            } finally {
                 GL11.glPopMatrix();
             }
         } else {

@@ -37,11 +37,11 @@ package viaversion.viaversion.api.minecraft.nbt;
      * @return The current character
      */
     public char peek() {
-        return this.sequence.charAt(this.index);
+        return peek(0);
     }
 
     public char peek(final int offset) {
-        return this.sequence.charAt(this.index + offset);
+        return this.index + offset < this.sequence.length() ? this.sequence.charAt(this.index + offset) : Tokens.EOF;
     }
 
     /**
@@ -49,7 +49,8 @@ package viaversion.viaversion.api.minecraft.nbt;
      *
      * @return current character
      */
-    public char take() {
+    public char take() throws StringTagParseException {
+        if (!hasMore()) throw makeError("Unexpected end of input");
         return this.sequence.charAt(this.index++);
     }
 

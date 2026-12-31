@@ -1,15 +1,16 @@
 package cc.novoline.modules.move;
 
 import cc.novoline.events.EventTarget;
+import cc.novoline.events.events.LoadWorldEvent;
 import cc.novoline.events.events.MotionUpdateEvent;
 import cc.novoline.events.events.PacketEvent;
 import cc.novoline.events.events.PlayerUpdateEvent;
 import cc.novoline.events.events.Render2DEvent;
+import cc.novoline.events.events.TickUpdateEvent;
 import cc.novoline.gui.screen.setting.Manager;
 import cc.novoline.gui.screen.setting.Setting;
 import cc.novoline.gui.screen.setting.SettingType;
 import cc.novoline.modules.AbstractModule;
-import cc.novoline.modules.EnumModuleType;
 import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
@@ -18,7 +19,9 @@ import cc.novoline.modules.configurations.property.object.IntProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.utils.notifications.NotificationType;
+import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
@@ -26,6 +29,7 @@ import net.minecraft.network.play.client.C09PacketHeldItemChange;
 import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.network.play.server.S12PacketEntityVelocity;
 import net.minecraft.network.play.server.S27PacketExplosion;
+import net.minecraft.network.play.server.S29PacketSoundEffect;
 import net.minecraft.potion.Potion;
 import org.checkerframework.checker.nullness.qual.NonNull;
 
@@ -76,10 +80,11 @@ public final class FBFly extends AbstractModule {
     @Property("render-hud")
     private final BooleanProperty renderHud = PropertyFactory.booleanFalse();
 
-    /* state */
-    private int oldSlot = -1, rotTicks, enabledTicks, ticks, delayTicks, swapDelayTicks;
-    private boolean started, swaped, slotSpoofed, s27, s12, start;
-    private int percentDisplay;
+    private static final double NEARBY_DISTANCE_SQ = 4 * 4;
+    private EntityPlayerSP owner;
+    private WorldClient world;
+    private int oldSlot = -1, chargeSlot = -1, enabledTicks, ticks, swapDelayTicks;
+    private boolean slotSpoofed, thrown, explosion, velocity, launched, curveActive;
 
     public FBFly(@NonNull ModuleManager moduleManager) {
         super(moduleManager, "FBFly", "FBFly", MOVEMENT, "Fireball boost flight");
@@ -100,97 +105,118 @@ public final class FBFly extends AbstractModule {
 
     @Override
     public void onEnable() {
-        oldSlot = -1;
-        rotTicks = 0;
-        enabledTicks = 0;
-        ticks = 0;
-        delayTicks = 0;
-        swapDelayTicks = 0;
-        started = false;
-        swaped = false;
-        slotSpoofed = false;
-        s27 = false;
-        s12 = false;
-        start = false;
-        percentDisplay = 0;
-        if (mc.player == null || !mc.player.onGround) {
-            toggle();
+        owner = mc.player;
+        world = mc.world;
+        if (!activePlayer() || !owner.onGround) {
+            disable();
             return;
         }
-        if (stopMovement.get()) {
-            mc.player.motionX = 0;
-            mc.player.motionZ = 0;
+    }
+
+    private boolean activePlayer() {
+        return owner != null && owner == mc.player && world != null && world == mc.world && owner.inventory != null
+                && owner.connection != null && !owner.isDead;
+    }
+
+    private void restoreSlot() {
+        if (oldSlot < 0 || oldSlot >= 9 || owner == null || owner != mc.player || owner.inventory == null) {
+            return;
         }
-        rotTicks = 0;
+        int previous = oldSlot;
+        oldSlot = -1;
+        if (slotSpoofed) {
+            if (owner.connection != null && world != null && world == mc.world) {
+                sendPacketNoEvent(new C09PacketHeldItemChange(owner.inventory.currentItem));
+            }
+        } else if (owner.inventory.currentItem == chargeSlot) {
+            // A manual slot change belongs to the user.
+            owner.inventory.currentItem = previous;
+        }
     }
 
     @Override
     public void onDisable() {
-        if (oldSlot >= 0 && oldSlot < 9 && mc.player != null) {
-            if (slotSpoofed) {
-                sendPacketNoEvent(new C09PacketHeldItemChange(oldSlot));
-            } else {
-                mc.player.inventory.currentItem = oldSlot;
-            }
+        try {
+            restoreSlot();
+        } finally {
+            owner = null;
+            world = null;
+            oldSlot = chargeSlot = -1;
+            enabledTicks = ticks = swapDelayTicks = 0;
+            slotSpoofed = thrown = explosion = velocity = launched = curveActive = false;
         }
-        enabledTicks = 0;
-        ticks = 0;
-        percentDisplay = 0;
-        started = false;
-        start = false;
-        s27 = false;
-        s12 = false;
-        swaped = false;
-        slotSpoofed = false;
-        delayTicks = 0;
-        swapDelayTicks = 0;
-        oldSlot = -1;
     }
 
     @EventTarget
-    public void onPacket(PacketEvent event) {
-        if (event.getState() != PacketEvent.State.INCOMING) {
+    public void onWorldChange(LoadWorldEvent event) {
+        disable();
+    }
+
+    @EventTarget
+    public void onTick(TickUpdateEvent event) {
+        // Motion events stop on disconnect.
+        if (!activePlayer()) {
+            disable();
+        }
+    }
+
+    @EventTarget
+    public synchronized void onPacket(PacketEvent event) {
+        if (event.getState() != PacketEvent.State.INCOMING || event.isCancelled() || !activePlayer()) {
             return;
         }
         if (event.getPacket() instanceof S08PacketPlayerPosLook) {
             novoline.getNotificationManager().pop("FBFly", "Received setback, disabling", NotificationType.ERROR);
-            toggle();
+            disable();
+            return;
+        }
+        if (!thrown || ticks > 0) {
+            return;
         }
         if (event.getPacket() instanceof S12PacketEntityVelocity) {
-            s12 = true;
-        }
-        if (event.getPacket() instanceof S27PacketExplosion) {
-            s27 = true;
-            if (s27 && s12) {
-                start = true;
+            if (((S12PacketEntityVelocity) event.getPacket()).getEntityID() == owner.getEntityID()) {
+                velocity = true;
             }
-        }
-        if (ticks == 0 && hideExplosion.get()
-                && (event.getPacket() instanceof S27PacketExplosion
-                || event.getPacket() instanceof net.minecraft.network.play.server.S29PacketSoundEffect
-                || event.getPacket() instanceof net.minecraft.network.play.server.S0EPacketSpawnObject)) {
-            event.setCancelled(true);
+        } else if (event.getPacket() instanceof S27PacketExplosion) {
+            S27PacketExplosion packet = (S27PacketExplosion) event.getPacket();
+            if (owner.getDistanceSq(packet.getX(), packet.getY(), packet.getZ()) > NEARBY_DISTANCE_SQ) {
+                return;
+            }
+            explosion = true;
+            // Only suppress cosmetic effects. Block updates and player motion must still be applied.
+            if (hideExplosion.get() && packet.getAffectedBlockPositions() != null
+                    && packet.getAffectedBlockPositions().isEmpty() && packet.getMotionX() == 0
+                    && packet.getMotionY() == 0 && packet.getMotionZ() == 0) {
+                event.setCancelled(true);
+            }
+        } else if (hideExplosion.get() && event.getPacket() instanceof S29PacketSoundEffect) {
+            S29PacketSoundEffect sound = (S29PacketSoundEffect) event.getPacket();
+            if ("random.explode".equals(sound.getSoundName())
+                    && owner.getDistanceSq(sound.getX(), sound.getY(), sound.getZ()) <= NEARBY_DISTANCE_SQ) {
+                event.setCancelled(true);
+            }
         }
     }
 
-    @EventTarget
-    public void onMotion(MotionUpdateEvent event) {
-        if (event.getState() != MotionUpdateEvent.State.PRE || mc.player == null) {
-            return;
-        }
-        final int swapDelay = oldSlotDelay.get();
+    private static boolean isCharge(ItemStack stack) {
+        return stack != null && stack.stackSize > 0 && stack.getItem() == Items.fire_charge;
+    }
 
-        rotTicks++;
-        if (ticks <= 30 && allowStrafe.get()) {
-            setSpeed(getSpeed());
-        }
-        if (++enabledTicks == 100) {
-            toggle();
+    @EventTarget
+    public synchronized void onMotion(MotionUpdateEvent event) {
+        if (!event.isPre() || event.isCancelled() || !activePlayer()) {
             return;
+        }
+        if (++enabledTicks >= 100) {
+            disable();
+            return;
+        }
+        if (launched && ticks <= 30 && allowStrafe.get()) {
+            setSpeed(getSpeed());
         }
 
         // Look down while throwing the fireball.
-        if (rotTicks <= rotateTicks.get() && ticks == 0) {
+        if (enabledTicks <= rotateTicks.get() && ticks == 0) {
             if (!stopMovement.get()) {
                 if (invertYaw.get()) {
                     event.setYaw(mc.player.rotationYaw - 180F);
@@ -203,100 +229,77 @@ public final class FBFly extends AbstractModule {
         }
 
         // Find and equip the fire charge.
-        if (rotTicks <= 1) {
-            boolean found = false;
+        if (enabledTicks == 1) {
             for (int i = 0; i < 9; i++) {
-                final ItemStack item = mc.player.inventory.getStackInSlot(i);
-                if (item != null && item.getItem() == Items.fire_charge) {
-                    oldSlot = mc.player.inventory.currentItem;
+                if (isCharge(owner.inventory.getStackInSlot(i))) {
+                    chargeSlot = i;
+                    oldSlot = owner.inventory.currentItem;
+                    if (stopMovement.get()) {
+                        owner.motionX = 0;
+                        owner.motionZ = 0;
+                    }
                     slotSpoofed = spoofItem.get();
                     if (slotSpoofed) {
                         sendPacketNoEvent(new C09PacketHeldItemChange(i));
                     } else {
-                        mc.player.inventory.currentItem = i;
+                        owner.inventory.currentItem = i;
                     }
-                    if (mode.get().equals("Jump") && mc.player.onGround) {
-                        mc.player.jump();
+                    if (mode.get().equals("Jump") && owner.onGround) {
+                        owner.jump();
                     }
-                    delayTicks = 1;
-                    found = true;
-                    break;
+                    return;
                 }
             }
-            if (!found) {
-                novoline.getNotificationManager().pop("FBFly", "Fireball not found", NotificationType.ERROR);
-                toggle();
-                return;
-            }
-        }
-
-        if (delayTicks > 0) {
-            delayTicks--;
+            novoline.getNotificationManager().pop("FBFly", "Fireball not found", NotificationType.ERROR);
+            disable();
             return;
         }
-        if (delayTicks == 0) {
-            final ItemStack held = mc.player.getHeldItem();
-            sendPacketNoEvent(new C08PacketPlayerBlockPlacement(held));
-            swaped = true;
-            delayTicks = -1;
-        }
-        if (swaped) {
-            if (++swapDelayTicks >= swapDelay) {
-                if (oldSlot >= 0 && oldSlot <= 8) {
-                    if (slotSpoofed) {
-                        sendPacketNoEvent(new C09PacketHeldItemChange(oldSlot));
-                    } else {
-                        mc.player.inventory.currentItem = oldSlot;
-                    }
-                }
-                oldSlot = -1;
-                slotSpoofed = false;
-                swaped = false;
-                swapDelayTicks = 0;
+
+        if (!thrown) {
+            ItemStack charge = owner.inventory.getStackInSlot(chargeSlot);
+            if (!isCharge(charge) || owner.inventory.currentItem != (slotSpoofed ? oldSlot : chargeSlot)) {
+                disable();
+                return;
             }
+            sendPacketNoEvent(new C08PacketPlayerBlockPlacement(charge));
+            thrown = true;
+        }
+        if (oldSlot >= 0 && ++swapDelayTicks >= oldSlotDelay.get()) {
+            restoreSlot();
         }
 
-        if (s27 && s12 && mc.player.hurtTime != 0) {
-            if (!started) {
-                started = true;
-                if (mc.player.isMoving()) {
-                    setSpeed(mode.get().equals("Jump") ? 1.6D : horizontalBoost.get());
-                }
+        if (!launched && explosion && velocity && owner.hurtTime != 0) {
+            launched = true;
+            curveActive = true;
+            if (owner.isMoving()) {
+                setSpeed(mode.get().equals("Jump") ? 1.6D : horizontalBoost.get());
             }
         }
     }
 
     @EventTarget
-    public void onUpdate(PlayerUpdateEvent event) {
-        if (mc.player == null) {
+    public synchronized void onUpdate(PlayerUpdateEvent event) {
+        if (!activePlayer()) {
             return;
         }
+        if (launched && owner.onGround && enabledTicks > 10) {
+            disable();
+            return;
+        }
+        if (!curveActive) {
+            return;
+        }
+        ticks++;
         final String m = mode.get();
-        final int wait = waitTicks.get();
-
-        if (started && mc.player.onGround && enabledTicks > 10) {
-            toggle();
-            return;
-        }
-        if (start) {
-            ticks++;
-        }
-        if (ticks > 0 && ticks <= 30) {
-            percentDisplay = (int) (ticks * 100.0 / 30.0);
-        }
-        if (!start) {
-            return;
-        }
-
         if (m.equals("Float")) {
-            applyFloat(ticks, wait);
+            applyFloat(ticks, waitTicks.get());
         } else if (m.equals("Dynamic")) {
             applyDynamic(ticks);
         } else if (m.equals("Jump")) {
-            if (ticks >= 1 && ticks <= 28) {
-                mc.player.motionY = 0.85D - ticks * 0.016D;
+            if (ticks <= 28) {
+                owner.motionY = 0.85D - ticks * 0.016D;
             } else if (ticks >= 35) {
-                start = false;
+                curveActive = false;
             }
         }
     }
@@ -340,7 +343,7 @@ public final class FBFly extends AbstractModule {
         } else if (t < 30) {
             mc.player.motionY = dyn(t, 0.1D);
         } else if (t >= 35) {
-            start = false;
+            curveActive = false;
         }
     }
 
@@ -368,18 +371,11 @@ public final class FBFly extends AbstractModule {
     }
 
     private void setSpeed(double speed) {
-        final double yaw = Math.toRadians(mc.player.rotationYaw);
-        final double forward = mc.player.movementInput().getMoveForward();
-        final double strafe = mc.player.movementInput().getMoveStrafe();
-
-        if (forward == 0 && strafe == 0) {
-            return;
+        if (owner.movementInput() != null && (owner.movementInput().getMoveForward() != 0
+                || owner.movementInput().getMoveStrafe() != 0)) {
+            // Use the client's yaw convention and normalize diagonal input.
+            owner.setMotionAlongMoveYaw(speed);
         }
-        final double rad = Math.toRadians(mc.player.rotationYaw);
-        final double mx = Math.cos(rad - Math.PI / 2);
-        final double mz = Math.sin(rad - Math.PI / 2);
-        mc.player.motionX = (forward * mx + strafe * mz) * speed;
-        mc.player.motionZ = (forward * mz - strafe * mx) * speed;
     }
 
     @EventTarget
@@ -388,7 +384,7 @@ public final class FBFly extends AbstractModule {
             return;
         }
         final ScaledResolution res = event.getResolution();
-        final String text = percentDisplay + "%";
+        final String text = Math.min(100, ticks * 100 / 30) + "%";
         final int width = mc.fontRendererCrack.getStringWidth(text);
         mc.fontRendererCrack.drawString(text,
                 res.getScaledWidth() / 2F - width / 2F,

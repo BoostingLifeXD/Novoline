@@ -11,6 +11,7 @@ import cc.novoline.modules.ModuleManager;
 import cc.novoline.modules.combat.KillAura;
 import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
+import cc.novoline.modules.configurations.property.object.DoubleProperty;
 import cc.novoline.modules.configurations.property.object.FloatProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
 import cc.novoline.modules.configurations.property.object.StringProperty;
@@ -36,7 +37,11 @@ public final class Speed extends AbstractModule {
     private int lowHopAirTicks;
 
     @Property("mode")
-    private final StringProperty Speed_mode = PropertyFactory.createString("Strafe").acceptableValues("Strafe", "NewNCP", "LowHop");
+    private final StringProperty Speed_mode = PropertyFactory.createString("Strafe").acceptableValues("Strafe", "NewNCP", "LowHop", "Motion");
+    @Property("speed-amplifier")
+    private final DoubleProperty speedAmplifier = PropertyFactory.createDouble(1.0).minimum(0.5).maximum(2.0);
+    @Property("strafe-mode")
+    private final StringProperty strafeMode = PropertyFactory.createString("Disabled").acceptableValues("Disabled", "Vanilla");
 
 
     @Property("lag-back")
@@ -59,6 +64,10 @@ public final class Speed extends AbstractModule {
         Manager.put(new Setting("SPEED_TIMER_BOOST", "Timer Boost", SettingType.CHECKBOX, this, timerboost));
         Manager.put(new Setting("SPEED_BOOST", "Damage Boost", SettingType.CHECKBOX, this, dmg_boost));
         Manager.put(new Setting("SPEED_MODE", "Speed mode", SettingType.COMBOBOX, this, Speed_mode));
+        Manager.put(new Setting("SPEED_AMPLIFIER", "Speed Amplifier", SettingType.SLIDER, this, speedAmplifier, 0.1,
+                () -> Speed_mode.get().equals("Motion")));
+        Manager.put(new Setting("SPEED_STRAFE_MODE", "Strafe Mode", SettingType.COMBOBOX, this, strafeMode,
+                () -> Speed_mode.get().equals("Motion")));
         Manager.put(new Setting("SPEED_LOWHOP_TIMER", "LowHop Timer", SettingType.SLIDER, this, lowhop_timer, 0.1, () -> Speed_mode.get().equals("LowHop")));
         Manager.put(new Setting("SPEED_LOWHOP_AUTODISABLE", "Auto Disable", SettingType.CHECKBOX, this, lowhop_auto_disable, () -> Speed_mode.get().equals("LowHop")));
     }
@@ -141,6 +150,15 @@ public final class Speed extends AbstractModule {
         }
 
         switch (Speed_mode.get()) {
+            case "Motion":
+                if (event.isCancelled() || mc.world == null || !mc.player.isMoving() || mc.player.isRiding()) return;
+                if (mc.player.onGround) {
+                    mc.player.jump();
+                    mc.player.setMotionAlongMoveYaw(mc.player.getBaseMoveSpeed(true, speedAmplifier.get() / 10.0) * 1.69);
+                } else if (strafeMode.get().equals("Vanilla")) {
+                    mc.player.setMotionAlongMoveYaw(Math.hypot(mc.player.motionX, mc.player.motionZ));
+                }
+                break;
             case "NewNCP" :{
                 if (ServerUtils.isHypixel()) {
                     if (mc.player.getLastTickDistance() > 0) {
@@ -178,7 +196,7 @@ public final class Speed extends AbstractModule {
 
     @EventTarget
     public void onMove(MoveEvent event) {
-        if (mc.player == null) {
+        if (mc.player == null || Speed_mode.get().equals("Motion")) {
             return;
         }
 

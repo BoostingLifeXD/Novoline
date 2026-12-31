@@ -168,8 +168,12 @@ public class Initializer {
                 register("disabler", Disabler::new);
                 register("game-speed", GameSpeed::new);
                 register("legit-speed",LegitSpeed::new);
+                register("staff-analyzer", StaffAnalyzer::new);
 
                 if (isDev) {
+                    register("auto-jump", AutoJump::new);
+                    register("h-clip", HClip::new);
+                    register("fb_fly", FBFly::new);
                     register("debug", Debug::new);
                     register("lagback-detector", LagbackDetector::new);
                     register("infinite-aura",InfiniteAura::new);
@@ -177,7 +181,6 @@ public class Initializer {
 
                 if (isShit) {
                     register("scaffold_old", ScaffoldOld::new);
-                    register("fb_fly", FBFly::new);
                 }
 
                 Novoline.getInstance().onModulesRegistered();
@@ -228,7 +231,6 @@ public class Initializer {
             ResourceIndex.wasInitialized = true;
             RenderEnv.wasInitialized = true;
             Blocks.fuckUp = 0x01c0c1;
-            System.setProperty("java.net.preferIPv4Stack", "true");
 
         } catch (Throwable t) {
             t.printStackTrace();
