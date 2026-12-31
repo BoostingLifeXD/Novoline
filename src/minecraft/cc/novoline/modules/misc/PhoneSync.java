@@ -13,6 +13,7 @@ import cc.novoline.modules.configurations.annotation.Property;
 import cc.novoline.modules.configurations.property.object.BooleanProperty;
 import cc.novoline.modules.configurations.property.object.IntProperty;
 import cc.novoline.modules.configurations.property.object.PropertyFactory;
+import cc.novoline.modules.configurations.property.object.StringProperty;
 import cc.novoline.utils.notifications.Notification;
 import cc.novoline.utils.notifications.NotificationManager;
 import cc.novoline.utils.notifications.NotificationType;
@@ -63,6 +64,17 @@ public final class PhoneSync extends AbstractModule {
     @Property("radar-range")
     private final IntProperty radarRange = PropertyFactory.createInt(30).minimum(10).maximum(100);
 
+    /** 无线调试开关：通过 Wi-Fi 连接手机（不插 USB）。 */
+    @Property("wireless")
+    private final BooleanProperty wireless = PropertyFactory.booleanFalse();
+
+    /**
+     * 无线调试地址 {@code ip:port}，例如 {@code 192.168.1.50:5555}（adb）
+     * 或 {@code 192.168.1.50:8710}（hdc 无线调试）。留空则不连接。
+     */
+    @Property("wireless-address")
+    private final StringProperty wirelessAddress = PropertyFactory.createString("");
+
     private final List<String> unknownAdb = new CopyOnWriteArrayList<>();
 
     private volatile boolean forwarded;
@@ -84,6 +96,9 @@ public final class PhoneSync extends AbstractModule {
                 "Mirror Radar, notifications and HUD elements to the phone app");
         Manager.put(new Setting("PS_ENABLED", "Enabled", SettingType.CHECKBOX, this, enabled));
         Manager.put(new Setting("PS_RADAR_RANGE", "Radar Range", SettingType.SLIDER, this, radarRange, 5));
+        Manager.put(new Setting("PS_WIRELESS", "Wireless Debug", SettingType.CHECKBOX, this, wireless));
+        Manager.put(new Setting("PS_WIRELESS_ADDR", "Wireless Address", SettingType.TEXTBOX, this,
+                "ip:port (e.g. 192.168.1.50:5555)", this.wirelessAddress, this.wireless::get));
     }
 
     /** @return whether the phone app confirmed it is showing the mirrored data. */
@@ -129,6 +144,15 @@ public final class PhoneSync extends AbstractModule {
      */
     private void startAdbForward() {
         final Thread thread = new Thread(() -> {
+            // Wireless debugging: connect to the phone first, then forward.
+            if (wireless.get()) {
+                final String address = wirelessAddress.get();
+
+                if (address != null && !address.trim().isEmpty()) {
+                    connectWireless(address.trim());
+                }
+            }
+
             forwarded = runForward(DEFAULT_HDC, "fport", "tcp:" + PORT, "tcp:" + PORT)
                     || runForward(DEFAULT_ADB, "forward", "tcp:" + PORT, "tcp:" + PORT);
 
@@ -139,6 +163,22 @@ public final class PhoneSync extends AbstractModule {
 
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Connects to the phone over Wi-Fi.
+     * <ul>
+     *   <li>HarmonyOS: {@code hdc tconn ip:port}</li>
+     *   <li>Android: {@code adb connect ip:port} (or {@code adb pair ip:port code} for pairing)</li>
+     * </ul>
+     */
+    private void connectWireless(String address) {
+        final boolean hdcOk = runForward(DEFAULT_HDC, "tconn", address, null);
+        final boolean adbOk = hdcOk || runForward(DEFAULT_ADB, "connect", address, null);
+
+        if (!hdcOk && !adbOk) {
+            unknownAdb.add("wireless connect failed: " + address);
+        }
     }
 
     /**
@@ -215,10 +255,17 @@ public final class PhoneSync extends AbstractModule {
     }
 
     /**
-     * Runs one forward command and checks its output for success.
-     * Both tools exit 0 even when forwarding fails, so look at the text:
-     * hdc prints "Forwardport result:OK" (or "TCP Port listen failed" when the
-     * port is already bound), adb prints the port or "no devices/emulators found".
+     * Runs one forward or wireless-connect command and checks its output for
+     * success. Both tools exit 0 even when the command fails, so look at the text:
+     * <ul>
+     *   <li>hdc fport: "Forwardport result:OK" (or "TCP Port listen failed" when
+     *       the port is already bound)</li>
+     *   <li>hdc tconn: "Connect OK" / "connected"</li>
+     *   <li>adb forward: prints the port or "no devices/emulators found"</li>
+     *   <li>adb connect: "connected to ..." / "already connected"</li>
+     * </ul>
+     * {@code remote} may be null for commands that take a single argument
+     * (hdc tconn / adb connect).
      */
     private boolean runForward(String tool, String subcommand, String local, String remote) {
         try {
@@ -229,7 +276,10 @@ public final class PhoneSync extends AbstractModule {
                 return false;
             }
 
-            final Process process = new ProcessBuilder(executable, subcommand, local, remote)
+            final String[] command = remote == null
+                    ? new String[] { executable, subcommand, local }
+                    : new String[] { executable, subcommand, local, remote };
+            final Process process = new ProcessBuilder(command)
                     .redirectErrorStream(true).start();
             final StringBuilder output = new StringBuilder();
 
@@ -256,8 +306,19 @@ public final class PhoneSync extends AbstractModule {
                 return true;
             }
 
+            // Wireless connect: hdc tconn / adb connect.
+            if (subcommand.equals("tconn")) {
+                return text.contains("connect ok") || text.contains("connected")
+                        || text.contains("success");
+            }
+
+            if (subcommand.equals("connect")) {
+                return text.contains("connected to") || text.contains("already connected")
+                        || (text.contains("connected") && !text.contains("fail"));
+            }
+
             if (!text.trim().isEmpty()) {
-                unknownAdb.add(tool + " forward: " + text.trim());
+                unknownAdb.add(tool + " " + subcommand + ": " + text.trim());
             }
 
             return false;

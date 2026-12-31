@@ -1,7 +1,9 @@
 # ProGuard configuration for obfuscating the Novoline client.
 #
 # Run build-obf.ps1 to supply the JDK and dependency jars.
-# ProGuard resolves paths relative to this file.
+# This file is -include'd from a generated config in out/production, so all
+# paths here must be absolute (or pass through build-obf.ps1's path handling).
+# build-obf.ps1 injects -injars/-outjars/-printmapping/... with absolute paths.
 
 # What it does:
 #   - renames classes/fields/methods under cc.novoline (the client's own code)
@@ -14,8 +16,11 @@
 #   - removes line numbers/source file info (more work for reverse engineers)
 
 # Input / output -------------------------------------------------------------
--injars  ../out/production/novoline
--outjars ../out/production/novoline-obf
+# -injars / -outjars / -printmapping are supplied by build-obf.ps1 as absolute
+# paths (this config is -include'd from out/production, so relative paths here
+# would resolve against the wrong directory).
+# -injars  ../out/production/novoline
+# -outjars ../out/production/novoline-obf
 
 # Do not shrink / optimize. Shrinking can delete reflection-reachable code, and
 # optimizing a game client is risky.
@@ -25,12 +30,13 @@
 
 -dontnote
 -dontwarn
--printmapping ../out/production/novoline-obf.map
+# -printmapping ../out/production/novoline-obf.map
 
 # Obfuscation dictionaries ----------------------------------------------------
--obfuscationdictionary         dictionary.txt
--packageobfuscationdictionary  dictionary.txt
--classobfuscationdictionary    dictionary.txt
+# build-obf.ps1 supplies the dictionaries with absolute paths.
+# -obfuscationdictionary         dictionary.txt
+# -packageobfuscationdictionary  dictionary.txt
+# -classobfuscationdictionary    dictionary.txt
 
 # Entry point ----------------------------------------------------------------
 -keep public class Start {

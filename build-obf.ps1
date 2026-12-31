@@ -1,4 +1,4 @@
-﻿# 带混淆的构建脚本：build.ps1 -> ProGuard -> ASM 重算 stack frames -> Novoline-obf.jar
+# 带混淆的构建脚本：build.ps1 -> ProGuard -> ASM 重算 stack frames -> Novoline-obf.jar
 #
 # 用法（在项目目录）:
 #   .\build-obf.ps1
@@ -70,13 +70,22 @@ if (-not (Test-Path -LiteralPath $rtJar -PathType Leaf)) {
 }
 
 $effectiveCfg = Join-Path $repoRoot 'out\production\obfuscate-effective.pro'
-# Keep the same nested library layout as build.ps1. Paths in an included
-# configuration are relative to that configuration, even from another checkout.
+# Keep the same nested library layout as build.ps1.
 $libJars = @(Get-ChildItem -LiteralPath (Join-Path $repoRoot 'libs') -Filter '*.jar' -File -Recurse |
     Sort-Object @{Expression = { $_.Name -notin 'gson-2.8.5.jar', 'vecmath-1.5.2.jar' }}, FullName |
     ForEach-Object { $_.FullName })
+$dictPath = (Join-Path $repoRoot 'proguard\dictionary.txt').Replace('\', '/')
 $cfgLines = @('-dontpreverify')
 $cfgLines += @(@($rtJar) + $libJars | ForEach-Object { '-libraryjars "' + $_.Replace('\', '/') + '"' })
+# ProGuard resolves relative paths in an -include'd file against the INCLUDING
+# file (this generated config lives in out/production), not against
+# proguard/obfuscate.pro. Supply every path with an absolute path here.
+$cfgLines += '-injars "' + $classesRoot.Replace('\', '/') + '"'
+$cfgLines += '-outjars "' + $obfRoot.Replace('\', '/') + '"'
+$cfgLines += '-printmapping "' + (Join-Path $repoRoot 'out\production\novoline-obf.map').Replace('\', '/') + '"'
+$cfgLines += '-obfuscationdictionary "' + $dictPath + '"'
+$cfgLines += '-packageobfuscationdictionary "' + $dictPath + '"'
+$cfgLines += '-classobfuscationdictionary "' + $dictPath + '"'
 $cfgLines += '-include ../../proguard/obfuscate.pro'
 [System.IO.File]::WriteAllLines($effectiveCfg, $cfgLines, [System.Text.UTF8Encoding]::new($false))
 
