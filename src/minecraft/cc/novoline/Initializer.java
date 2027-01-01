@@ -239,6 +239,7 @@ public class Initializer {
         }
 
         Minecraft.getInstance().displayGuiScreen(new GuiMainMenu());
+        Novoline.getInstance().startWebSettings();
     }
 
     public static boolean guiLoginIsNotPassed(GuiScreen previousScreen, GuiScreen guiScreenIn) {

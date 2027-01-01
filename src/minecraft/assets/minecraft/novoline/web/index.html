@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Novoline · 网页调参</title>
+  <link rel="stylesheet" href="/panel.css">
+  <script src="/panel.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true">
+        <path fill="currentColor" d="M0 28 9 4h6l8 14 5-14h7l-9 24h-6l-8-14-5 14z"/>
+      </svg>
+      Novoline
+    </div>
+    <span id="status" role="status">正在连接客户端</span>
+  </header>
+  <main>
+    <aside>
+      <div class="heading"><h1>模块</h1><span id="count"></span></div>
+      <input id="search" type="search" aria-label="搜索模块或设置" placeholder="搜索模块或设置" autocomplete="off">
+      <nav aria-label="模块分类" id="categories"></nav>
+      <div id="modules" aria-label="模块列表"></div>
+    </aside>
+    <section>
+      <div class="heading">
+        <div><span id="category">CLICKGUI</span><h2 id="name">等待客户端</h2></div>
+        <label id="power" hidden>启用模块 <input type="checkbox" id="enabled" role="switch"></label>
+      </div>
+      <div id="notice" role="alert" hidden></div>
+      <div id="settings"></div>
+      <footer>更改自动应用到 ClickGUI。文本和数值按回车或移开焦点后提交。</footer>
+    </section>
+  </main>
+</body>
+</html>
