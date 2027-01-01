@@ -224,7 +224,7 @@ public class LongJump extends AbstractModule {
             return;
 
         }
-        novoline.getNotificationManager().pop("Enabled LongJump.", NotificationType.SUCCESS);
+        //novoline.getNotificationManager().pop("Enabled LongJump.", NotificationType.SUCCESS);
         wait = true;
         setSuffix("BowJump");
         checkModule(Speed.class, Scaffold.class, Flight.class);
