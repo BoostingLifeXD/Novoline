@@ -1,10 +1,12 @@
 package cc.novoline.auth;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Client hardware fingerprint sent to the auth server during login, so that a
@@ -51,7 +53,7 @@ public final class HwId {
 
     /** Reads the Windows MachineGuid via {@code reg query}; null elsewhere/failure. */
     private static String machineGuid() {
-        if (!property("os.name").toLowerCase(Locale.ROOT).contains("win")) {
+        if (!property("os.name").toLowerCase(Locale.ROOT).startsWith("windows")) {
             return null;
         }
 
@@ -61,35 +63,34 @@ public final class HwId {
                     .redirectErrorStream(true)
                     .start();
 
-            final StringBuilder output = new StringBuilder();
+            return readMachineGuid(process);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
 
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    output.append(line).append('\n');
-                }
+    static String readMachineGuid(Process process) throws IOException {
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            // A single registry value has small output. Reading before the timed wait can block on EOF.
+            if (!process.waitFor(2, TimeUnit.SECONDS) || process.exitValue() != 0) {
+                return null;
             }
-
-            process.waitFor();
-
-            for (String line : output.toString().split("\\R")) {
-                final String trimmed = line.trim();
-
-                if (trimmed.toLowerCase(Locale.ROOT).startsWith("machineguid")) {
-                    final String[] parts = trimmed.split("\\s+");
-                    if (parts.length >= 3) {
-                        final String value = parts[parts.length - 1].trim();
-                        return value.isEmpty() ? null : value;
-                    }
+            String line;
+            while ((line = reader.readLine()) != null) {
+                final String[] parts = line.trim().split("\\s+");
+                if (parts.length == 3 && "MachineGuid".equalsIgnoreCase(parts[0])
+                        && "REG_SZ".equalsIgnoreCase(parts[1])) {
+                    return parts[2];
                 }
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (Exception ignored) {
-            // fall through to the fallback fingerprint
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly();
+            }
         }
-
         return null;
     }
 

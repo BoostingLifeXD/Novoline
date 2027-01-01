@@ -28,7 +28,7 @@ public final class UserRole {
 
     /** Unknown roles can use the default colour without granting Default's permissions. */
     static String canonical(String role) {
-        switch (role == null ? "" : role.trim().toLowerCase(Locale.ROOT)) {
+        switch (role == null ? "" : IrcCodec.trimWhitespace(role).toLowerCase(Locale.ROOT)) {
             case "admin":
                 return ADMIN;
             case "beta":

@@ -56,7 +56,7 @@ public final class IrcAdminCommands {
 
         int separator = firstWhitespace(body);
         final String verb = separator < 0 ? body : body.substring(0, separator);
-        final String argument = separator < 0 ? "" : trimWhitespace(body.substring(separator));
+        final String argument = separator < 0 ? "" : IrcCodec.trimWhitespace(body.substring(separator));
 
         if ("clear".equalsIgnoreCase(verb)) {
             return new Command(argument.isEmpty() ? Type.CLEAR : Type.INVALID, "", "");
@@ -140,7 +140,7 @@ public final class IrcAdminCommands {
 
     private static int firstWhitespace(String value) {
         for (int i = 0; i < value.length(); i++) {
-            if (isWhitespace(value.charAt(i))) {
+            if (IrcCodec.isWhitespace(value.charAt(i))) {
                 return i;
             }
         }
@@ -154,7 +154,7 @@ public final class IrcAdminCommands {
         }
 
         for (int i = 0; i < value.length(); i++) {
-            if (isWhitespace(value.charAt(i))) {
+            if (IrcCodec.isWhitespace(value.charAt(i)) || Character.isISOControl(value.charAt(i))) {
                 return false;
             }
         }
@@ -162,22 +162,4 @@ public final class IrcAdminCommands {
         return true;
     }
 
-    private static String trimWhitespace(String value) {
-        int start = 0;
-        int end = value.length();
-
-        while (start < end && isWhitespace(value.charAt(start))) {
-            start++;
-        }
-
-        while (end > start && isWhitespace(value.charAt(end - 1))) {
-            end--;
-        }
-
-        return value.substring(start, end);
-    }
-
-    private static boolean isWhitespace(char value) {
-        return Character.isWhitespace(value) || Character.isSpaceChar(value);
-    }
 }

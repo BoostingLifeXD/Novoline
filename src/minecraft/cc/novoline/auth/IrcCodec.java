@@ -48,12 +48,12 @@ public final class IrcCodec {
     }
 
     static String normalizeUsername(String username) {
-        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
+        return username == null ? "" : trimWhitespace(username).toLowerCase(Locale.ROOT);
     }
 
     /** Formats a message returned by the channel using the established colours. */
     public static String formatChannelLine(String username, String role, String text) {
-        final String safeUsername = username == null || username.trim().isEmpty() ? "?" : username;
+        final String safeUsername = username == null || trimWhitespace(username).isEmpty() ? "?" : username;
         return "\u00A78[\u00A7bIRC\u00A78] " + UserRole.colored(safeUsername, role)
                 + "\u00A77: \u00A7f" + (text == null ? "" : text);
     }
@@ -65,6 +65,11 @@ public final class IrcCodec {
         } catch (Exception ignored) {
             return "";
         }
+    }
+
+    static String trimWhitespace(String value) {
+        int start = firstNonWhitespace(value, 0);
+        return start == value.length() ? "" : value.substring(start, lastNonWhitespace(value) + 1);
     }
 
     private static int firstNonWhitespace(String value, int start) {
@@ -87,7 +92,7 @@ public final class IrcCodec {
         return index;
     }
 
-    private static boolean isWhitespace(char value) {
+    static boolean isWhitespace(char value) {
         return Character.isWhitespace(value) || Character.isSpaceChar(value);
     }
 }
