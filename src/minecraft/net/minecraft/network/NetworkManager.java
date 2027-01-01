@@ -405,9 +405,10 @@ public class NetworkManager extends SimpleChannelInboundHandler<Packet> {
                         .addLast("encoder", new MessageSerializer(SERVERBOUND))
                         .addLast("packet_handler", networkManager); // @on
 
+                // ViaVersion translates bytes before packet decoding and after packet encoding.
+                // Outbound writes traverse the pipeline in reverse, so both handlers use addBefore.
                 channel.pipeline().addBefore("encoder", injector.getEncoderName(), new VREncodeHandler(userConnection))
                         .addBefore("decoder", injector.getDecoderName(), new VRDecodeHandler(userConnection));
-                // TODO 28 Jan 2021: addBefore -> addLast.
             }
         }).channel(socketClass).connect(address, port).syncUninterruptibly();
 

@@ -1389,9 +1389,6 @@ public abstract class World implements IBlockAccess {
             Entity entity = this.getWeatherEffects().get(i);
 
             try {
-
-                // TODO: timer check
-
                 ++entity.ticksExisted;
                 entity.onUpdate();
             } catch (Throwable throwable2) {
@@ -1565,7 +1562,6 @@ public abstract class World implements IBlockAccess {
                 if (entityIn.ridingEntity != null) {
                     entityIn.updateRidden();
                 } else {
-                    // TODO: Timer check
                     entityIn.onUpdate();
                 }
             }
