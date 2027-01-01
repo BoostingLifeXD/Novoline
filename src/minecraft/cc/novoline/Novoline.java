@@ -10,6 +10,7 @@ import cc.novoline.utils.fonts.api.FontManager;
 import cc.novoline.utils.fonts.impl.SimpleFontManager;
 import cc.novoline.utils.notifications.NotificationManager;
 import cc.novoline.utils.tasks.TaskManager;
+import cc.novoline.web.WebSettingsServer;
 import com.thealtening.api.response.Account;
 import com.thealtening.api.retriever.AsynchronousDataRetriever;
 import net.minecraft.client.Minecraft;
@@ -51,6 +52,7 @@ public final class Novoline {
     private final AsynchronousDataRetriever dataRetriever;
     private final SimpleFontManager fontManager;
     private ModuleManager moduleManager;
+    private WebSettingsServer webSettings;
     private TaskManager taskManager;
     private PlayerManager playerManager;
     private NotificationManager notificationManager;
@@ -197,7 +199,15 @@ public final class Novoline {
     public void onLoaded() {
     }
 
+    void startWebSettings() {
+        if (webSettings == null) webSettings = WebSettingsServer.start(this);
+    }
+
     public void onDisable() {
+        if (webSettings != null) {
+            webSettings.close();
+            webSettings = null;
+        }
         if (moduleManager == null) {
             return;
         }

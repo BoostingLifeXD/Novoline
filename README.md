@@ -36,6 +36,14 @@ Run the launcher from the repository root with JDK 8 and the dependency JARs on 
 java -cp "out/production/Novoline.jar;libs/*" Start
 ```
 
+## Local web settings
+
+Once the main menu opens, visit `http://127.0.0.1:18878/` on the same computer. The page works offline and stops with the client. Filter by category or search module and setting names. Toggle a module, choose options, or release a slider to apply a change. Press Enter or leave a text or number field to submit it. A key binding uses LWJGL codes 1–255, 0 to unbind, or mouse button number minus 100.
+
+The panel edits the same settings as ClickGUI and polls every 700 ms. Hidden modules and unavailable settings are omitted. If another edit wins, check the refreshed value before retrying. Some modules need an active game world.
+
+The service listens only on IPv4 loopback. Local programs can change settings without signing in. Use a trusted computer, avoid entering sensitive information and never forward the port. If the port is busy, the client continues without the panel. Add `-Dnovoline.web.port=18879` before `-cp` to change the port, or `-Dnovoline.web.port=0` to disable the service.
+
 ## Obfuscated build
 
 To produce an obfuscated JAR (only `cc.novoline` — the client's own code — is renamed;

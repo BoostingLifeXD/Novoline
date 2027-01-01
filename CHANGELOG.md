@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 2027-01-01
+
+- 增加本机网页调参面板。可按分类和关键词浏览模块，切换开关，调整数值、选项、文本、颜色和按键。网页与 ClickGUI 共用设置，若编辑期间客户端改动了同一项，页面会提示冲突并刷新。
+- 服务随客户端启动和退出，默认只监听 `127.0.0.1:18878`。可通过 JVM 参数 `-Dnovoline.web.port` 更换端口，设为 `0` 可关闭。
+
 ## 2026-12-30
 
 - 注册 StaffAnalyzer、AutoJump 和本地创造模式 HClip。新增 Sprint 的 Basic 模式、Speed / Flight / Step 的 Motion 模式和 WaterWalk 的 Solid、Bounce、Dolphin 模式，保留旧配置的默认行为。
