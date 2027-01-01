@@ -6,17 +6,17 @@ import cc.novoline.modules.misc.IrcChat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.ChatComponentText;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * IRC channel shared by all clients: {@code .irc <text>} sends a message to the
@@ -31,8 +31,6 @@ public final class IrcClient {
     private static final String POLL_PATH = "/irc/poll";
     private static final String MUTE_PATH = "/irc/mute";
     private static final IrcMutes MUTES = new IrcMutes();
-
-    private static final int TIMEOUT_MS = 5000;
 
     /** Poll interval (ms). */
     private static final long POLL_INTERVAL_MS = 2000L;
@@ -113,20 +111,25 @@ public final class IrcClient {
             }
 
             final String error = failure;
-            mc.addScheduledTask(() -> {
-                final boolean current = actor == UserAuth.getVerifiedUser(Novoline.getLocalUsername());
-                final boolean applied = MUTES.finish(target, current && error == null);
-                if (!current) {
-                    return;
-                }
-                if (error != null) {
-                    print(error);
-                } else if (applied) {
-                    print(IrcAdminCommands.confirmation(type, target));
-                } else {
-                    print(IrcAdminCommands.protectedTargetMessage());
-                }
-            });
+            try {
+                mc.addScheduledTask(() -> {
+                    final boolean current = actor == UserAuth.getVerifiedUser(Novoline.getLocalUsername());
+                    final boolean applied = MUTES.finish(target, current && error == null);
+                    if (!current) {
+                        return;
+                    }
+                    if (error != null) {
+                        print(error);
+                    } else if (applied) {
+                        print(IrcAdminCommands.confirmation(type, target));
+                    } else {
+                        print(IrcAdminCommands.protectedTargetMessage());
+                    }
+                });
+            } catch (RuntimeException ignored) {
+                // A rejected callback must not leave this target permanently pending.
+                MUTES.finish(target, false);
+            }
         }, "novoline-irc-mute");
 
         if (!MUTES.begin(target)) {
@@ -162,12 +165,10 @@ public final class IrcClient {
                 + "&target=" + IrcCodec.encodeQueryParam(target)
                 + "&muted=" + (type == IrcAdminCommands.Type.MUTE);
 
-        final HttpURLConnection connection = open(url);
+        final HttpURLConnection connection = AuthHttp.open(url);
         try {
-            connection.setUseCaches(false);
-            connection.setInstanceFollowRedirects(false);
             final int status = connection.getResponseCode();
-            final String body = status >= 200 && status < 300 ? readBody(connection) : null;
+            final String body = status >= 200 && status < 300 ? AuthHttp.readBody(connection) : null;
             return AuthResponses.muteAccepted(status, body) ? null : IrcAdminCommands.requestFailed(type, target);
         } finally {
             connection.disconnect();
@@ -176,7 +177,7 @@ public final class IrcClient {
 
     /** Sends {@code text} to the channel in the background. */
     public static void send(String text) {
-        final String message = text == null ? "" : text.trim();
+        final String message = text == null ? "" : IrcCodec.trimWhitespace(text);
 
         if (message.isEmpty()) {
             return;
@@ -197,7 +198,7 @@ public final class IrcClient {
                         + "?username=" + IrcCodec.encodeQueryParam(username)
                         + "&text=" + IrcCodec.encodeQueryParam(message);
 
-                final HttpURLConnection connection = open(url);
+                final HttpURLConnection connection = AuthHttp.open(url);
                 final int responseCode;
                 try {
                     responseCode = connection.getResponseCode();
@@ -239,79 +240,10 @@ public final class IrcClient {
         try {
             final Thread thread = new Thread(() -> {
                 try {
-                    final HttpURLConnection connection = open(BASE_URL + POLL_PATH + "?since=" + since);
-                    final String body;
-
-                    try {
-                        if (connection.getResponseCode() != 200) {
-                            return;
-                        }
-
-                        body = readBody(connection);
-                    } finally {
-                        connection.disconnect();
-                    }
-
-                    final JsonElement root = new JsonParser().parse(body);
-
-                    if (root == null || !root.isJsonObject()) {
-                        return;
-                    }
-
-                    final JsonElement messages = root.getAsJsonObject().get("messages");
-
-                    if (messages == null || !messages.isJsonArray()) {
-                        return;
-                    }
-
-                    final JsonArray array = messages.getAsJsonArray();
-                    final java.util.List<String> lines = new java.util.ArrayList<>();
-                    int maxId = since;
-
-                    for (JsonElement element : array) {
-                        if (element == null || !element.isJsonObject()) {
-                            continue;
-                        }
-
-                        final JsonObject object = element.getAsJsonObject();
-                        final Integer parsedId = readMessageId(object.get("id"));
-                        if (parsedId == null) {
-                            continue;
-                        }
-
-                        final int id = parsedId;
-                        maxId = Math.max(maxId, id);
-
-                        if (id <= since) {
-                            continue;
-                        }
-
-                        final String username = readString(object.get("username"), null);
-                        final String text = readString(object.get("text"), "");
-                        final String role = readString(object.get("role"), null);
-
-                        if (MUTES.shouldHide(username, role)) {
-                            continue;
-                        }
-
-                        // Only the client username is shown (no Minecraft name), coloured
-                        // by its user group.
-                        lines.add(IrcCodec.formatChannelLine(username, role, text));
-                    }
-
+                    final String body = AuthHttp.get(BASE_URL + POLL_PATH + "?since=" + since);
+                    final int maxId = processPoll(body, since, MUTES, IrcClient::scheduleMessages);
                     synchronized (POLL_LOCK) {
                         lastId = Math.max(lastId, maxId);
-                    }
-
-                    if (!lines.isEmpty()) {
-                        final Minecraft mc = Minecraft.getInstance();
-                        mc.addScheduledTask(() -> {
-                            if (shouldShowIrcMessages()) {
-                                for (String line : lines) {
-                                    print(line);
-                                }
-                            }
-                        });
                     }
                 } catch (Exception ignored) {
                     // polling will retry on the next interval
@@ -331,6 +263,51 @@ public final class IrcClient {
         }
     }
 
+    /** Keep server order, including out-of-order ids. Only commit after scheduling succeeds. */
+    static int processPoll(String body, int since, IrcMutes mutes, Consumer<List<String>> schedule) {
+        final JsonArray messages = AuthResponses.responseArray(body, "messages");
+        if (messages == null) {
+            return since;
+        }
+        final Set<Integer> seen = new HashSet<>();
+        final List<String> lines = new ArrayList<>();
+        int maxId = since;
+        for (JsonElement element : messages) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            final JsonObject object = element.getAsJsonObject();
+            final Integer id = readMessageId(object.get("id"));
+            if (id == null || id <= since) {
+                continue;
+            }
+            final String text = AuthResponses.readString(object.get("text"));
+            if (text == null || !seen.add(id)) {
+                continue;
+            }
+            maxId = Math.max(maxId, id);
+            final String username = AuthResponses.readString(object.get("username"));
+            final String role = AuthResponses.readString(object.get("role"));
+            if (!mutes.shouldHide(username, role)) {
+                lines.add(IrcCodec.formatChannelLine(username, role, text));
+            }
+        }
+        if (!lines.isEmpty()) {
+            schedule.accept(lines);
+        }
+        return maxId;
+    }
+
+    private static void scheduleMessages(List<String> lines) {
+        Minecraft.getInstance().addScheduledTask(() -> {
+            if (shouldShowIrcMessages()) {
+                for (String line : lines) {
+                    print(line);
+                }
+            }
+        });
+    }
+
     private static Integer readMessageId(JsonElement element) {
         if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) {
             return null;
@@ -342,14 +319,6 @@ public final class IrcClient {
         } catch (NumberFormatException | ArithmeticException ignored) {
             return null;
         }
-    }
-
-    private static String readString(JsonElement element, String fallback) {
-        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()) {
-            return fallback;
-        }
-
-        return element.getAsString();
     }
 
     private static boolean shouldShowIrcMessages() {
@@ -374,29 +343,6 @@ public final class IrcClient {
         }
 
         return moduleManager.getModule(IrcChat.class);
-    }
-
-    private static HttpURLConnection open(String url) throws Exception {
-        final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        connection.setRequestMethod("GET");
-        connection.setConnectTimeout(TIMEOUT_MS);
-        connection.setReadTimeout(TIMEOUT_MS);
-        connection.setRequestProperty("User-Agent", "Novoline-Client");
-        return connection;
-    }
-
-    private static String readBody(HttpURLConnection connection) throws Exception {
-        final StringBuilder body = new StringBuilder();
-
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                body.append(line);
-            }
-        }
-
-        return body.toString();
     }
 
     private static void print(String message) {
